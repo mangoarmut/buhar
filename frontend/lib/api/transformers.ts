@@ -1,0 +1,63 @@
+// Supabase → Hallowen Product/Category Dönüşümleri
+import type { DbProduct, DbCategory } from "./db-types"
+import type { Product, Category } from "../data"
+
+/**
+ * Check if product is new (created within last 30 days)
+ */
+function isNewProduct(dateCreated: string): boolean {
+    const createdDate = new Date(dateCreated)
+    const thirtyDaysAgo = new Date()
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
+    return createdDate > thirtyDaysAgo
+}
+
+/**
+ * Supabase ürününü Hallowen Product tipine dönüştürür
+ */
+export function transformProduct(dbProduct: DbProduct): Product {
+    return {
+        id: dbProduct.id,
+        name: dbProduct.name,
+        description: dbProduct.short_description || "",
+        fullDescription: dbProduct.description || "",
+        price: dbProduct.price,
+        originalPrice: dbProduct.compare_price || undefined,
+        category: dbProduct.category?.slug || "uncategorized",
+        image: dbProduct.image_url || "/placeholder.jpg",
+        brand: "", // Supabase'de brand field yok, boş bırakıyoruz
+        inStock: dbProduct.stock_status === "in_stock",
+        rating: 0, // Review sistemi sonra eklenebilir
+        reviewCount: 0,
+        isNew: isNewProduct(dbProduct.created_at),
+        isBestSeller: dbProduct.is_featured,
+    }
+}
+
+/**
+ * Supabase kategorisini Hallowen Category tipine dönüştürür
+ */
+export function transformCategory(dbCategory: DbCategory, productCount?: number): Category {
+    return {
+        id: dbCategory.id,
+        name: dbCategory.name,
+        slug: dbCategory.slug,
+        description: dbCategory.description || "",
+        image: dbCategory.image_url || "/placeholder-category.jpg",
+        productCount: productCount || 0,
+    }
+}
+
+/**
+ * Birden fazla ürünü dönüştür
+ */
+export function transformProducts(dbProducts: DbProduct[]): Product[] {
+    return dbProducts.map(transformProduct)
+}
+
+/**
+ * Birden fazla kategoriyi dönüştür
+ */
+export function transformCategories(dbCategories: DbCategory[], productCounts?: Record<string, number>): Category[] {
+    return dbCategories.map(cat => transformCategory(cat, productCounts?.[cat.id] || 0))
+}

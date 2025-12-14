@@ -1,0 +1,447 @@
+"use client"
+
+import type React from "react"
+
+import { useState } from "react"
+import Link from "next/link"
+import Image from "next/image"
+import { useRouter } from "next/navigation"
+import { Header } from "@/components/header"
+import { Footer } from "@/components/footer"
+import { useCart } from "@/lib/cart-context"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Separator } from "@/components/ui/separator"
+import { Checkbox } from "@/components/ui/checkbox"
+import { ArrowLeft, Truck, Shield, Lock, CheckCircle2, Building2, Wallet, Loader2 } from "lucide-react"
+
+export default function CheckoutPage() {
+  const router = useRouter()
+  const { items, totalPrice, clearCart } = useCart()
+  const [paymentMethod, setPaymentMethod] = useState("bank-transfer")
+  const [isProcessing, setIsProcessing] = useState(false)
+  const [isComplete, setIsComplete] = useState(false)
+  const [orderNumber, setOrderNumber] = useState("")
+  const [error, setError] = useState("")
+
+  // Form state
+  const [formData, setFormData] = useState({
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+    address: "",
+    city: "",
+    postcode: "",
+    customerNote: "",
+  })
+
+  const shippingCost = totalPrice >= 500 ? 0 : 29.9
+  const codFee = paymentMethod === "cash-on-delivery" ? 10 : 0
+  const grandTotal = totalPrice + shippingCost + codFee
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    setFormData((prev) => ({
+      ...prev,
+      [e.target.name]: e.target.value,
+    }))
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setIsProcessing(true)
+    setError("")
+
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          ...formData,
+          paymentMethod,
+          items: items.map((item) => ({
+            id: item.id,
+            quantity: item.quantity,
+          })),
+        }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || "Sipariş oluşturulurken bir hata oluştu")
+      }
+
+      setOrderNumber(data.orderNumber || data.orderId)
+      setIsComplete(true)
+      clearCart()
+    } catch (err) {
+      console.error("Order error:", err)
+      setError(err instanceof Error ? err.message : "Bir hata oluştu")
+    } finally {
+      setIsProcessing(false)
+    }
+  }
+
+  if (items.length === 0 && !isComplete) {
+    return (
+      <div className="flex min-h-screen flex-col">
+        <Header />
+        <main className="flex-1">
+          <div className="container mx-auto px-4 py-16">
+            <div className="flex flex-col items-center justify-center text-center">
+              <div className="rounded-full bg-muted p-6 mb-6">
+                <Truck className="h-12 w-12 text-muted-foreground" />
+              </div>
+              <h1 className="text-2xl font-bold text-foreground">Sepetiniz Boş</h1>
+              <p className="text-muted-foreground mt-2 mb-6">Ödeme yapmak için sepetinize ürün ekleyin.</p>
+              <Button asChild className="bg-primary text-primary-foreground">
+                <Link href="/urunler">
+                  <ArrowLeft className="mr-2 h-4 w-4" />
+                  Ürünlere Git
+                </Link>
+              </Button>
+            </div>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    )
+  }
+
+  if (isComplete) {
+    return (
+      <div className="flex min-h-screen flex-col">
+        <Header />
+        <main className="flex-1">
+          <div className="container mx-auto px-4 py-16">
+            <div className="max-w-lg mx-auto text-center">
+              <div className="rounded-full bg-green-500/10 p-6 mb-6 inline-flex">
+                <CheckCircle2 className="h-16 w-16 text-green-500" />
+              </div>
+              <h1 className="text-3xl font-bold text-foreground mb-4">Siparişiniz Alındı!</h1>
+              <p className="text-muted-foreground mb-2">
+                Siparişiniz başarıyla oluşturuldu. En kısa sürede kargoya verilecektir.
+              </p>
+              <div className="bg-card border border-border rounded-lg p-4 my-6">
+                <p className="text-sm text-muted-foreground">Sipariş Numarası</p>
+                <p className="text-2xl font-bold text-primary">#{orderNumber}</p>
+              </div>
+              {paymentMethod === "bank-transfer" && (
+                <div className="bg-secondary rounded-lg p-4 mb-6 text-left">
+                  <p className="font-medium text-foreground mb-2">Havale Bilgileri</p>
+                  <div className="text-sm text-muted-foreground space-y-1">
+                    <p>Banka: Hallowen Bank</p>
+                    <p>IBAN: TR00 0000 0000 0000 0000 0000 00</p>
+                    <p>Hesap Sahibi: Hallowen Ltd. Şti.</p>
+                    <p className="text-primary font-medium mt-2">
+                      Açıklama kısmına sipariş numaranızı yazmayı unutmayın!
+                    </p>
+                  </div>
+                </div>
+              )}
+              <p className="text-sm text-muted-foreground mb-6">Sipariş detayları e-posta adresinize gönderildi.</p>
+              <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                <Button asChild variant="outline">
+                  <Link href="/urunler">Alışverişe Devam Et</Link>
+                </Button>
+                <Button asChild className="bg-primary text-primary-foreground">
+                  <Link href="/">Ana Sayfaya Dön</Link>
+                </Button>
+              </div>
+            </div>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <Header />
+      <main className="flex-1">
+        <div className="container mx-auto px-4 py-8">
+          <div className="mb-8">
+            <Link
+              href="/sepet"
+              className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Sepete Dön
+            </Link>
+          </div>
+
+          <h1 className="text-3xl font-bold text-foreground mb-8">Ödeme</h1>
+
+          {error && (
+            <div className="mb-6 p-4 bg-destructive/10 border border-destructive/20 rounded-lg text-destructive">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit}>
+            <div className="grid gap-8 lg:grid-cols-3">
+              <div className="lg:col-span-2 space-y-8">
+                {/* Shipping Information */}
+                <div className="rounded-lg border border-border bg-card p-6">
+                  <h2 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
+                    <Truck className="h-5 w-5 text-primary" />
+                    Teslimat Bilgileri
+                  </h2>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <Label htmlFor="firstName">Ad</Label>
+                      <Input
+                        id="firstName"
+                        name="firstName"
+                        value={formData.firstName}
+                        onChange={handleInputChange}
+                        placeholder="Adınız"
+                        className="mt-1 bg-secondary"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="lastName">Soyad</Label>
+                      <Input
+                        id="lastName"
+                        name="lastName"
+                        value={formData.lastName}
+                        onChange={handleInputChange}
+                        placeholder="Soyadınız"
+                        className="mt-1 bg-secondary"
+                        required
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Label htmlFor="email">E-posta</Label>
+                      <Input
+                        id="email"
+                        name="email"
+                        type="email"
+                        value={formData.email}
+                        onChange={handleInputChange}
+                        placeholder="ornek@email.com"
+                        className="mt-1 bg-secondary"
+                        required
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Label htmlFor="phone">Telefon</Label>
+                      <Input
+                        id="phone"
+                        name="phone"
+                        type="tel"
+                        value={formData.phone}
+                        onChange={handleInputChange}
+                        placeholder="05XX XXX XX XX"
+                        className="mt-1 bg-secondary"
+                        required
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Label htmlFor="address">Adres</Label>
+                      <Input
+                        id="address"
+                        name="address"
+                        value={formData.address}
+                        onChange={handleInputChange}
+                        placeholder="Mahalle, Sokak, Bina No, Daire"
+                        className="mt-1 bg-secondary"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="city">Şehir</Label>
+                      <Input
+                        id="city"
+                        name="city"
+                        value={formData.city}
+                        onChange={handleInputChange}
+                        placeholder="Şehir"
+                        className="mt-1 bg-secondary"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="postcode">Posta Kodu</Label>
+                      <Input
+                        id="postcode"
+                        name="postcode"
+                        value={formData.postcode}
+                        onChange={handleInputChange}
+                        placeholder="34000"
+                        className="mt-1 bg-secondary"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Label htmlFor="customerNote">Sipariş Notu (Opsiyonel)</Label>
+                      <Textarea
+                        id="customerNote"
+                        name="customerNote"
+                        value={formData.customerNote}
+                        onChange={handleInputChange}
+                        placeholder="Siparişinizle ilgili özel notlar..."
+                        className="mt-1 bg-secondary"
+                        rows={3}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Payment Method */}
+                <div className="rounded-lg border border-border bg-card p-6">
+                  <h2 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
+                    <Building2 className="h-5 w-5 text-primary" />
+                    Ödeme Yöntemi
+                  </h2>
+                  <RadioGroup value={paymentMethod} onValueChange={setPaymentMethod} className="space-y-3">
+                    <div
+                      className={`flex items-center gap-3 p-4 rounded-lg border ${paymentMethod === "bank-transfer" ? "border-primary bg-primary/5" : "border-border"}`}
+                    >
+                      <RadioGroupItem value="bank-transfer" id="bank-transfer" />
+                      <Label htmlFor="bank-transfer" className="flex-1 flex items-center gap-3 cursor-pointer">
+                        <Building2 className="h-5 w-5" />
+                        <div>
+                          <p className="font-medium">Havale / EFT</p>
+                          <p className="text-xs text-muted-foreground">Banka havalesi ile ödeme</p>
+                        </div>
+                      </Label>
+                    </div>
+                    <div
+                      className={`flex items-center gap-3 p-4 rounded-lg border ${paymentMethod === "cash-on-delivery" ? "border-primary bg-primary/5" : "border-border"}`}
+                    >
+                      <RadioGroupItem value="cash-on-delivery" id="cash-on-delivery" />
+                      <Label htmlFor="cash-on-delivery" className="flex-1 flex items-center gap-3 cursor-pointer">
+                        <Wallet className="h-5 w-5" />
+                        <div>
+                          <p className="font-medium">Kapıda Ödeme</p>
+                          <p className="text-xs text-muted-foreground">+10 TL hizmet bedeli</p>
+                        </div>
+                      </Label>
+                    </div>
+                  </RadioGroup>
+
+                  {paymentMethod === "bank-transfer" && (
+                    <div className="mt-6 p-4 rounded-lg bg-secondary">
+                      <p className="font-medium text-foreground mb-2">Banka Hesap Bilgileri</p>
+                      <div className="text-sm text-muted-foreground space-y-1">
+                        <p>Banka: Hallowen Bank</p>
+                        <p>IBAN: TR00 0000 0000 0000 0000 0000 00</p>
+                        <p>Hesap Sahibi: Hallowen Ltd. Şti.</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Terms */}
+                <div className="flex items-start gap-3">
+                  <Checkbox id="terms" required />
+                  <Label htmlFor="terms" className="text-sm text-muted-foreground leading-relaxed">
+                    <Link href="#" className="text-primary hover:underline">
+                      Satış Sözleşmesi
+                    </Link>{" "}
+                    ve{" "}
+                    <Link href="#" className="text-primary hover:underline">
+                      Gizlilik Politikası
+                    </Link>
+                    'nı okudum ve kabul ediyorum.
+                  </Label>
+                </div>
+              </div>
+
+              {/* Order Summary */}
+              <div className="lg:col-span-1">
+                <div className="sticky top-24 rounded-lg border border-border bg-card p-6">
+                  <h2 className="text-lg font-semibold text-foreground mb-4">Sipariş Özeti</h2>
+
+                  <div className="space-y-3 max-h-64 overflow-y-auto">
+                    {items.map((item) => (
+                      <div key={item.id} className="flex gap-3">
+                        <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-secondary">
+                          <Image src={item.image || "/placeholder.svg"} alt={item.name} fill className="object-cover" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-foreground truncate">{item.name}</p>
+                          <p className="text-xs text-muted-foreground">{item.quantity} adet</p>
+                          <p className="text-sm font-semibold text-primary">
+                            {(item.price * item.quantity).toFixed(2)} TL
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <Separator className="my-4" />
+
+                  <div className="space-y-3">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Ara Toplam</span>
+                      <span className="text-foreground">{totalPrice.toFixed(2)} TL</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Kargo</span>
+                      <span className={shippingCost === 0 ? "text-green-500" : "text-foreground"}>
+                        {shippingCost === 0 ? "Ücretsiz" : `${shippingCost.toFixed(2)} TL`}
+                      </span>
+                    </div>
+                    {paymentMethod === "cash-on-delivery" && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Kapıda Ödeme</span>
+                        <span className="text-foreground">10.00 TL</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <Separator className="my-4" />
+
+                  <div className="flex justify-between">
+                    <span className="text-lg font-semibold text-foreground">Toplam</span>
+                    <span className="text-lg font-bold text-primary">{grandTotal.toFixed(2)} TL</span>
+                  </div>
+
+                  <Button
+                    type="submit"
+                    className="w-full mt-6 bg-primary text-primary-foreground hover:bg-primary/90"
+                    size="lg"
+                    disabled={isProcessing}
+                  >
+                    {isProcessing ? (
+                      <>
+                        <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                        İşleniyor...
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="mr-2 h-5 w-5" />
+                        Siparişi Onayla
+                      </>
+                    )}
+                  </Button>
+
+                  <div className="mt-6 flex items-center justify-center gap-4 text-xs text-muted-foreground">
+                    <div className="flex items-center gap-1">
+                      <Shield className="h-4 w-4" />
+                      <span>SSL Güvenli</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Lock className="h-4 w-4" />
+                      <span>256-bit Şifreleme</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </form>
+        </div>
+      </main>
+      <Footer />
+    </div>
+  )
+}

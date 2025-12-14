@@ -1,0 +1,72 @@
+import Link from "next/link"
+import Image from "next/image"
+import { ArrowRight, Zap, Shield, Truck } from "lucide-react"
+import { Button } from "@/components/ui/button"
+
+export function HeroSection() {
+  return (
+    <section className="relative overflow-hidden bg-background">
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary/20 via-transparent to-transparent" />
+      <div className="container mx-auto px-4 py-16 md:py-24">
+        <div className="grid gap-8 lg:grid-cols-2 lg:gap-12 items-center">
+          <div className="space-y-6">
+            <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-2 text-sm text-primary">
+              <Zap className="h-4 w-4" />
+              Premium Vaping Deneyimi
+            </div>
+            <h1 className="text-4xl font-bold tracking-tight text-foreground md:text-5xl lg:text-6xl text-balance">
+              Kaliteli Vape Ürünleri İçin <span className="text-primary">Doğru Adres</span>
+            </h1>
+            <p className="text-lg text-muted-foreground max-w-xl text-pretty">
+              En popüler markalar, premium likitler ve güvenilir hizmet. Türkiye genelinde hızlı kargo ile kapınıza
+              kadar.
+            </p>
+            <div className="flex flex-wrap gap-4">
+              <Button size="lg" asChild className="bg-primary text-primary-foreground hover:bg-primary/90">
+                <Link href="/urunler">
+                  Ürünleri İncele <ArrowRight className="ml-2 h-4 w-4" />
+                </Link>
+              </Button>
+              <Button size="lg" variant="outline" asChild>
+                <Link href="/hakkimizda">Hakkımızda</Link>
+              </Button>
+            </div>
+            <div className="flex flex-wrap gap-6 pt-4">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Shield className="h-5 w-5 text-primary" />
+                Orijinal Ürünler
+              </div>
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Truck className="h-5 w-5 text-primary" />
+                Hızlı Kargo
+              </div>
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Zap className="h-5 w-5 text-primary" />
+                Güvenli Ödeme
+              </div>
+            </div>
+          </div>
+          <div className="relative">
+            <div className="relative aspect-square overflow-hidden rounded-2xl bg-secondary">
+              <Image
+                src="/premium-vape-devices-collection-modern-style.jpg"
+                alt="Premium Vape Koleksiyonu"
+                fill
+                className="object-cover"
+                priority
+              />
+            </div>
+            <div className="absolute -bottom-4 -left-4 rounded-xl bg-card border border-border p-4 shadow-lg">
+              <div className="text-2xl font-bold text-primary">500+</div>
+              <div className="text-sm text-muted-foreground">Mutlu Müşteri</div>
+            </div>
+            <div className="absolute -right-4 -top-4 rounded-xl bg-card border border-border p-4 shadow-lg">
+              <div className="text-2xl font-bold text-accent">150+</div>
+              <div className="text-sm text-muted-foreground">Ürün Çeşidi</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}

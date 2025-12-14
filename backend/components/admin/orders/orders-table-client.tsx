@@ -1,0 +1,499 @@
+"use client"
+
+import { useState, useEffect, useCallback, useMemo, useTransition } from "react"
+import { useRouter, useSearchParams, usePathname } from "next/navigation"
+import type { Order, Customer } from "@/lib/types"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { 
+  Search, 
+  ShoppingCart, 
+  ChevronLeft, 
+  ChevronRight, 
+  ChevronDown, 
+  ChevronUp,
+  Eye,
+  Package,
+  Truck,
+  User,
+  MapPin,
+  CreditCard,
+  Calendar
+} from "lucide-react"
+import Link from "next/link"
+import { createClient } from "@/lib/supabase/client"
+import { toast } from "sonner"
+import { cn } from "@/lib/utils"
+
+interface OrderWithCustomer extends Order {
+  customer?: Customer | null
+}
+
+interface OrdersTableClientProps {
+  orders: OrderWithCustomer[]
+  totalCount: number
+  currentPage: number
+  totalPages: number
+  limit: number
+  currentQuery: string
+  currentStatus: string
+  currentSort: string
+  currentOrder: string
+}
+
+const statusConfig: Record<string, { label: string; color: string; bgColor: string }> = {
+  pending: { label: "Beklemede", color: "text-amber-400", bgColor: "bg-amber-500/20" },
+  processing: { label: "Hazırlanıyor", color: "text-blue-400", bgColor: "bg-blue-500/20" },
+  shipped: { label: "Kargoda", color: "text-purple-400", bgColor: "bg-purple-500/20" },
+  delivered: { label: "Teslim Edildi", color: "text-green-400", bgColor: "bg-green-500/20" },
+  cancelled: { label: "İptal", color: "text-red-400", bgColor: "bg-red-500/20" },
+  refunded: { label: "İade", color: "text-gray-400", bgColor: "bg-gray-500/20" },
+}
+
+const paymentStatusConfig: Record<string, { label: string; color: string }> = {
+  pending: { label: "Bekliyor", color: "text-amber-400" },
+  paid: { label: "Ödendi", color: "text-green-400" },
+  failed: { label: "Başarısız", color: "text-red-400" },
+  refunded: { label: "İade Edildi", color: "text-muted-foreground" },
+}
+
+export function OrdersTableClient({
+  orders,
+  totalCount,
+  currentPage,
+  totalPages,
+  limit,
+  currentQuery,
+  currentStatus,
+  currentSort,
+  currentOrder,
+}: OrdersTableClientProps) {
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const [isPending, startTransition] = useTransition()
+  const supabase = useMemo(() => createClient(), [])
+
+  const [searchInput, setSearchInput] = useState(currentQuery)
+  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [updatingStatus, setUpdatingStatus] = useState<string | null>(null)
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (searchInput !== currentQuery) {
+        updateURL({ q: searchInput, page: "1" })
+      }
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchInput])
+
+  const updateURL = useCallback(
+    (updates: Record<string, string>) => {
+      const params = new URLSearchParams(searchParams.toString())
+
+      Object.entries(updates).forEach(([key, value]) => {
+        if (value && value !== "all" && value !== "") {
+          params.set(key, value)
+        } else {
+          params.delete(key)
+        }
+      })
+
+      startTransition(() => {
+        router.push(`${pathname}?${params.toString()}`)
+      })
+    },
+    [searchParams, pathname, router],
+  )
+
+  const handleStatusFilter = (status: string) => {
+    updateURL({ status, page: "1" })
+  }
+
+  const handleLimitChange = (newLimit: string) => {
+    updateURL({ limit: newLimit, page: "1" })
+  }
+
+  const handleSort = (column: string) => {
+    let newOrder = "asc"
+    if (currentSort === column && currentOrder === "asc") {
+      newOrder = "desc"
+    }
+    updateURL({ sort: column, order: newOrder, page: "1" })
+  }
+
+  // Sortable column header component  
+  const SortHeader = ({ column, label, className = "" }: { column: string; label: string; className?: string }) => (
+    <div 
+      className={cn("flex items-center gap-1 cursor-pointer hover:text-primary transition-colors", className)}
+      onClick={() => handleSort(column)}
+    >
+      <span>{label}</span>
+      {currentSort === column && (
+        currentOrder === "asc" 
+          ? <ChevronUp className="h-3 w-3 text-primary" />
+          : <ChevronDown className="h-3 w-3 text-primary" />
+      )}
+    </div>
+  )
+
+  const handlePageChange = (newPage: number) => {
+    updateURL({ page: newPage.toString() })
+  }
+
+  const handleStatusChange = async (orderId: string, newStatus: string) => {
+    setUpdatingStatus(orderId)
+    try {
+      const { error } = await supabase
+        .from("orders")
+        .update({ status: newStatus })
+        .eq("id", orderId)
+
+      if (error) throw error
+
+      toast.success(`Sipariş durumu: ${statusConfig[newStatus]?.label}`)
+      router.refresh()
+    } catch (error) {
+      toast.error("Durum güncellenirken hata oluştu")
+    } finally {
+      setUpdatingStatus(null)
+    }
+  }
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat("tr-TR", {
+      style: "currency",
+      currency: "TRY",
+    }).format(amount)
+  }
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString("tr-TR", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    })
+  }
+
+  const toggleExpand = (orderId: string) => {
+    setExpandedId(expandedId === orderId ? null : orderId)
+  }
+
+  return (
+    <>
+      {/* Filters */}
+      <div className="bg-card border border-border rounded-lg p-4 mb-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center flex-1">
+            <div className="relative flex-1 w-full sm:max-w-sm">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Sipariş no ile ara..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                className="pl-9 bg-secondary border-border"
+              />
+            </div>
+            <Select value={currentStatus} onValueChange={handleStatusFilter}>
+              <SelectTrigger className="w-full sm:w-[150px] bg-secondary border-border">
+                <SelectValue placeholder="Durum" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tümü</SelectItem>
+                <SelectItem value="pending">Beklemede</SelectItem>
+                <SelectItem value="processing">Hazırlanıyor</SelectItem>
+                <SelectItem value="shipped">Kargoda</SelectItem>
+                <SelectItem value="delivered">Teslim Edildi</SelectItem>
+                <SelectItem value="cancelled">İptal</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <Select value={limit.toString()} onValueChange={handleLimitChange}>
+            <SelectTrigger className="w-[100px] bg-secondary border-border">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="10">10</SelectItem>
+              <SelectItem value="25">25</SelectItem>
+              <SelectItem value="50">50</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {/* Orders Table */}
+      <div className="bg-card border border-border rounded-lg overflow-hidden">
+        {/* Header */}
+        <div className="grid grid-cols-[100px_1fr_120px_100px_100px_80px_50px] gap-4 px-6 py-3 bg-secondary/50 border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
+          <SortHeader column="order_number" label="Sipariş No" />
+          <div>Müşteri</div>
+          <SortHeader column="total" label="Tutar" className="justify-end" />
+          <div className="text-center">Durum</div>
+          <div className="text-center">Ödeme</div>
+          <SortHeader column="created" label="Tarih" />
+          <div></div>
+        </div>
+
+        {/* Body */}
+        <div className="divide-y divide-border">
+          {isPending ? (
+            <div className="px-6 py-12 text-center text-muted-foreground">Yükleniyor...</div>
+          ) : orders.length === 0 ? (
+            <div className="px-6 py-12 text-center text-muted-foreground">
+              <ShoppingCart className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>Sipariş bulunamadı</p>
+            </div>
+          ) : (
+            orders.map((order) => {
+              const status = statusConfig[order.status] || statusConfig.pending
+              const paymentStatus = paymentStatusConfig[order.payment_status] || paymentStatusConfig.pending
+              
+              return (
+                <div key={order.id}>
+                  {/* Row */}
+                  <div
+                    className={cn(
+                      "grid grid-cols-[100px_1fr_120px_100px_100px_80px_50px] gap-4 px-6 py-4 items-center cursor-pointer transition-colors",
+                      expandedId === order.id
+                        ? "bg-secondary/50"
+                        : "hover:bg-secondary/30"
+                    )}
+                    onClick={() => toggleExpand(order.id)}
+                  >
+                    {/* Order Number */}
+                    <div className="text-sm font-mono text-primary">
+                      #{order.order_number}
+                    </div>
+
+                    {/* Customer */}
+                    <div className="flex flex-col">
+                      <span className="text-sm font-medium text-card-foreground truncate">
+                        {order.customer_name || order.customer?.name || "—"}
+                      </span>
+                      <span className="text-xs text-muted-foreground truncate">
+                        {order.customer_email || order.customer?.email || "—"}
+                      </span>
+                    </div>
+
+                    {/* Amount */}
+                    <div className="text-right">
+                      <span className="text-sm font-semibold text-card-foreground">
+                        {formatCurrency(order.total_amount || (order as any).total || 0)}
+                      </span>
+                    </div>
+
+                    {/* Status */}
+                    <div className="flex justify-center">
+                      <span className={cn("px-2 py-1 text-xs font-medium rounded-full", status.bgColor, status.color)}>
+                        {status.label}
+                      </span>
+                    </div>
+
+                    {/* Payment */}
+                    <div className="text-center">
+                      <span className={cn("text-xs font-medium", paymentStatus.color)}>
+                        {paymentStatus.label}
+                      </span>
+                    </div>
+
+                    {/* Date */}
+                    <div className="text-xs text-muted-foreground">
+                      {formatDate(order.created_at)}
+                    </div>
+
+                    {/* Expand */}
+                    <div className="flex justify-center">
+                      {expandedId === order.id ? (
+                        <ChevronUp className="h-5 w-5 text-muted-foreground" />
+                      ) : (
+                        <ChevronDown className="h-5 w-5 text-muted-foreground" />
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Expanded Content */}
+                  {expandedId === order.id && (
+                    <div className="px-6 py-6 bg-secondary/30 border-t border-border">
+                      {/* Order Items Table */}
+                      <div className="mb-6">
+                        <div className="flex items-center gap-2 text-sm font-medium text-card-foreground mb-3">
+                          <ShoppingCart className="h-4 w-4 text-primary" />
+                          Sipariş Ürünleri
+                        </div>
+                        <div className="bg-card border border-border rounded-lg overflow-hidden">
+                          <div className="grid grid-cols-[1fr_100px_100px_100px] gap-4 px-4 py-2 bg-secondary/50 text-xs font-medium text-muted-foreground uppercase">
+                            <div>Ürün</div>
+                            <div className="text-center">Adet</div>
+                            <div className="text-right">Birim Fiyat</div>
+                            <div className="text-right">Toplam</div>
+                          </div>
+                          <div className="divide-y divide-border">
+                            {Array.isArray(order.items) && order.items.length > 0 ? (
+                              order.items.map((item: any, idx: number) => (
+                                <div key={item.id || idx} className="grid grid-cols-[1fr_100px_100px_100px] gap-4 px-4 py-3 items-center">
+                                  <div>
+                                    <p className="text-sm font-medium text-card-foreground">{item.product_name}</p>
+                                    {item.variant_name && (
+                                      <p className="text-xs text-primary">{item.variant_name}</p>
+                                    )}
+                                  </div>
+                                  <div className="text-center text-sm text-card-foreground">{item.quantity}</div>
+                                  <div className="text-right text-sm text-muted-foreground">{formatCurrency(item.unit_price || 0)}</div>
+                                  <div className="text-right text-sm font-medium text-card-foreground">{formatCurrency(item.total_price || 0)}</div>
+                                </div>
+                              ))
+                            ) : (
+                              <div className="px-4 py-6 text-center text-sm text-muted-foreground">
+                                Ürün bilgisi bulunamadı
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-12 gap-6">
+                        {/* Customer Info */}
+                        <div className="col-span-4 space-y-3">
+                          <div className="flex items-center gap-2 text-sm font-medium text-card-foreground">
+                            <User className="h-4 w-4 text-primary" />
+                            Müşteri Bilgileri
+                          </div>
+                          <div className="space-y-1 text-sm">
+                            <p className="text-card-foreground font-medium">{order.customer_name || "—"}</p>
+                            <p className="text-muted-foreground">{order.customer_email || "—"}</p>
+                            <p className="text-muted-foreground">{order.customer_phone || "—"}</p>
+                          </div>
+                        </div>
+
+                        {/* Shipping Address */}
+                        <div className="col-span-4 space-y-3">
+                          <div className="flex items-center gap-2 text-sm font-medium text-card-foreground">
+                            <MapPin className="h-4 w-4 text-primary" />
+                            Teslimat Adresi
+                          </div>
+                          <div className="text-sm text-muted-foreground">
+                            {order.shipping_address ? (
+                              typeof order.shipping_address === 'object' ? (
+                                <div className="space-y-1">
+                                  {(order.shipping_address as any).street && <p>{(order.shipping_address as any).street}</p>}
+                                  {(order.shipping_address as any).district && <p>{(order.shipping_address as any).district}</p>}
+                                  {((order.shipping_address as any).city || (order.shipping_address as any).postal_code) && (
+                                    <p>{(order.shipping_address as any).city} {(order.shipping_address as any).postal_code}</p>
+                                  )}
+                                </div>
+                              ) : (
+                                <p>{order.shipping_address}</p>
+                              )
+                            ) : (
+                              <p>Adres bilgisi yok</p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Order Summary */}
+                        <div className="col-span-4 space-y-3">
+                          <div className="flex items-center gap-2 text-sm font-medium text-card-foreground">
+                            <CreditCard className="h-4 w-4 text-primary" />
+                            Sipariş Özeti
+                          </div>
+                          <div className="space-y-2 text-sm">
+                            <div className="flex justify-between">
+                              <span className="text-muted-foreground">Ara Toplam:</span>
+                              <span className="text-card-foreground">{formatCurrency(order.subtotal || 0)}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-muted-foreground">Kargo:</span>
+                              <span className="text-card-foreground">{formatCurrency(order.shipping_amount || order.shipping_cost || 0)}</span>
+                            </div>
+                            {(order.discount_amount || 0) > 0 && (
+                              <div className="flex justify-between">
+                                <span className="text-muted-foreground">İndirim:</span>
+                                <span className="text-green-400">-{formatCurrency(order.discount_amount || 0)}</span>
+                              </div>
+                            )}
+                            <div className="flex justify-between pt-2 border-t border-border font-semibold">
+                              <span className="text-card-foreground">Toplam:</span>
+                              <span className="text-primary">{formatCurrency(order.total_amount || (order as any).total || 0)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Status Update + Actions */}
+                      <div className="flex items-center justify-between mt-6 pt-4 border-t border-border">
+                        <div className="flex items-center gap-4">
+                          <Label className="text-sm text-muted-foreground">Durumu Güncelle:</Label>
+                          <Select 
+                            value={order.status} 
+                            onValueChange={(val) => handleStatusChange(order.id, val)}
+                            disabled={updatingStatus === order.id}
+                          >
+                            <SelectTrigger className="w-[160px] bg-secondary border-border">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="pending">Beklemede</SelectItem>
+                              <SelectItem value="processing">Hazırlanıyor</SelectItem>
+                              <SelectItem value="shipped">Kargoda</SelectItem>
+                              <SelectItem value="delivered">Teslim Edildi</SelectItem>
+                              <SelectItem value="cancelled">İptal</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <Button
+                          variant="outline"
+                          asChild
+                          className="border-border hover:bg-secondary"
+                        >
+                          <Link href={`/dashboard/orders/${order.id}`}>
+                            <Eye className="mr-2 h-4 w-4" />
+                            Detaylı Görüntüle
+                          </Link>
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            })
+          )}
+        </div>
+
+        {/* Footer / Pagination */}
+        <div className="px-6 py-3 border-t border-border flex items-center justify-between text-sm text-muted-foreground">
+          <div>
+            Toplam {totalCount} sipariş
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => handlePageChange(currentPage - 1)}
+              disabled={currentPage <= 1 || isPending}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <span className="px-2">
+              {currentPage} / {totalPages || 1}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => handlePageChange(currentPage + 1)}
+              disabled={currentPage >= totalPages || isPending}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}
