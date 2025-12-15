@@ -1,12 +1,16 @@
 import { createClient } from "@/lib/supabase/server"
 import { NextRequest, NextResponse } from "next/server"
-import { Resend } from "resend"
 import { OrderShippedEmail } from "@/components/emails/order-shipped"
 
-// Resend initialization - conditional to avoid build errors
-const resend = process.env.RESEND_API_KEY
-  ? new Resend(process.env.RESEND_API_KEY)
-  : null
+// Lazy Resend initialization to avoid build errors
+function getResendClient() {
+  if (!process.env.RESEND_API_KEY) {
+    return null
+  }
+  // Dynamic import at runtime only
+  const { Resend } = require("resend")
+  return new Resend(process.env.RESEND_API_KEY)
+}
 
 export async function PUT(
   request: NextRequest,
@@ -36,21 +40,24 @@ export async function PUT(
     }
 
     // 2. Kargoya verildiyse e-posta gönder
-    if (status === "shipped" && order.customer_email && resend) {
-      try {
-        await resend.emails.send({
-          from: 'HLWLikit <noreply@hlwlikit.com>',
-          to: [order.customer_email],
-          subject: `Siparişiniz Kargoya Verildi! 🚚`,
-          react: OrderShippedEmail({
-            customerName: order.customer_name || "Müşteri",
-            orderNumber: order.order_number,
-            trackingNumber: "", // Takip numarası entegrasyonu yapılınca burası güncellenecek
-            carrier: "Yurtiçi Kargo" // Varsayılan veya dinamik
-          }),
-        })
-      } catch (emailError) {
-        console.error("Order shipped email error:", emailError)
+    if (status === "shipped" && order.customer_email) {
+      const resend = getResendClient()
+      if (resend) {
+        try {
+          await resend.emails.send({
+            from: 'HLWLikit <noreply@hlwlikit.com>',
+            to: [order.customer_email],
+            subject: `Siparişiniz Kargoya Verildi! 🚚`,
+            react: OrderShippedEmail({
+              customerName: order.customer_name || "Müşteri",
+              orderNumber: order.order_number,
+              trackingNumber: "", // Takip numarası entegrasyonu yapılınca burası güncellenecek
+              carrier: "Yurtiçi Kargo" // Varsayılan veya dinamik
+            }),
+          })
+        } catch (emailError) {
+          console.error("Order shipped email error:", emailError)
+        }
       }
     }
 
