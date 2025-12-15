@@ -7,7 +7,7 @@ const nextConfig = {
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: 'rmwkbosynvvyjucixsbl.supabase.co',
+        hostname: 'wgmmrksaijtzyyvlhryh.supabase.co',
       },
       {
         protocol: 'https',
@@ -15,11 +15,11 @@ const nextConfig = {
       },
       {
         protocol: 'https',
-        hostname: 'cdn.buhar.co',
+        hostname: 'cdn.hlwlikit.com',
       },
       {
         protocol: 'https',
-        hostname: 'www.hlwlikit.com',
+        hostname: 'cdn.buhar.co',
       },
     ],
   },

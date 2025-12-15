@@ -1,6 +1,6 @@
-name = "buharco-admin"
+name = "hlwlikit-admin"
 compatibility_date = "2024-01-01"
 compatibility_flags = ["nodejs_compat"]
 
 [vars]
-NEXT_PUBLIC_SUPABASE_URL = "https://rmwkbosynvvyjucixsbl.supabase.co"
+NEXT_PUBLIC_SUPABASE_URL = "https://wgmmrksaijtzyyvlhryh.supabase.co"
