@@ -225,7 +225,7 @@ export function Header() {
 
             <ThemeToggle />
 
-            <Link href="/favoriler" className="relative">
+            <Link href="/favoriler" className="relative hidden md:block">
               <Button variant="ghost" size="icon">
                 <Heart className="h-5 w-5" />
                 {favorites.length > 0 && (
@@ -249,7 +249,7 @@ export function Header() {
 
             {/* Notification Bell - only show when logged in */}
             {user && (
-              <Link href="/hesabim/bildirimler" className="relative hidden md:block">
+              <Link href="/hesabim/bildirimler" className="relative">
                 <Button variant="ghost" size="icon">
                   <Bell className="h-5 w-5" />
                   {unreadNotifications > 0 && (
@@ -264,7 +264,7 @@ export function Header() {
             {/* User Profile Dropdown */}
             {user ? (
               <DropdownMenu>
-                <DropdownMenuTrigger asChild className="hidden md:flex">
+                <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" className="relative">
                     <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
                       <span className="text-sm font-medium text-primary">
@@ -308,7 +308,7 @@ export function Header() {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <Link href="/giris" className="hidden md:block">
+              <Link href="/giris">
                 <Button variant="ghost" size="icon">
                   <UserIcon className="h-5 w-5" />
                 </Button>
