@@ -485,8 +485,191 @@ export function ProductsTableClient({
         </div>
       )}
 
-      {/* Products Table */}
-      <div className="bg-card border border-border rounded-lg overflow-hidden">
+      {/* Mobile Cards View */}
+      <div className="md:hidden space-y-3">
+        {isPending ? (
+          <div className="bg-card border border-border rounded-lg px-6 py-12 text-center text-muted-foreground">
+            Yükleniyor...
+          </div>
+        ) : products.length === 0 ? (
+          <div className="bg-card border border-border rounded-lg px-6 py-12 text-center text-muted-foreground">
+            <Package className="h-12 w-12 mx-auto mb-4 opacity-50" />
+            <p>Ürün bulunamadı</p>
+          </div>
+        ) : (
+          <>
+            {products.map((product) => {
+              const stockStatus = stockStatusLabels[product.stock_status] || stockStatusLabels.in_stock
+
+              return (
+                <div key={product.id} className="bg-card border border-border rounded-lg p-4">
+                  <div className="flex gap-3">
+                    {/* Image */}
+                    <div className="w-16 h-16 rounded-lg bg-secondary flex items-center justify-center overflow-hidden shrink-0">
+                      {product.image_url ? (
+                        <Image
+                          src={product.image_url}
+                          alt={product.name}
+                          width={64}
+                          height={64}
+                          className="object-cover w-full h-full"
+                        />
+                      ) : (
+                        <ImageIcon className="h-6 w-6 text-muted-foreground" />
+                      )}
+                    </div>
+
+                    {/* Info */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-medium text-card-foreground truncate">{product.name}</p>
+                          <p className="text-xs text-primary font-mono">{product.sku}</p>
+                        </div>
+                        <div
+                          className="cursor-pointer"
+                          onClick={(e) => { e.stopPropagation(); toggleSelectOne(product.id) }}
+                        >
+                          {selectedIds.has(product.id) ? (
+                            <CheckSquare className="h-5 w-5 text-primary" />
+                          ) : (
+                            <Square className="h-5 w-5 text-muted-foreground" />
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3 mt-2 text-sm">
+                        <span className="font-semibold text-card-foreground">{formatCurrency(product.price)}</span>
+                        <span className={cn("text-xs", stockStatus.className)}>
+                          Stok: {product.stock_quantity}
+                        </span>
+                        {product.is_active ? (
+                          <Check className="h-4 w-4 text-green-500" />
+                        ) : (
+                          <X className="h-4 w-4 text-muted-foreground" />
+                        )}
+                      </div>
+
+                      {product.category && (
+                        <Badge variant="outline" className="mt-2 text-[10px] border-border">
+                          {product.category.name}
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex gap-2 mt-3 pt-3 border-t border-border">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => toggleExpand(product)}
+                    >
+                      {expandedId === product.id ? "Gizle" : "Düzenle"}
+                    </Button>
+                    <Button variant="outline" size="sm" asChild className="flex-1">
+                      <Link href={`/dashboard/products/${product.id}/edit`}>
+                        <Pencil className="h-4 w-4 mr-1" />
+                        Detay
+                      </Link>
+                    </Button>
+                  </div>
+
+                  {/* Expanded Edit Form */}
+                  {expandedId === product.id && (
+                    <div className="mt-4 pt-4 border-t border-border space-y-3">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <Label className="text-muted-foreground text-xs">Fiyat (₺)</Label>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            value={editForm.price || 0}
+                            onChange={(e) => setEditForm({ ...editForm, price: parseFloat(e.target.value) || 0 })}
+                            className="mt-1 bg-secondary border-border"
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-muted-foreground text-xs">Stok</Label>
+                          <Input
+                            type="number"
+                            value={editForm.stock_quantity || 0}
+                            onChange={(e) => setEditForm({ ...editForm, stock_quantity: parseInt(e.target.value) || 0 })}
+                            className="mt-1 bg-secondary border-border"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-4">
+                          <div className="flex items-center gap-2">
+                            <Label className="text-muted-foreground text-xs">Aktif</Label>
+                            <Switch
+                              checked={editForm.is_active}
+                              onCheckedChange={(checked) => setEditForm({ ...editForm, is_active: checked })}
+                            />
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Label className="text-muted-foreground text-xs">Öne Çıkan</Label>
+                            <Switch
+                              checked={editForm.is_featured}
+                              onCheckedChange={(checked) => setEditForm({ ...editForm, is_featured: checked })}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive"
+                          onClick={() => setDeleteId(product.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={handleSave}
+                          disabled={isSaving}
+                          className="flex-1 bg-primary text-primary-foreground"
+                        >
+                          {isSaving ? "..." : "Kaydet"}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+
+            {/* Mobile Pagination */}
+            <div className="bg-card border border-border rounded-lg px-4 py-3 flex items-center justify-between text-sm text-muted-foreground">
+              <div>Toplam {totalCount}</div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handlePageChange(currentPage - 1)}
+                  disabled={currentPage <= 1 || isPending}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <span className="px-2">{currentPage} / {totalPages || 1}</span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handlePageChange(currentPage + 1)}
+                  disabled={currentPage >= totalPages || isPending}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Desktop Products Table */}
+      <div className="hidden md:block bg-card border border-border rounded-lg overflow-hidden">
         {/* Horizontal scroll wrapper for mobile */}
         <div className="overflow-x-auto">
           {/* Header */}
