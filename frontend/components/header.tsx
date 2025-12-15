@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useState, useEffect, useRef } from "react"
-import { ShoppingCart, Menu, X, Search, ChevronDown, Heart, BarChart3 } from "lucide-react"
+import { ShoppingCart, Menu, X, Search, ChevronDown, Heart, BarChart3, User } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -196,6 +196,13 @@ export function Header() {
                     {compareList.length}
                   </Badge>
                 )}
+              </Button>
+            </Link>
+
+            {/* User Auth Button */}
+            <Link href="/giris" className="hidden md:block">
+              <Button variant="ghost" size="icon">
+                <User className="h-5 w-5" />
               </Button>
             </Link>
 
