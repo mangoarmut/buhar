@@ -154,6 +154,23 @@ export async function createOrder(orderData: CreateOrderData): Promise<OrderResu
         // Order is created, items failed - still return order
     }
 
+    // Create notification for admin
+    const customerName = `${orderData.billing.first_name} ${orderData.billing.last_name}`
+    try {
+        await supabase
+            .from('notifications')
+            .insert({
+                title: `🛒 Yeni Sipariş: ${order.order_number}`,
+                message: `${customerName} tarafından ${total.toFixed(2)} TL tutarında yeni sipariş alındı.`,
+                type: 'order',
+                is_read: false,
+                user_id: null, // null = admin notification (for all admins)
+            })
+    } catch (notifError) {
+        console.error('[Create Notification Error]', notifError)
+        // Don't fail order if notification fails
+    }
+
     return {
         id: order.id,
         order_number: order.order_number,
