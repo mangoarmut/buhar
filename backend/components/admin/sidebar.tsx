@@ -4,20 +4,21 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { createClient } from "@/lib/supabase/client"
-import { 
-  LayoutDashboard, 
-  Package, 
-  ShoppingCart, 
-  Users, 
-  Truck, 
-  Settings, 
-  LogOut, 
-  X, 
-  Tag, 
+import {
+  LayoutDashboard,
+  Package,
+  ShoppingCart,
+  Users,
+  Truck,
+  Settings,
+  LogOut,
+  X,
+  Tag,
   Ticket,
   ChevronRight,
   Layers,
-  Search
+  Search,
+  MessageSquare
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useMemo, useState } from "react"
@@ -31,9 +32,9 @@ interface MenuItem {
 
 const menuItems: MenuItem[] = [
   { href: "/dashboard", label: "Özet", icon: LayoutDashboard },
-  { 
-    href: "/dashboard/products", 
-    label: "Ürünler", 
+  {
+    href: "/dashboard/products",
+    label: "Ürünler",
     icon: Package,
     children: [
       { href: "/dashboard/products", label: "Tüm Ürünler" },
@@ -47,6 +48,7 @@ const menuItems: MenuItem[] = [
   { href: "/dashboard/coupons", label: "Kuponlar", icon: Ticket },
   { href: "/dashboard/discounts", label: "İndirimler", icon: Tag },
   { href: "/dashboard/shipments", label: "Kargo", icon: Truck },
+  { href: "/dashboard/messages", label: "İletişim", icon: MessageSquare },
 ]
 
 interface SidebarProps {
@@ -149,7 +151,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                       )} />
                     )}
                   </Link>
-                  
+
                   {/* Children */}
                   {hasChildren && isExpanded && (
                     <div className="ml-6 mt-1 space-y-0.5">

@@ -238,6 +238,45 @@ CREATE TABLE IF NOT EXISTS public.notifications (
 );
 
 -- =============================================
+-- 13. CONTACT MESSAGES (İletişim Formu)
+-- =============================================
+CREATE TABLE IF NOT EXISTS public.contact_messages (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  name character varying NOT NULL,
+  email character varying NOT NULL,
+  phone character varying,
+  subject character varying NOT NULL,
+  message text NOT NULL,
+  status character varying DEFAULT 'new' CHECK (status IN ('new', 'read', 'replied', 'closed')),
+  admin_reply text,
+  replied_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT contact_messages_pkey PRIMARY KEY (id)
+);
+
+-- =============================================
+-- 14. PRODUCT REVIEWS (Ürün Yorumları)
+-- =============================================
+CREATE TABLE IF NOT EXISTS public.product_reviews (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  product_id uuid NOT NULL,
+  user_id uuid,
+  customer_name character varying NOT NULL,
+  customer_email character varying NOT NULL,
+  rating integer NOT NULL CHECK (rating >= 1 AND rating <= 5),
+  title character varying,
+  comment text NOT NULL,
+  is_approved boolean DEFAULT false,
+  is_featured boolean DEFAULT false,
+  admin_reply text,
+  replied_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT product_reviews_pkey PRIMARY KEY (id),
+  CONSTRAINT product_reviews_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id)
+);
+
+-- =============================================
 -- INDEXES
 -- =============================================
 CREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id);
@@ -263,12 +302,19 @@ ALTER TABLE coupons ENABLE ROW LEVEL SECURITY;
 ALTER TABLE settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE contact_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE product_reviews ENABLE ROW LEVEL SECURITY;
 
 -- Public read for products and categories
 CREATE POLICY "Public read" ON products FOR SELECT USING (is_active = true);
 CREATE POLICY "Public read" ON categories FOR SELECT USING (is_active = true);
 CREATE POLICY "Public read" ON product_variants FOR SELECT USING (is_active = true);
 CREATE POLICY "Public read" ON product_attributes FOR SELECT USING (is_active = true);
+CREATE POLICY "Public read approved reviews" ON product_reviews FOR SELECT USING (is_approved = true);
+
+-- Public insert for contact messages and reviews
+CREATE POLICY "Public can create contact messages" ON contact_messages FOR INSERT WITH CHECK (true);
+CREATE POLICY "Public can create reviews" ON product_reviews FOR INSERT WITH CHECK (true);
 
 -- Service role has full access (for admin panel)
 CREATE POLICY "Service full access" ON products FOR ALL USING (true);
@@ -283,3 +329,5 @@ CREATE POLICY "Service full access" ON coupons FOR ALL USING (true);
 CREATE POLICY "Service full access" ON settings FOR ALL USING (true);
 CREATE POLICY "Service full access" ON profiles FOR ALL USING (true);
 CREATE POLICY "Service full access" ON notifications FOR ALL USING (true);
+CREATE POLICY "Service full access" ON contact_messages FOR ALL USING (true);
+CREATE POLICY "Service full access" ON product_reviews FOR ALL USING (true);

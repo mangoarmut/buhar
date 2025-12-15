@@ -3,25 +3,70 @@
 import type React from "react"
 
 import { useState } from "react"
+import { createClient } from "@supabase/supabase-js"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { MapPin, Phone, Mail, Clock, Send, CheckCircle2, MessageCircle } from "lucide-react"
+import { MapPin, Phone, Mail, Clock, Send, CheckCircle2, MessageCircle, AlertCircle } from "lucide-react"
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 
 export default function ContactPage() {
   const [isSubmitted, setIsSubmitted] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    subject: "",
+    message: "",
+  })
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
-    await new Promise((resolve) => setTimeout(resolve, 1500))
-    setIsLoading(false)
-    setIsSubmitted(true)
+    setError(null)
+
+    try {
+      const supabase = createClient(supabaseUrl, supabaseAnonKey)
+
+      const { error: insertError } = await supabase.from("contact_messages").insert({
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone || null,
+        subject: formData.subject,
+        message: formData.message,
+        status: "new",
+      })
+
+      if (insertError) {
+        throw new Error(insertError.message)
+      }
+
+      // Also create notification for admin
+      await supabase.from("notifications").insert({
+        title: `📩 Yeni İletişim Mesajı`,
+        message: `${formData.name} yeni bir mesaj gönderdi: "${formData.subject}"`,
+        type: "contact",
+        is_read: false,
+        user_id: null,
+      })
+
+      setIsSubmitted(true)
+      setFormData({ name: "", email: "", phone: "", subject: "", message: "" })
+    } catch (err) {
+      console.error("Contact form error:", err)
+      setError(err instanceof Error ? err.message : "Mesaj gönderilemedi")
+    } finally {
+      setIsLoading(false)
+    }
   }
+
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -124,11 +169,24 @@ export default function ContactPage() {
                 ) : (
                   <>
                     <h2 className="text-2xl font-bold text-foreground mb-6">Mesaj Gönderin</h2>
+                    {error && (
+                      <div className="bg-destructive/10 border border-destructive rounded-lg p-4 mb-4 flex items-center gap-2">
+                        <AlertCircle className="h-5 w-5 text-destructive" />
+                        <p className="text-destructive text-sm">{error}</p>
+                      </div>
+                    )}
                     <form onSubmit={handleSubmit} className="space-y-4">
                       <div className="grid gap-4 sm:grid-cols-2">
                         <div>
                           <Label htmlFor="name">Ad Soyad</Label>
-                          <Input id="name" placeholder="Adınız Soyadınız" className="mt-1 bg-secondary" required />
+                          <Input
+                            id="name"
+                            placeholder="Adınız Soyadınız"
+                            className="mt-1 bg-secondary"
+                            required
+                            value={formData.name}
+                            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                          />
                         </div>
                         <div>
                           <Label htmlFor="email">E-posta</Label>
@@ -138,16 +196,32 @@ export default function ContactPage() {
                             placeholder="ornek@email.com"
                             className="mt-1 bg-secondary"
                             required
+                            value={formData.email}
+                            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                           />
                         </div>
                       </div>
                       <div>
                         <Label htmlFor="phone">Telefon (Opsiyonel)</Label>
-                        <Input id="phone" type="tel" placeholder="05XX XXX XX XX" className="mt-1 bg-secondary" />
+                        <Input
+                          id="phone"
+                          type="tel"
+                          placeholder="05XX XXX XX XX"
+                          className="mt-1 bg-secondary"
+                          value={formData.phone}
+                          onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                        />
                       </div>
                       <div>
                         <Label htmlFor="subject">Konu</Label>
-                        <Input id="subject" placeholder="Mesajınızın konusu" className="mt-1 bg-secondary" required />
+                        <Input
+                          id="subject"
+                          placeholder="Mesajınızın konusu"
+                          className="mt-1 bg-secondary"
+                          required
+                          value={formData.subject}
+                          onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
+                        />
                       </div>
                       <div>
                         <Label htmlFor="message">Mesaj</Label>
@@ -156,6 +230,8 @@ export default function ContactPage() {
                           placeholder="Mesajınızı buraya yazın..."
                           className="mt-1 bg-secondary min-h-32"
                           required
+                          value={formData.message}
+                          onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                         />
                       </div>
                       <Button type="submit" className="w-full bg-primary text-primary-foreground" disabled={isLoading}>
@@ -192,6 +268,6 @@ export default function ContactPage() {
         </section>
       </main>
       <Footer />
-    </div>
+    </div >
   )
 }
