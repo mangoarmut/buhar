@@ -77,6 +77,28 @@ export default function CheckoutPage() {
         throw new Error(data.error || "Sipariş oluşturulurken bir hata oluştu")
       }
 
+      // Send order confirmation email via backend
+      try {
+        await fetch(`${process.env.NEXT_PUBLIC_ADMIN_URL || 'https://admin.hlwlikit.com'}/api/email/order-confirmation`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: formData.email,
+            customerName: `${formData.firstName} ${formData.lastName}`,
+            orderNumber: data.orderNumber || data.orderId,
+            total: data.total || grandTotal,
+            items: items.map(item => ({
+              name: item.name,
+              quantity: item.quantity,
+              price: item.price
+            }))
+          })
+        })
+      } catch (emailError) {
+        console.error('Email send error:', emailError)
+        // Don't fail the order if email fails
+      }
+
       setOrderNumber(data.orderNumber || data.orderId)
       setIsComplete(true)
       clearCart()
