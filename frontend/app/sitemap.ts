@@ -1,9 +1,15 @@
 import { MetadataRoute } from 'next'
-import { fetchProducts, fetchCategories } from '@/lib/api'
+import { createClient } from '@supabase/supabase-js'
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://hlwlikit.com'
 
+// Sitemap için cookies kullanmayan basit Supabase client
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+    const supabase = createClient(supabaseUrl, supabaseAnonKey)
+
     // Static pages
     const staticPages = [
         {
@@ -35,13 +41,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Dynamic product pages
     let productPages: MetadataRoute.Sitemap = []
     try {
-        const products = await fetchProducts()
-        productPages = products.map((product) => ({
-            url: `${SITE_URL}/urun/${product.id}`,
-            lastModified: new Date(),
-            changeFrequency: 'weekly' as const,
-            priority: 0.8,
-        }))
+        const { data: products } = await supabase
+            .from('products')
+            .select('id, slug, updated_at')
+            .eq('is_active', true)
+            .order('created_at', { ascending: false })
+
+        if (products) {
+            productPages = products.map((product) => ({
+                url: `${SITE_URL}/urun/${product.slug || product.id}`,
+                lastModified: product.updated_at ? new Date(product.updated_at) : new Date(),
+                changeFrequency: 'weekly' as const,
+                priority: 0.8,
+            }))
+        }
     } catch (error) {
         console.error('[Sitemap] Error fetching products:', error)
     }
@@ -49,13 +62,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Category pages
     let categoryPages: MetadataRoute.Sitemap = []
     try {
-        const categories = await fetchCategories()
-        categoryPages = categories.map((category) => ({
-            url: `${SITE_URL}/urunler?kategori=${category.slug}`,
-            lastModified: new Date(),
-            changeFrequency: 'weekly' as const,
-            priority: 0.7,
-        }))
+        const { data: categories } = await supabase
+            .from('categories')
+            .select('id, slug, updated_at')
+            .eq('is_active', true)
+
+        if (categories) {
+            categoryPages = categories.map((category) => ({
+                url: `${SITE_URL}/urunler?kategori=${category.slug}`,
+                lastModified: category.updated_at ? new Date(category.updated_at) : new Date(),
+                changeFrequency: 'weekly' as const,
+                priority: 0.7,
+            }))
+        }
     } catch (error) {
         console.error('[Sitemap] Error fetching categories:', error)
     }
