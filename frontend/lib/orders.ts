@@ -155,7 +155,6 @@ export async function createOrder(orderData: CreateOrderData): Promise<OrderResu
     }
 
     // Create notification for admin
-    const customerName = `${orderData.billing.first_name} ${orderData.billing.last_name}`
     try {
         await supabase
             .from('notifications')
