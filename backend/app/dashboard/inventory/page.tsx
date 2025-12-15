@@ -2,12 +2,12 @@
 
 import { useState, useEffect, useMemo } from "react"
 import { createClient } from "@/lib/supabase/client"
-import { 
-  Plus, 
-  Search, 
-  ChevronDown, 
-  ChevronUp, 
-  X, 
+import {
+  Plus,
+  Search,
+  ChevronDown,
+  ChevronUp,
+  X,
   Check,
   Package,
   Trash2,
@@ -112,13 +112,13 @@ export default function InventoryPage() {
 
   const handleSaveVariants = async (product: Product) => {
     setSaving(true)
-    
+
     try {
       // Update each variant
-      const updates = Object.entries(editedVariants).map(([id, stock]) => 
+      const updates = Object.entries(editedVariants).map(([id, stock]) =>
         supabase
           .from("product_variants")
-          .update({ 
+          .update({
             stock_quantity: stock,
             stock_status: stock <= 0 ? "out_of_stock" : stock <= 5 ? "low_stock" : "in_stock"
           })
@@ -133,7 +133,7 @@ export default function InventoryPage() {
       // Update product total stock
       await supabase
         .from("products")
-        .update({ 
+        .update({
           stock_quantity: totalStock,
           stock_status: totalStock <= 0 ? "out_of_stock" : totalStock <= 5 ? "low_stock" : "in_stock"
         })
@@ -154,8 +154,8 @@ export default function InventoryPage() {
         .from("products")
         .update({ is_active: !currentState })
         .eq("id", id)
-      
-      setProducts(products.map(p => 
+
+      setProducts(products.map(p =>
         p.id === id ? { ...p, is_active: !currentState } : p
       ))
     } catch (error) {
@@ -163,7 +163,7 @@ export default function InventoryPage() {
     }
   }
 
-  const filteredProducts = products.filter(p => 
+  const filteredProducts = products.filter(p =>
     p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     p.sku.toLowerCase().includes(searchQuery.toLowerCase())
   )
@@ -185,243 +185,243 @@ export default function InventoryPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Stok Yönetimi</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold text-gray-900 dark:text-white">Stok Yönetimi</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
             Ürün ve varyasyon stoklarını yönetin
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <Input
-              placeholder="Ürün ara..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 w-[200px] bg-gray-900 border-gray-700 text-white placeholder:text-gray-500"
-            />
-          </div>
+        <div className="relative w-full sm:w-auto">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Input
+            placeholder="Ürün ara..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-9 w-full sm:w-[200px] bg-gray-900 border-gray-700 text-white placeholder:text-gray-500"
+          />
         </div>
       </div>
 
       {/* Table */}
       <div className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-800 overflow-hidden">
-        {/* Table Header */}
-        <div className="grid grid-cols-[60px_100px_1fr_100px_80px_80px_50px] gap-4 px-6 py-3 bg-gray-50 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-700 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-          <div></div>
-          <div>SKU</div>
-          <div>Ürün Adı</div>
-          <div className="text-right">Fiyat</div>
-          <div className="text-center">Stok</div>
-          <div className="text-center">Aktif</div>
-          <div></div>
-        </div>
+        {/* Horizontal scroll wrapper for mobile */}
+        <div className="overflow-x-auto">
+          {/* Table Header */}
+          <div className="grid grid-cols-[60px_100px_1fr_100px_80px_80px_50px] gap-4 px-6 py-3 bg-gray-50 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-700 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider min-w-[700px]">
+            <div></div>
+            <div>SKU</div>
+            <div>Ürün Adı</div>
+            <div className="text-right">Fiyat</div>
+            <div className="text-center">Stok</div>
+            <div className="text-center">Aktif</div>
+            <div></div>
+          </div>
 
-        {/* Table Body */}
-        <div className="divide-y divide-gray-100 dark:divide-gray-800">
-          {loading ? (
-            <div className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
-              Yükleniyor...
-            </div>
-          ) : filteredProducts.length === 0 ? (
-            <div className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
-              <Package className="h-12 w-12 mx-auto mb-4 text-gray-300 dark:text-gray-600" />
-              <p>Ürün bulunamadı</p>
-            </div>
-          ) : (
-            filteredProducts.map((product) => {
-              const totalStock = getTotalStock(product)
-              const hasVariants = product.variants.length > 0
-              
-              return (
-                <div key={product.id}>
-                  {/* Row */}
-                  <div 
-                    className={cn(
-                      "grid grid-cols-[60px_100px_1fr_100px_80px_80px_50px] gap-4 px-6 py-4 items-center cursor-pointer transition-colors",
-                      expandedId === product.id 
-                        ? "bg-gray-50 dark:bg-gray-800/50" 
-                        : "hover:bg-gray-50 dark:hover:bg-gray-800/30"
-                    )}
-                    onClick={() => toggleExpand(product)}
-                  >
-                    {/* Image */}
-                    <div className="w-10 h-10 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center overflow-hidden">
-                      {product.images?.[0] ? (
-                        <Image
-                          src={product.images[0]}
-                          alt={product.name}
-                          width={40}
-                          height={40}
-                          className="object-cover w-full h-full"
-                        />
-                      ) : (
-                        <ImageIcon className="h-4 w-4 text-gray-400" />
+          {/* Table Body */}
+          <div className="divide-y divide-gray-100 dark:divide-gray-800 min-w-[700px]">
+            {loading ? (
+              <div className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                Yükleniyor...
+              </div>
+            ) : filteredProducts.length === 0 ? (
+              <div className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                <Package className="h-12 w-12 mx-auto mb-4 text-gray-300 dark:text-gray-600" />
+                <p>Ürün bulunamadı</p>
+              </div>
+            ) : (
+              filteredProducts.map((product) => {
+                const totalStock = getTotalStock(product)
+                const hasVariants = product.variants.length > 0
+
+                return (
+                  <div key={product.id}>
+                    {/* Row */}
+                    <div
+                      className={cn(
+                        "grid grid-cols-[60px_100px_1fr_100px_80px_80px_50px] gap-4 px-6 py-4 items-center cursor-pointer transition-colors",
+                        expandedId === product.id
+                          ? "bg-gray-50 dark:bg-gray-800/50"
+                          : "hover:bg-gray-50 dark:hover:bg-gray-800/30"
                       )}
+                      onClick={() => toggleExpand(product)}
+                    >
+                      {/* Image */}
+                      <div className="w-10 h-10 rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center overflow-hidden">
+                        {product.images?.[0] ? (
+                          <Image
+                            src={product.images[0]}
+                            alt={product.name}
+                            width={40}
+                            height={40}
+                            className="object-cover w-full h-full"
+                          />
+                        ) : (
+                          <ImageIcon className="h-4 w-4 text-gray-400" />
+                        )}
+                      </div>
+
+                      {/* SKU */}
+                      <div className="text-sm font-mono text-cyan-600 dark:text-cyan-400">
+                        {product.sku}
+                      </div>
+
+                      {/* Name */}
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                          {product.name}
+                        </span>
+                        {hasVariants && (
+                          <Badge variant="outline" className="text-[10px] border-gray-600 text-gray-400">
+                            {product.variants.length} varyant
+                          </Badge>
+                        )}
+                      </div>
+
+                      {/* Price */}
+                      <div className="text-sm font-medium text-gray-900 dark:text-white text-right">
+                        {formatCurrency(product.price)}
+                      </div>
+
+                      {/* Stock */}
+                      <div className="text-center">
+                        <span className={cn(
+                          "text-sm font-semibold",
+                          totalStock <= 0 && "text-red-500",
+                          totalStock > 0 && totalStock <= 5 && "text-amber-500",
+                          totalStock > 5 && "text-gray-900 dark:text-white"
+                        )}>
+                          {totalStock}
+                        </span>
+                      </div>
+
+                      {/* Active */}
+                      <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
+                        {product.is_active ? (
+                          <Check
+                            className="h-5 w-5 text-green-500 cursor-pointer hover:text-green-400"
+                            onClick={() => toggleProductActive(product.id, product.is_active)}
+                          />
+                        ) : (
+                          <X
+                            className="h-5 w-5 text-gray-400 cursor-pointer hover:text-gray-500"
+                            onClick={() => toggleProductActive(product.id, product.is_active)}
+                          />
+                        )}
+                      </div>
+
+                      {/* Expand */}
+                      <div className="flex justify-center">
+                        {expandedId === product.id ? (
+                          <ChevronUp className="h-5 w-5 text-gray-400" />
+                        ) : (
+                          <ChevronDown className="h-5 w-5 text-gray-400" />
+                        )}
+                      </div>
                     </div>
 
-                    {/* SKU */}
-                    <div className="text-sm font-mono text-cyan-600 dark:text-cyan-400">
-                      {product.sku}
-                    </div>
+                    {/* Expanded Content - Variants */}
+                    {expandedId === product.id && (
+                      <div className="px-6 py-4 bg-gray-50 dark:bg-gray-800/30 border-t border-gray-100 dark:border-gray-700">
+                        {hasVariants ? (
+                          <div className="space-y-4">
+                            {/* Variants Header */}
+                            <div className="flex items-center justify-between">
+                              <h4 className="text-sm font-medium text-gray-900 dark:text-white">
+                                Varyasyonlar
+                              </h4>
+                              <div className="flex items-center gap-4">
+                                <span className="text-sm text-gray-500 dark:text-gray-400">
+                                  Toplam Stok: <span className="font-semibold text-white">{getEditedTotalStock()}</span>
+                                </span>
+                                <Button
+                                  size="sm"
+                                  onClick={() => handleSaveVariants(product)}
+                                  disabled={saving}
+                                  className="bg-cyan-600 hover:bg-cyan-700 text-white"
+                                >
+                                  <Save className="mr-2 h-4 w-4" />
+                                  {saving ? "Kaydediliyor..." : "Kaydet"}
+                                </Button>
+                              </div>
+                            </div>
 
-                    {/* Name */}
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-gray-900 dark:text-white truncate">
-                        {product.name}
-                      </span>
-                      {hasVariants && (
-                        <Badge variant="outline" className="text-[10px] border-gray-600 text-gray-400">
-                          {product.variants.length} varyant
-                        </Badge>
-                      )}
-                    </div>
-
-                    {/* Price */}
-                    <div className="text-sm font-medium text-gray-900 dark:text-white text-right">
-                      {formatCurrency(product.price)}
-                    </div>
-
-                    {/* Stock */}
-                    <div className="text-center">
-                      <span className={cn(
-                        "text-sm font-semibold",
-                        totalStock <= 0 && "text-red-500",
-                        totalStock > 0 && totalStock <= 5 && "text-amber-500",
-                        totalStock > 5 && "text-gray-900 dark:text-white"
-                      )}>
-                        {totalStock}
-                      </span>
-                    </div>
-
-                    {/* Active */}
-                    <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
-                      {product.is_active ? (
-                        <Check 
-                          className="h-5 w-5 text-green-500 cursor-pointer hover:text-green-400" 
-                          onClick={() => toggleProductActive(product.id, product.is_active)}
-                        />
-                      ) : (
-                        <X 
-                          className="h-5 w-5 text-gray-400 cursor-pointer hover:text-gray-500" 
-                          onClick={() => toggleProductActive(product.id, product.is_active)}
-                        />
-                      )}
-                    </div>
-
-                    {/* Expand */}
-                    <div className="flex justify-center">
-                      {expandedId === product.id ? (
-                        <ChevronUp className="h-5 w-5 text-gray-400" />
-                      ) : (
-                        <ChevronDown className="h-5 w-5 text-gray-400" />
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Expanded Content - Variants */}
-                  {expandedId === product.id && (
-                    <div className="px-6 py-4 bg-gray-50 dark:bg-gray-800/30 border-t border-gray-100 dark:border-gray-700">
-                      {hasVariants ? (
-                        <div className="space-y-4">
-                          {/* Variants Header */}
+                            {/* Variants Table */}
+                            <div className="bg-gray-900 rounded-lg border border-gray-700 overflow-hidden">
+                              <div className="grid grid-cols-[1fr_120px_100px_100px] gap-4 px-4 py-2 bg-gray-800 text-xs font-medium text-gray-400 uppercase">
+                                <div>Varyant</div>
+                                <div>SKU</div>
+                                <div className="text-right">Fiyat</div>
+                                <div className="text-center">Stok</div>
+                              </div>
+                              <div className="divide-y divide-gray-700">
+                                {product.variants.map((variant) => (
+                                  <div key={variant.id} className="grid grid-cols-[1fr_120px_100px_100px] gap-4 px-4 py-3 items-center">
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-sm text-white">{variant.name}</span>
+                                      {variant.options && Object.entries(variant.options).map(([key, val]) => (
+                                        <Badge key={key} variant="outline" className="text-[10px] border-gray-600">
+                                          {String(val)}
+                                        </Badge>
+                                      ))}
+                                    </div>
+                                    <div className="text-sm font-mono text-gray-400">
+                                      {variant.sku}
+                                    </div>
+                                    <div className="text-sm text-gray-300 text-right">
+                                      {variant.price ? formatCurrency(variant.price) : "—"}
+                                    </div>
+                                    <div>
+                                      <Input
+                                        type="number"
+                                        value={editedVariants[variant.id] ?? variant.stock_quantity}
+                                        onChange={(e) => handleVariantStockChange(variant.id, parseInt(e.target.value) || 0)}
+                                        className={cn(
+                                          "h-8 w-full text-center bg-gray-800 border-gray-600 text-white",
+                                          (editedVariants[variant.id] ?? variant.stock_quantity) <= 0 && "border-red-500 text-red-400",
+                                          (editedVariants[variant.id] ?? variant.stock_quantity) > 0 && (editedVariants[variant.id] ?? variant.stock_quantity) <= 5 && "border-amber-500 text-amber-400"
+                                        )}
+                                      />
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
                           <div className="flex items-center justify-between">
-                            <h4 className="text-sm font-medium text-gray-900 dark:text-white">
-                              Varyasyonlar
-                            </h4>
-                            <div className="flex items-center gap-4">
-                              <span className="text-sm text-gray-500 dark:text-gray-400">
-                                Toplam Stok: <span className="font-semibold text-white">{getEditedTotalStock()}</span>
-                              </span>
-                              <Button 
-                                size="sm"
-                                onClick={() => handleSaveVariants(product)}
-                                disabled={saving}
-                                className="bg-cyan-600 hover:bg-cyan-700 text-white"
-                              >
-                                <Save className="mr-2 h-4 w-4" />
-                                {saving ? "Kaydediliyor..." : "Kaydet"}
-                              </Button>
+                            <div className="text-sm text-gray-500 dark:text-gray-400">
+                              Bu ürünün varyasyonu bulunmuyor. Stok ana ürün üzerinden yönetiliyor.
+                            </div>
+                            <div className="flex items-center gap-3">
+                              <Label className="text-sm text-gray-400">Stok:</Label>
+                              <Input
+                                type="number"
+                                value={product.stock_quantity}
+                                className="w-24 h-8 bg-gray-800 border-gray-600 text-white text-center"
+                                onChange={async (e) => {
+                                  const val = parseInt(e.target.value) || 0
+                                  await supabase
+                                    .from("products")
+                                    .update({
+                                      stock_quantity: val,
+                                      stock_status: val <= 0 ? "out_of_stock" : val <= 5 ? "low_stock" : "in_stock"
+                                    })
+                                    .eq("id", product.id)
+                                  fetchData()
+                                }}
+                              />
                             </div>
                           </div>
-
-                          {/* Variants Table */}
-                          <div className="bg-gray-900 rounded-lg border border-gray-700 overflow-hidden">
-                            <div className="grid grid-cols-[1fr_120px_100px_100px] gap-4 px-4 py-2 bg-gray-800 text-xs font-medium text-gray-400 uppercase">
-                              <div>Varyant</div>
-                              <div>SKU</div>
-                              <div className="text-right">Fiyat</div>
-                              <div className="text-center">Stok</div>
-                            </div>
-                            <div className="divide-y divide-gray-700">
-                              {product.variants.map((variant) => (
-                                <div key={variant.id} className="grid grid-cols-[1fr_120px_100px_100px] gap-4 px-4 py-3 items-center">
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-sm text-white">{variant.name}</span>
-                                    {variant.options && Object.entries(variant.options).map(([key, val]) => (
-                                      <Badge key={key} variant="outline" className="text-[10px] border-gray-600">
-                                        {String(val)}
-                                      </Badge>
-                                    ))}
-                                  </div>
-                                  <div className="text-sm font-mono text-gray-400">
-                                    {variant.sku}
-                                  </div>
-                                  <div className="text-sm text-gray-300 text-right">
-                                    {variant.price ? formatCurrency(variant.price) : "—"}
-                                  </div>
-                                  <div>
-                                    <Input
-                                      type="number"
-                                      value={editedVariants[variant.id] ?? variant.stock_quantity}
-                                      onChange={(e) => handleVariantStockChange(variant.id, parseInt(e.target.value) || 0)}
-                                      className={cn(
-                                        "h-8 w-full text-center bg-gray-800 border-gray-600 text-white",
-                                        (editedVariants[variant.id] ?? variant.stock_quantity) <= 0 && "border-red-500 text-red-400",
-                                        (editedVariants[variant.id] ?? variant.stock_quantity) > 0 && (editedVariants[variant.id] ?? variant.stock_quantity) <= 5 && "border-amber-500 text-amber-400"
-                                      )}
-                                    />
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="flex items-center justify-between">
-                          <div className="text-sm text-gray-500 dark:text-gray-400">
-                            Bu ürünün varyasyonu bulunmuyor. Stok ana ürün üzerinden yönetiliyor.
-                          </div>
-                          <div className="flex items-center gap-3">
-                            <Label className="text-sm text-gray-400">Stok:</Label>
-                            <Input
-                              type="number"
-                              value={product.stock_quantity}
-                              className="w-24 h-8 bg-gray-800 border-gray-600 text-white text-center"
-                              onChange={async (e) => {
-                                const val = parseInt(e.target.value) || 0
-                                await supabase
-                                  .from("products")
-                                  .update({ 
-                                    stock_quantity: val,
-                                    stock_status: val <= 0 ? "out_of_stock" : val <= 5 ? "low_stock" : "in_stock"
-                                  })
-                                  .eq("id", product.id)
-                                fetchData()
-                              }}
-                            />
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )
-            })
-          )}
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              })
+            )}
+          </div>
         </div>
-
         {/* Footer */}
         <div className="px-6 py-3 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between text-sm text-gray-500 dark:text-gray-400">
           <div className="flex items-center gap-2">

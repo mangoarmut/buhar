@@ -102,8 +102,8 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold tracking-tight">Mağaza Ayarları</h2>
-        <p className="text-muted-foreground">Kargo, ödeme ve mağaza bilgilerini yönetin</p>
+        <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Mağaza Ayarları</h2>
+        <p className="text-sm text-muted-foreground">Kargo, ödeme ve mağaza bilgilerini yönetin</p>
       </div>
 
       {/* Kargo Ayarları */}
@@ -409,7 +409,7 @@ export default function SettingsPage() {
           {/* Üyelik Gereksinimleri */}
           <div className="space-y-4">
             <Label className="text-base font-semibold">Üyelik Gereksinimleri</Label>
-            
+
             <div className="flex items-center justify-between">
               <div>
                 <p className="font-medium">Sadece Üyeler Sipariş Verebilir</p>

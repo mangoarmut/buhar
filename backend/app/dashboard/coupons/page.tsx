@@ -44,7 +44,7 @@ export default function CouponsPage() {
   const [coupons, setCoupons] = useState<Coupon[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
-  
+
   // New Coupon Form State
   const [formData, setFormData] = useState({
     code: "",
@@ -80,7 +80,7 @@ export default function CouponsPage() {
     try {
       const res = await fetch(`/api/coupons/${id}`, { method: "DELETE" })
       if (!res.ok) throw new Error()
-      
+
       setCoupons(coupons.filter(c => c.id !== id))
       toast.success("Kupon silindi")
     } catch (error) {
@@ -95,9 +95,9 @@ export default function CouponsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ is_active: !coupon.is_active }),
       })
-      
+
       if (!res.ok) throw new Error()
-        
+
       setCoupons(coupons.map(c => c.id === coupon.id ? { ...c, is_active: !c.is_active } : c))
       toast.success("Durum güncellendi")
     } catch (error) {
@@ -107,7 +107,7 @@ export default function CouponsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     try {
       const payload = {
         code: formData.code.toUpperCase(),
@@ -152,14 +152,14 @@ export default function CouponsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight">Kupon Yönetimi</h2>
-          <p className="text-muted-foreground">İndirim kuponları oluşturun ve yönetin.</p>
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Kupon Yönetimi</h2>
+          <p className="text-sm text-muted-foreground">İndirim kuponları oluşturun ve yönetin.</p>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
-            <Button>
+            <Button className="w-full sm:w-auto">
               <Plus className="mr-2 h-4 w-4" />
               Yeni Kupon
             </Button>
@@ -175,19 +175,19 @@ export default function CouponsPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="code">Kupon Kodu *</Label>
-                  <Input 
-                    id="code" 
-                    placeholder="YAZ2024" 
-                    value={formData.code} 
-                    onChange={e => setFormData({...formData, code: e.target.value})}
-                    required 
+                  <Input
+                    id="code"
+                    placeholder="YAZ2024"
+                    value={formData.code}
+                    onChange={e => setFormData({ ...formData, code: e.target.value })}
+                    required
                   />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="type">İndirim Tipi</Label>
-                  <Select 
-                    value={formData.discount_type} 
-                    onValueChange={v => setFormData({...formData, discount_type: v})}
+                  <Select
+                    value={formData.discount_type}
+                    onValueChange={v => setFormData({ ...formData, discount_type: v })}
                   >
                     <SelectTrigger>
                       <SelectValue />
@@ -200,27 +200,27 @@ export default function CouponsPage() {
                   </Select>
                 </div>
               </div>
-              
+
               <div className="space-y-2">
                 <Label htmlFor="description">Açıklama</Label>
-                <Input 
-                  id="description" 
-                  placeholder="Yaz sezonu indirimi..." 
-                  value={formData.description} 
-                  onChange={e => setFormData({...formData, description: e.target.value})}
+                <Input
+                  id="description"
+                  placeholder="Yaz sezonu indirimi..."
+                  value={formData.description}
+                  onChange={e => setFormData({ ...formData, description: e.target.value })}
                 />
               </div>
 
               {formData.discount_type !== 'free_shipping' && (
                 <div className="space-y-2">
                   <Label htmlFor="value">İndirim Değeri {formData.discount_type === 'percentage' ? '(%)' : '(TL)'} *</Label>
-                  <Input 
-                    id="value" 
-                    type="number" 
+                  <Input
+                    id="value"
+                    type="number"
                     min="0"
-                    placeholder="10" 
-                    value={formData.discount_value} 
-                    onChange={e => setFormData({...formData, discount_value: e.target.value})}
+                    placeholder="10"
+                    value={formData.discount_value}
+                    onChange={e => setFormData({ ...formData, discount_value: e.target.value })}
                     required
                   />
                 </div>
@@ -229,38 +229,38 @@ export default function CouponsPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="min">Alt Limit (Opsiyonel)</Label>
-                  <Input 
-                    id="min" 
-                    type="number" 
+                  <Input
+                    id="min"
+                    type="number"
                     min="0"
-                    placeholder="300" 
-                    value={formData.min_purchase_amount} 
-                    onChange={e => setFormData({...formData, min_purchase_amount: e.target.value})}
+                    placeholder="300"
+                    value={formData.min_purchase_amount}
+                    onChange={e => setFormData({ ...formData, min_purchase_amount: e.target.value })}
                   />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="limit">Kullanım Limiti</Label>
-                  <Input 
-                    id="limit" 
-                    type="number" 
+                  <Input
+                    id="limit"
+                    type="number"
                     min="1"
-                    placeholder="100" 
-                    value={formData.usage_limit} 
-                    onChange={e => setFormData({...formData, usage_limit: e.target.value})}
+                    placeholder="100"
+                    value={formData.usage_limit}
+                    onChange={e => setFormData({ ...formData, usage_limit: e.target.value })}
                   />
                 </div>
               </div>
-              
+
               <div className="space-y-2">
                 <Label htmlFor="end_date">Son Kullanma Tarihi</Label>
-                <Input 
-                  id="end_date" 
-                  type="datetime-local" 
-                  value={formData.end_date} 
-                  onChange={e => setFormData({...formData, end_date: e.target.value})}
+                <Input
+                  id="end_date"
+                  type="datetime-local"
+                  value={formData.end_date}
+                  onChange={e => setFormData({ ...formData, end_date: e.target.value })}
                 />
               </div>
-              
+
               <DialogFooter>
                 <Button type="submit">Oluştur</Button>
               </DialogFooter>
@@ -269,7 +269,57 @@ export default function CouponsPage() {
         </Dialog>
       </div>
 
-      <Card>
+      {/* Mobile Cards View */}
+      <div className="md:hidden space-y-3">
+        {isLoading ? (
+          <div className="text-center py-8 text-muted-foreground">Yükleniyor...</div>
+        ) : coupons.length === 0 ? (
+          <Card>
+            <CardContent className="text-center py-8 text-muted-foreground">
+              <Tag className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>Henüz kupon oluşturulmamış.</p>
+            </CardContent>
+          </Card>
+        ) : (
+          coupons.map((coupon) => (
+            <Card key={coupon.id}>
+              <CardContent className="p-4">
+                <div className="flex items-start justify-between mb-3">
+                  <div>
+                    <span className="font-mono font-bold text-primary">{coupon.code}</span>
+                    <p className="text-xs text-muted-foreground mt-0.5">{coupon.description}</p>
+                  </div>
+                  <Badge
+                    variant={coupon.is_active ? "default" : "secondary"}
+                    className="cursor-pointer"
+                    onClick={() => handleToggleActive(coupon)}
+                  >
+                    {coupon.is_active ? "Aktif" : "Pasif"}
+                  </Badge>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <div className="space-y-1">
+                    <p className="text-muted-foreground">
+                      {coupon.discount_type === 'percentage' && `%${coupon.discount_value}`}
+                      {coupon.discount_type === 'fixed_amount' && formatCurrency(coupon.discount_value)}
+                      {coupon.discount_type === 'free_shipping' && 'Ücretsiz Kargo'}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Kullanım: {coupon.used_count} / {coupon.usage_limit || '∞'}
+                    </p>
+                  </div>
+                  <Button variant="ghost" size="icon" onClick={() => handleDelete(coupon.id)}>
+                    <Trash className="h-4 w-4 text-red-500" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))
+        )}
+      </div>
+
+      {/* Desktop Table */}
+      <Card className="hidden md:block">
         <CardContent className="p-0">
           <Table>
             <TableHeader>

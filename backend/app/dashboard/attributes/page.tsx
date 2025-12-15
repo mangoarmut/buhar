@@ -63,14 +63,14 @@ export default function AttributesPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [editingAttr, setEditingAttr] = useState<Attribute | null>(null)
-  
+
   const [formData, setFormData] = useState({
     name: "",
     display_type: "dropdown" as "dropdown" | "color" | "button",
     predefined_values: [] as AttributeValue[],
     category_ids: [] as string[],
   })
-  
+
   const [newValue, setNewValue] = useState("")
   const [newValueHex, setNewValueHex] = useState("#000000")
   const [newValuePriceType, setNewValuePriceType] = useState<"none" | "fixed" | "percent">("none")
@@ -109,7 +109,7 @@ export default function AttributesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     // Generate slug from name
     const slug = formData.name
       .toLowerCase()
@@ -121,11 +121,11 @@ export default function AttributesPage() {
       .replace(/ç/g, 'c')
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '')
-    
+
     try {
       const url = editingAttr ? `/api/attributes/${editingAttr.id}` : "/api/attributes"
       const method = editingAttr ? "PUT" : "POST"
-      
+
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
@@ -154,7 +154,7 @@ export default function AttributesPage() {
     try {
       const res = await fetch(`/api/attributes/${id}`, { method: "DELETE" })
       if (!res.ok) throw new Error()
-      
+
       setAttributes(attributes.filter(a => a.id !== id))
       toast.success("Özellik silindi")
     } catch (error) {
@@ -216,16 +216,16 @@ export default function AttributesPage() {
   return (
     <div className="space-y-6" suppressHydrationWarning>
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Ürün Özellikleri</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold text-gray-900 dark:text-white">Ürün Özellikleri</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
             Renk, nikotin, aroma gibi ürün özelliklerini yönetin
           </p>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={(open) => { setIsDialogOpen(open); if (!open) resetForm(); }}>
           <DialogTrigger asChild>
-            <Button className="bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700">
+            <Button className="w-full sm:w-auto bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700">
               <Plus className="mr-2 h-4 w-4" />
               Yeni Özellik
             </Button>
@@ -241,19 +241,19 @@ export default function AttributesPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label className="text-muted-foreground">Özellik Adı</Label>
-                  <Input 
-                    placeholder="Renk, Nikotin, Aroma..." 
-                    value={formData.name} 
-                    onChange={e => setFormData({...formData, name: e.target.value})}
+                  <Input
+                    placeholder="Renk, Nikotin, Aroma..."
+                    value={formData.name}
+                    onChange={e => setFormData({ ...formData, name: e.target.value })}
                     className="bg-secondary border-border"
-                    required 
+                    required
                   />
                 </div>
                 <div className="space-y-2">
                   <Label className="text-muted-foreground">Görünüm Tipi</Label>
-                  <Select 
-                    value={formData.display_type} 
-                    onValueChange={(v: any) => setFormData({...formData, display_type: v})}
+                  <Select
+                    value={formData.display_type}
+                    onValueChange={(v: any) => setFormData({ ...formData, display_type: v })}
                   >
                     <SelectTrigger className="bg-secondary border-border">
                       <SelectValue />
@@ -266,12 +266,12 @@ export default function AttributesPage() {
                   </Select>
                 </div>
               </div>
-              
+
               <div className="space-y-3">
                 <Label className="text-muted-foreground">Ön Tanımlı Değerler</Label>
                 <div className="flex flex-wrap gap-2">
-                  <Input 
-                    placeholder="Değer adı..." 
+                  <Input
+                    placeholder="Değer adı..."
                     value={newValue}
                     onChange={e => setNewValue(e.target.value)}
                     onKeyDown={e => e.key === "Enter" && (e.preventDefault(), addValue())}
@@ -286,8 +286,8 @@ export default function AttributesPage() {
                     />
                   )}
                   {/* Price Modifier */}
-                  <Select 
-                    value={newValuePriceType} 
+                  <Select
+                    value={newValuePriceType}
                     onValueChange={(v: "none" | "fixed" | "percent") => setNewValuePriceType(v)}
                   >
                     <SelectTrigger className="w-24 bg-secondary border-border text-xs">
@@ -312,7 +312,7 @@ export default function AttributesPage() {
                     <Plus className="h-4 w-4" />
                   </Button>
                 </div>
-                
+
                 {formData.predefined_values.length > 0 && (
                   <div className="flex flex-wrap gap-2 p-3 bg-secondary rounded-lg">
                     {formData.predefined_values.map((val, i) => (
@@ -346,7 +346,7 @@ export default function AttributesPage() {
                   </div>
                 )}
               </div>
-              
+
               {/* Category Filter */}
               <div className="space-y-3">
                 <Label className="text-muted-foreground">Geçerli Kategoriler</Label>
@@ -357,11 +357,10 @@ export default function AttributesPage() {
                   {categories.map((cat) => (
                     <label
                       key={cat.id}
-                      className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-sm cursor-pointer border transition-colors ${
-                        formData.category_ids.includes(cat.id)
+                      className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-sm cursor-pointer border transition-colors ${formData.category_ids.includes(cat.id)
                           ? "bg-primary text-primary-foreground border-primary"
                           : "bg-card border-border hover:border-primary/50"
-                      }`}
+                        }`}
                     >
                       <input
                         type="checkbox"
@@ -386,7 +385,7 @@ export default function AttributesPage() {
                   ))}
                 </div>
               </div>
-              
+
               <DialogFooter>
                 <Button type="submit" className="bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700">
                   {editingAttr ? "Güncelle" : "Oluştur"}

@@ -27,7 +27,7 @@ async function getCustomersWithPagination(searchParams: SearchParams) {
     email: "email",
     orders: "order_count"
   }
-  
+
   const sortColumn = validSortColumns[sortBy] || "created_at"
   const ascending = sortOrder === "asc"
 
@@ -75,8 +75,8 @@ export default async function CustomersPage({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold tracking-tight">Müşteri Yönetimi</h2>
-        <p className="text-muted-foreground">Kayıtlı müşterilerinizi görüntüleyin ve yönetin</p>
+        <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Müşteri Yönetimi</h2>
+        <p className="text-sm text-muted-foreground">Kayıtlı müşterilerinizi görüntüleyin ve yönetin</p>
       </div>
 
       <CustomersTableClient

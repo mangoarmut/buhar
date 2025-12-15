@@ -42,7 +42,7 @@ export default function CategoriesPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [editingCat, setEditingCat] = useState<Category | null>(null)
-  
+
   const [formData, setFormData] = useState({
     name: "",
     description: "",
@@ -70,11 +70,11 @@ export default function CategoriesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     try {
       const url = editingCat ? `/api/categories/${editingCat.id}` : "/api/categories"
       const method = editingCat ? "PUT" : "POST"
-      
+
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
@@ -104,7 +104,7 @@ export default function CategoriesPage() {
     try {
       const res = await fetch(`/api/categories/${id}`, { method: "DELETE" })
       if (!res.ok) throw new Error()
-      
+
       setCategories(categories.filter(c => c.id !== id))
       toast.success("Kategori silindi")
     } catch (error) {
@@ -135,9 +135,9 @@ export default function CategoriesPage() {
   return (
     <div className="space-y-6" suppressHydrationWarning>
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-card-foreground">Kategoriler</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold text-card-foreground">Kategoriler</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Ürün kategorilerini yönetin
           </p>
@@ -159,31 +159,31 @@ export default function CategoriesPage() {
             <form onSubmit={handleSubmit} className="space-y-5 py-4">
               <div className="space-y-2">
                 <Label className="text-muted-foreground">Kategori Adı</Label>
-                <Input 
-                  placeholder="Örn: Pod Sistemler, Likitler..." 
-                  value={formData.name} 
-                  onChange={e => setFormData({...formData, name: e.target.value})}
+                <Input
+                  placeholder="Örn: Pod Sistemler, Likitler..."
+                  value={formData.name}
+                  onChange={e => setFormData({ ...formData, name: e.target.value })}
                   className="bg-secondary border-border"
-                  required 
+                  required
                 />
               </div>
-              
+
               <div className="space-y-2">
                 <Label className="text-muted-foreground">Açıklama (Opsiyonel)</Label>
-                <Textarea 
-                  placeholder="Kategori hakkında kısa açıklama..." 
-                  value={formData.description} 
-                  onChange={e => setFormData({...formData, description: e.target.value})}
+                <Textarea
+                  placeholder="Kategori hakkında kısa açıklama..."
+                  value={formData.description}
+                  onChange={e => setFormData({ ...formData, description: e.target.value })}
                   className="bg-secondary border-border resize-none"
                   rows={3}
                 />
               </div>
-              
+
               <div className="space-y-2">
                 <Label className="text-muted-foreground">Üst Kategori (Opsiyonel)</Label>
-                <Select 
-                  value={formData.parent_id || "none"} 
-                  onValueChange={(v) => setFormData({...formData, parent_id: v === "none" ? "" : v})}
+                <Select
+                  value={formData.parent_id || "none"}
+                  onValueChange={(v) => setFormData({ ...formData, parent_id: v === "none" ? "" : v })}
                 >
                   <SelectTrigger className="bg-secondary border-border">
                     <SelectValue placeholder="Ana kategori olarak bırak" />
@@ -199,15 +199,15 @@ export default function CategoriesPage() {
                   </SelectContent>
                 </Select>
               </div>
-              
+
               <div className="flex items-center justify-between">
                 <Label className="text-muted-foreground">Aktif mi?</Label>
                 <Switch
                   checked={formData.is_active}
-                  onCheckedChange={(checked) => setFormData({...formData, is_active: checked})}
+                  onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
                 />
               </div>
-              
+
               <DialogFooter>
                 <Button type="submit" className="bg-primary text-primary-foreground hover:bg-primary/90">
                   {editingCat ? "Güncelle" : "Oluştur"}
@@ -249,9 +249,9 @@ export default function CategoriesPage() {
                     <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(cat)}>
                       <Pencil className="h-4 w-4" />
                     </Button>
-                    <Button 
-                      variant="ghost" 
-                      size="icon" 
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       className="h-8 w-8 text-destructive hover:text-destructive"
                       onClick={() => handleDelete(cat.id)}
                     >
@@ -269,7 +269,7 @@ export default function CategoriesPage() {
                     <p className="text-xs text-muted-foreground font-medium">Alt kategoriler:</p>
                     <div className="flex flex-wrap gap-1">
                       {getChildren(cat.id).map(child => (
-                        <span 
+                        <span
                           key={child.id}
                           className="text-xs bg-secondary px-2 py-1 rounded-full cursor-pointer hover:bg-secondary/80"
                           onClick={() => openEdit(child)}
