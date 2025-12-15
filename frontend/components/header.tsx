@@ -2,17 +2,19 @@
 
 import Link from "next/link"
 import { useState, useEffect, useRef } from "react"
-import { ShoppingCart, Menu, X, Search, ChevronDown, Heart, BarChart3, User } from "lucide-react"
+import { ShoppingCart, Menu, X, Search, ChevronDown, Heart, BarChart3, User as UserIcon, Bell, LogOut, Package, Settings } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { useCart } from "@/lib/cart-context"
 import { useFavorites } from "@/lib/favorites-context"
 import { useCompare } from "@/lib/compare-context"
 import { useSiteConfig } from "@/lib/site-config-context"
 import type { Product, Category } from "@/lib/data"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { createClient } from "@/lib/supabase/client"
+import type { User } from "@supabase/supabase-js"
 
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -21,6 +23,8 @@ export function Header() {
   const [showSearch, setShowSearch] = useState(false)
   const [categories, setCategories] = useState<Category[]>([])
   const [products, setProducts] = useState<Product[]>([])
+  const [user, setUser] = useState<User | null>(null)
+  const [unreadNotifications, setUnreadNotifications] = useState(0)
   const searchRef = useRef<HTMLDivElement>(null)
 
   const { totalItems } = useCart()
@@ -78,6 +82,42 @@ export function Header() {
     document.addEventListener("mousedown", handleClickOutside)
     return () => document.removeEventListener("mousedown", handleClickOutside)
   }, [])
+
+  // Auth state listener
+  useEffect(() => {
+    const supabase = createClient()
+
+    const fetchUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      setUser(user)
+
+      if (user) {
+        // Fetch unread notification count
+        const { count } = await supabase
+          .from('notifications')
+          .select('*', { count: 'exact', head: true })
+          .eq('user_id', user.id)
+          .eq('is_read', false)
+
+        setUnreadNotifications(count || 0)
+      }
+    }
+
+    fetchUser()
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      setUser(session?.user ?? null)
+    })
+
+    return () => subscription.unsubscribe()
+  }, [])
+
+  const handleSignOut = async () => {
+    const supabase = createClient()
+    await supabase.auth.signOut()
+    setUser(null)
+    window.location.href = '/'
+  }
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -199,12 +239,73 @@ export function Header() {
               </Button>
             </Link>
 
-            {/* User Auth Button */}
-            <Link href="/giris" className="hidden md:block">
-              <Button variant="ghost" size="icon">
-                <User className="h-5 w-5" />
-              </Button>
-            </Link>
+            {/* Notification Bell - only show when logged in */}
+            {user && (
+              <Link href="/hesabim/bildirimler" className="relative hidden md:block">
+                <Button variant="ghost" size="icon">
+                  <Bell className="h-5 w-5" />
+                  {unreadNotifications > 0 && (
+                    <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full p-0 text-xs flex items-center justify-center bg-red-500 text-white">
+                      {unreadNotifications}
+                    </Badge>
+                  )}
+                </Button>
+              </Link>
+            )}
+
+            {/* User Profile Dropdown */}
+            {user ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild className="hidden md:flex">
+                  <Button variant="ghost" size="icon" className="relative">
+                    <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
+                      <span className="text-sm font-medium text-primary">
+                        {user.user_metadata?.full_name?.[0]?.toUpperCase() || user.email?.[0]?.toUpperCase()}
+                      </span>
+                    </div>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <div className="px-3 py-2">
+                    <p className="text-sm font-medium">{user.user_metadata?.full_name || 'Kullanıcı'}</p>
+                    <p className="text-xs text-muted-foreground">{user.email}</p>
+                  </div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild>
+                    <Link href="/hesabim" className="cursor-pointer">
+                      <UserIcon className="mr-2 h-4 w-4" />
+                      Hesabım
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/hesabim/siparislerim" className="cursor-pointer">
+                      <Package className="mr-2 h-4 w-4" />
+                      Siparişlerim
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/hesabim/bildirimler" className="cursor-pointer">
+                      <Bell className="mr-2 h-4 w-4" />
+                      Bildirimler
+                      {unreadNotifications > 0 && (
+                        <Badge className="ml-auto bg-red-500 text-white">{unreadNotifications}</Badge>
+                      )}
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={handleSignOut} className="text-red-500 cursor-pointer">
+                    <LogOut className="mr-2 h-4 w-4" />
+                    Çıkış Yap
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <Link href="/giris" className="hidden md:block">
+                <Button variant="ghost" size="icon">
+                  <UserIcon className="h-5 w-5" />
+                </Button>
+              </Link>
+            )}
 
             <Link href="/sepet" className="relative">
               <Button variant="ghost" size="icon">
