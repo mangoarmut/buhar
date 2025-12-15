@@ -147,12 +147,46 @@ export function OrdersTableClient({
   const handleStatusChange = async (orderId: string, newStatus: string) => {
     setUpdatingStatus(orderId)
     try {
+      // First get the order to find user_id and order_number
+      const { data: order, error: fetchError } = await supabase
+        .from("orders")
+        .select("user_id, order_number")
+        .eq("id", orderId)
+        .single()
+
+      if (fetchError) throw fetchError
+
+      // Update order status
       const { error } = await supabase
         .from("orders")
         .update({ status: newStatus })
         .eq("id", orderId)
 
       if (error) throw error
+
+      // Send notification to customer if they have a user_id
+      if (order?.user_id) {
+        const statusMessages: Record<string, { title: string; message: string }> = {
+          pending: { title: "⏳ Sipariş Alındı", message: `#${order.order_number} numaralı siparişiniz alındı.` },
+          processing: { title: "📦 Sipariş Hazırlanıyor", message: `#${order.order_number} numaralı siparişiniz hazırlanıyor.` },
+          shipped: { title: "🚚 Kargoya Verildi", message: `#${order.order_number} numaralı siparişiniz kargoya verildi!` },
+          delivered: { title: "✅ Teslim Edildi", message: `#${order.order_number} numaralı siparişiniz teslim edildi.` },
+          cancelled: { title: "❌ İptal Edildi", message: `#${order.order_number} numaralı siparişiniz iptal edildi.` },
+        }
+
+        const notif = statusMessages[newStatus] || {
+          title: "📋 Sipariş Güncellendi",
+          message: `#${order.order_number} numaralı siparişinizin durumu güncellendi.`
+        }
+
+        await supabase.from("notifications").insert({
+          title: notif.title,
+          message: notif.message,
+          type: "order",
+          is_read: false,
+          user_id: order.user_id,
+        })
+      }
 
       toast.success(`Sipariş durumu: ${statusConfig[newStatus]?.label}`)
       router.refresh()

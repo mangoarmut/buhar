@@ -65,46 +65,15 @@ export function NotificationsMenu() {
     // Initial fetch
     fetchNotifications()
 
-    // Set up realtime subscription
-    const channel = supabase
-      .channel("notifications-realtime")
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "notifications",
-        },
-        (payload) => {
-          const newNotification = payload.new as Notification
-          setNotifications((prev) => [newNotification, ...prev.slice(0, 9)])
-          setUnreadCount((prev) => prev + 1)
-          playSound()
-        },
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "notifications",
-        },
-        (payload) => {
-          const updatedNotification = payload.new as Notification
-          setNotifications((prev) => prev.map((n) => (n.id === updatedNotification.id ? updatedNotification : n)))
-          // Recalculate unread count
-          setNotifications((prev) => {
-            setUnreadCount(prev.filter((n) => !n.is_read).length)
-            return prev
-          })
-        },
-      )
-      .subscribe()
+    // Set up polling every 30 seconds instead of realtime (to save Supabase limits)
+    const pollingInterval = setInterval(() => {
+      fetchNotifications()
+    }, 30000)
 
     return () => {
-      supabase.removeChannel(channel)
+      clearInterval(pollingInterval)
     }
-  }, [supabase, fetchNotifications, playSound])
+  }, [fetchNotifications])
 
   // Mark single notification as read
   const markAsRead = async (notification: Notification) => {

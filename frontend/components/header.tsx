@@ -83,7 +83,7 @@ export function Header() {
     return () => document.removeEventListener("mousedown", handleClickOutside)
   }, [])
 
-  // Auth state listener
+  // Auth state listener + notification polling
   useEffect(() => {
     const supabase = createClient()
 
@@ -105,11 +105,19 @@ export function Header() {
 
     fetchUser()
 
+    // Set up polling every 30 seconds for notifications
+    const pollingInterval = setInterval(() => {
+      fetchUser()
+    }, 30000)
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null)
     })
 
-    return () => subscription.unsubscribe()
+    return () => {
+      subscription.unsubscribe()
+      clearInterval(pollingInterval)
+    }
   }, [])
 
   const handleSignOut = async () => {
