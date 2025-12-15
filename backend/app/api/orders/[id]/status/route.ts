@@ -3,7 +3,10 @@ import { NextRequest, NextResponse } from "next/server"
 import { Resend } from "resend"
 import { OrderShippedEmail } from "@/components/emails/order-shipped"
 
-const resend = new Resend(process.env.RESEND_API_KEY)
+// Resend initialization - conditional to avoid build errors
+const resend = process.env.RESEND_API_KEY
+  ? new Resend(process.env.RESEND_API_KEY)
+  : null
 
 export async function PUT(
   request: NextRequest,
@@ -13,7 +16,7 @@ export async function PUT(
     const { id } = await params
     const body = await request.json()
     const { status } = body
-    
+
     if (!status) {
       return NextResponse.json({ error: "Status required" }, { status: 400 })
     }
@@ -33,10 +36,10 @@ export async function PUT(
     }
 
     // 2. Kargoya verildiyse e-posta gönder
-    if (status === "shipped" && order.customer_email) {
+    if (status === "shipped" && order.customer_email && resend) {
       try {
         await resend.emails.send({
-          from: 'Buhar.co <noreply@buhar.co>',
+          from: 'HLWLikit <noreply@hlwlikit.com>',
           to: [order.customer_email],
           subject: `Siparişiniz Kargoya Verildi! 🚚`,
           react: OrderShippedEmail({
