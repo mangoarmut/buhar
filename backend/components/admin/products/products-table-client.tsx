@@ -10,12 +10,12 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { 
-  Search, 
-  Package, 
-  ChevronLeft, 
-  ChevronRight, 
-  ChevronDown, 
+import {
+  Search,
+  Package,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
   ChevronUp,
   Pencil,
   Trash2,
@@ -94,7 +94,7 @@ export function ProductsTableClient({
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
-  
+
   // Bulk edit state
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [bulkAction, setBulkAction] = useState("")
@@ -156,13 +156,13 @@ export function ProductsTableClient({
 
   // Sortable column header component
   const SortHeader = ({ column, label, className = "" }: { column: string; label: string; className?: string }) => (
-    <div 
+    <div
       className={cn("flex items-center gap-1 cursor-pointer hover:text-primary transition-colors", className)}
       onClick={() => handleSort(column)}
     >
       <span>{label}</span>
       {currentSort === column && (
-        currentOrder === "asc" 
+        currentOrder === "asc"
           ? <ChevronUp className="h-3 w-3 text-primary" />
           : <ChevronDown className="h-3 w-3 text-primary" />
       )}
@@ -206,11 +206,11 @@ export function ProductsTableClient({
           stock_quantity: editForm.stock_quantity,
           is_active: editForm.is_active,
           is_featured: editForm.is_featured,
-          stock_status: (editForm.stock_quantity || 0) <= 0 
-            ? "out_of_stock" 
-            : (editForm.stock_quantity || 0) <= 5 
-            ? "low_stock" 
-            : "in_stock"
+          stock_status: (editForm.stock_quantity || 0) <= 0
+            ? "out_of_stock"
+            : (editForm.stock_quantity || 0) <= 5
+              ? "low_stock"
+              : "in_stock"
         })
         .eq("id", expandedId)
 
@@ -232,7 +232,7 @@ export function ProductsTableClient({
         .from("products")
         .update({ is_active: !currentState })
         .eq("id", id)
-      
+
       router.refresh()
     } catch (error) {
       toast.error("Güncelleme başarısız")
@@ -282,10 +282,10 @@ export function ProductsTableClient({
 
   const handleBulkAction = async () => {
     if (!bulkAction || selectedIds.size === 0) return
-    
+
     setIsBulkProcessing(true)
     const ids = Array.from(selectedIds)
-    
+
     try {
       if (bulkAction === "delete") {
         const { error } = await supabase.from("products").delete().in("id", ids)
@@ -344,7 +344,7 @@ export function ProductsTableClient({
         }
         toast.success(`${ids.length} üründen -%${bulkValue} indirim yapıldı`)
       }
-      
+
       setSelectedIds(new Set())
       setBulkAction("")
       setBulkValue("")
@@ -487,295 +487,298 @@ export function ProductsTableClient({
 
       {/* Products Table */}
       <div className="bg-card border border-border rounded-lg overflow-hidden">
-        {/* Header */}
-        <div className="grid grid-cols-[40px_60px_100px_1fr_100px_80px_80px_50px] gap-4 px-6 py-3 bg-secondary/50 border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
-          <div 
-            className="flex items-center cursor-pointer"
-            onClick={toggleSelectAll}
-          >
-            {selectedIds.size === products.length && products.length > 0 ? (
-              <CheckSquare className="h-4 w-4 text-primary" />
-            ) : (
-              <Square className="h-4 w-4" />
-            )}
-          </div>
-          <div></div>
-          <SortHeader column="sku" label="SKU" />
-          <SortHeader column="name" label="Ürün Adı" />
-          <SortHeader column="price" label="Fiyat" className="justify-end" />
-          <SortHeader column="stock" label="Stok" className="justify-center" />
-          <div className="text-center">Aktif</div>
-          <div></div>
-        </div>
-
-        {/* Body */}
-        <div className="divide-y divide-border">
-          {isPending ? (
-            <div className="px-6 py-12 text-center text-muted-foreground">Yükleniyor...</div>
-          ) : products.length === 0 ? (
-            <div className="px-6 py-12 text-center text-muted-foreground">
-              <Package className="h-12 w-12 mx-auto mb-4 opacity-50" />
-              <p>Ürün bulunamadı</p>
+        {/* Horizontal scroll wrapper for mobile */}
+        <div className="overflow-x-auto">
+          {/* Header */}
+          <div className="grid grid-cols-[40px_60px_100px_1fr_100px_80px_80px_50px] gap-4 px-6 py-3 bg-secondary/50 border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider min-w-[750px]">
+            <div
+              className="flex items-center cursor-pointer"
+              onClick={toggleSelectAll}
+            >
+              {selectedIds.size === products.length && products.length > 0 ? (
+                <CheckSquare className="h-4 w-4 text-primary" />
+              ) : (
+                <Square className="h-4 w-4" />
+              )}
             </div>
-          ) : (
-            products.map((product) => (
-              <div key={product.id}>
-                {/* Row */}
-                <div
-                  className={cn(
-                    "grid grid-cols-[40px_60px_100px_1fr_100px_80px_80px_50px] gap-4 px-6 py-4 items-center transition-colors",
-                    expandedId === product.id
-                      ? "bg-secondary/50"
-                      : "hover:bg-secondary/30",
-                    selectedIds.has(product.id) && "bg-primary/5"
-                  )}
-                >
-                  {/* Checkbox */}
-                  <div 
-                    className="flex items-center cursor-pointer"
-                    onClick={(e) => { e.stopPropagation(); toggleSelectOne(product.id) }}
-                  >
-                    {selectedIds.has(product.id) ? (
-                      <CheckSquare className="h-4 w-4 text-primary" />
-                    ) : (
-                      <Square className="h-4 w-4 text-muted-foreground hover:text-primary" />
-                    )}
-                  </div>
-                  
-                  {/* Image */}
-                  <div 
-                    className="w-10 h-10 rounded-lg bg-secondary flex items-center justify-center overflow-hidden cursor-pointer"
-                    onClick={() => toggleExpand(product)}
-                  >
-                    {product.image_url ? (
-                      <Image
-                        src={product.image_url}
-                        alt={product.name}
-                        width={40}
-                        height={40}
-                        className="object-cover w-full h-full"
-                      />
-                    ) : (
-                      <ImageIcon className="h-4 w-4 text-muted-foreground" />
-                    )}
-                  </div>
+            <div></div>
+            <SortHeader column="sku" label="SKU" />
+            <SortHeader column="name" label="Ürün Adı" />
+            <SortHeader column="price" label="Fiyat" className="justify-end" />
+            <SortHeader column="stock" label="Stok" className="justify-center" />
+            <div className="text-center">Aktif</div>
+            <div></div>
+          </div>
 
-                  {/* SKU */}
-                  <div 
-                    className="text-sm font-mono text-primary cursor-pointer"
-                    onClick={() => toggleExpand(product)}
-                  >
-                    {product.sku}
-                  </div>
-
-                  {/* Name */}
-                  <div 
-                    className="flex items-center gap-2 cursor-pointer"
-                    onClick={() => toggleExpand(product)}
-                  >
-                    <span className="text-sm font-medium text-card-foreground truncate">
-                      {product.name}
-                    </span>
-                    {product.is_featured && (
-                      <Badge variant="outline" className="text-[10px] border-primary/50 text-primary">
-                        Öne Çıkan
-                      </Badge>
+          {/* Body */}
+          <div className="divide-y divide-border min-w-[750px]">
+            {isPending ? (
+              <div className="px-6 py-12 text-center text-muted-foreground">Yükleniyor...</div>
+            ) : products.length === 0 ? (
+              <div className="px-6 py-12 text-center text-muted-foreground">
+                <Package className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <p>Ürün bulunamadı</p>
+              </div>
+            ) : (
+              products.map((product) => (
+                <div key={product.id}>
+                  {/* Row */}
+                  <div
+                    className={cn(
+                      "grid grid-cols-[40px_60px_100px_1fr_100px_80px_80px_50px] gap-4 px-6 py-4 items-center transition-colors",
+                      expandedId === product.id
+                        ? "bg-secondary/50"
+                        : "hover:bg-secondary/30",
+                      selectedIds.has(product.id) && "bg-primary/5"
                     )}
-                    {product.category && (
-                      <Badge variant="outline" className="text-[10px] border-border">
-                        {product.category.name}
-                      </Badge>
-                    )}
-                  </div>
-
-                  {/* Price */}
-                  <div 
-                    className="text-sm text-right cursor-pointer"
-                    onClick={() => toggleExpand(product)}
                   >
-                    <span className="font-medium text-card-foreground">
-                      {formatCurrency(product.price)}
-                    </span>
-                    {product.compare_price && (
-                      <span className="block text-xs text-muted-foreground line-through">
-                        {formatCurrency(product.compare_price)}
+                    {/* Checkbox */}
+                    <div
+                      className="flex items-center cursor-pointer"
+                      onClick={(e) => { e.stopPropagation(); toggleSelectOne(product.id) }}
+                    >
+                      {selectedIds.has(product.id) ? (
+                        <CheckSquare className="h-4 w-4 text-primary" />
+                      ) : (
+                        <Square className="h-4 w-4 text-muted-foreground hover:text-primary" />
+                      )}
+                    </div>
+
+                    {/* Image */}
+                    <div
+                      className="w-10 h-10 rounded-lg bg-secondary flex items-center justify-center overflow-hidden cursor-pointer"
+                      onClick={() => toggleExpand(product)}
+                    >
+                      {product.image_url ? (
+                        <Image
+                          src={product.image_url}
+                          alt={product.name}
+                          width={40}
+                          height={40}
+                          className="object-cover w-full h-full"
+                        />
+                      ) : (
+                        <ImageIcon className="h-4 w-4 text-muted-foreground" />
+                      )}
+                    </div>
+
+                    {/* SKU */}
+                    <div
+                      className="text-sm font-mono text-primary cursor-pointer"
+                      onClick={() => toggleExpand(product)}
+                    >
+                      {product.sku}
+                    </div>
+
+                    {/* Name */}
+                    <div
+                      className="flex items-center gap-2 cursor-pointer"
+                      onClick={() => toggleExpand(product)}
+                    >
+                      <span className="text-sm font-medium text-card-foreground truncate">
+                        {product.name}
                       </span>
-                    )}
+                      {product.is_featured && (
+                        <Badge variant="outline" className="text-[10px] border-primary/50 text-primary">
+                          Öne Çıkan
+                        </Badge>
+                      )}
+                      {product.category && (
+                        <Badge variant="outline" className="text-[10px] border-border">
+                          {product.category.name}
+                        </Badge>
+                      )}
+                    </div>
+
+                    {/* Price */}
+                    <div
+                      className="text-sm text-right cursor-pointer"
+                      onClick={() => toggleExpand(product)}
+                    >
+                      <span className="font-medium text-card-foreground">
+                        {formatCurrency(product.price)}
+                      </span>
+                      {product.compare_price && (
+                        <span className="block text-xs text-muted-foreground line-through">
+                          {formatCurrency(product.compare_price)}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Stock */}
+                    <div
+                      className="text-center cursor-pointer"
+                      onClick={() => toggleExpand(product)}
+                    >
+                      <span className={cn(
+                        "text-sm font-semibold",
+                        stockStatusLabels[product.stock_status]?.className || ""
+                      )}>
+                        {product.stock_quantity}
+                      </span>
+                    </div>
+
+                    {/* Active */}
+                    <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
+                      {product.is_active ? (
+                        <Check
+                          className="h-5 w-5 text-green-500 cursor-pointer hover:text-green-400"
+                          onClick={() => toggleActive(product.id, product.is_active)}
+                        />
+                      ) : (
+                        <X
+                          className="h-5 w-5 text-muted-foreground cursor-pointer hover:text-card-foreground"
+                          onClick={() => toggleActive(product.id, product.is_active)}
+                        />
+                      )}
+                    </div>
+
+                    {/* Expand */}
+                    <div
+                      className="flex justify-center cursor-pointer"
+                      onClick={() => toggleExpand(product)}
+                    >
+                      {expandedId === product.id ? (
+                        <ChevronUp className="h-5 w-5 text-primary" />
+                      ) : (
+                        <ChevronDown className="h-5 w-5 text-muted-foreground hover:text-primary" />
+                      )}
+                    </div>
                   </div>
 
-                  {/* Stock */}
-                  <div 
-                    className="text-center cursor-pointer"
-                    onClick={() => toggleExpand(product)}
-                  >
-                    <span className={cn(
-                      "text-sm font-semibold",
-                      stockStatusLabels[product.stock_status]?.className || ""
-                    )}>
-                      {product.stock_quantity}
-                    </span>
-                  </div>
+                  {/* Expanded Content */}
+                  {expandedId === product.id && (
+                    <div className="px-6 py-6 bg-secondary/30 border-t border-border">
+                      <div className="grid grid-cols-12 gap-6">
+                        {/* Image Section */}
+                        <div className="col-span-2">
+                          <div className="aspect-square rounded-lg bg-secondary flex items-center justify-center overflow-hidden">
+                            {product.image_url ? (
+                              <Image
+                                src={product.image_url}
+                                alt={product.name}
+                                width={200}
+                                height={200}
+                                className="object-cover w-full h-full"
+                              />
+                            ) : (
+                              <ImageIcon className="h-12 w-12 text-muted-foreground" />
+                            )}
+                          </div>
+                        </div>
 
-                  {/* Active */}
-                  <div className="flex justify-center" onClick={(e) => e.stopPropagation()}>
-                    {product.is_active ? (
-                      <Check 
-                        className="h-5 w-5 text-green-500 cursor-pointer hover:text-green-400" 
-                        onClick={() => toggleActive(product.id, product.is_active)}
-                      />
-                    ) : (
-                      <X 
-                        className="h-5 w-5 text-muted-foreground cursor-pointer hover:text-card-foreground" 
-                        onClick={() => toggleActive(product.id, product.is_active)}
-                      />
-                    )}
-                  </div>
-
-                  {/* Expand */}
-                  <div 
-                    className="flex justify-center cursor-pointer"
-                    onClick={() => toggleExpand(product)}
-                  >
-                    {expandedId === product.id ? (
-                      <ChevronUp className="h-5 w-5 text-primary" />
-                    ) : (
-                      <ChevronDown className="h-5 w-5 text-muted-foreground hover:text-primary" />
-                    )}
-                  </div>
-                </div>
-
-                {/* Expanded Content */}
-                {expandedId === product.id && (
-                  <div className="px-6 py-6 bg-secondary/30 border-t border-border">
-                    <div className="grid grid-cols-12 gap-6">
-                      {/* Image Section */}
-                      <div className="col-span-2">
-                        <div className="aspect-square rounded-lg bg-secondary flex items-center justify-center overflow-hidden">
-                          {product.image_url ? (
-                            <Image
-                              src={product.image_url}
-                              alt={product.name}
-                              width={200}
-                              height={200}
-                              className="object-cover w-full h-full"
+                        {/* Form Fields */}
+                        <div className="col-span-7 grid grid-cols-2 gap-4">
+                          <div className="col-span-2">
+                            <Label className="text-muted-foreground text-xs">Ürün Adı *</Label>
+                            <Input
+                              value={editForm.name || ""}
+                              onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                              className="mt-1 bg-secondary border-border"
                             />
-                          ) : (
-                            <ImageIcon className="h-12 w-12 text-muted-foreground" />
+                          </div>
+                          <div>
+                            <Label className="text-muted-foreground text-xs">SKU *</Label>
+                            <Input
+                              value={editForm.sku || ""}
+                              onChange={(e) => setEditForm({ ...editForm, sku: e.target.value })}
+                              className="mt-1 bg-secondary border-border font-mono"
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-muted-foreground text-xs">Stok Adedi</Label>
+                            <Input
+                              type="number"
+                              value={editForm.stock_quantity || 0}
+                              onChange={(e) => setEditForm({ ...editForm, stock_quantity: parseInt(e.target.value) || 0 })}
+                              className="mt-1 bg-secondary border-border"
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-muted-foreground text-xs">Satış Fiyatı (₺)</Label>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              value={editForm.price || 0}
+                              onChange={(e) => setEditForm({ ...editForm, price: parseFloat(e.target.value) || 0 })}
+                              className="mt-1 bg-secondary border-border"
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-muted-foreground text-xs">Karşılaştırma Fiyatı (₺)</Label>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              value={editForm.compare_price || ""}
+                              onChange={(e) => setEditForm({ ...editForm, compare_price: parseFloat(e.target.value) || undefined })}
+                              className="mt-1 bg-secondary border-border"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Right Side - Status */}
+                        <div className="col-span-3 space-y-4">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-muted-foreground text-xs">Aktif</Label>
+                            <Switch
+                              checked={editForm.is_active}
+                              onCheckedChange={(checked) => setEditForm({ ...editForm, is_active: checked })}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <Label className="text-muted-foreground text-xs">Öne Çıkan</Label>
+                            <Switch
+                              checked={editForm.is_featured}
+                              onCheckedChange={(checked) => setEditForm({ ...editForm, is_featured: checked })}
+                            />
+                          </div>
+                          {product.category && (
+                            <div>
+                              <Label className="text-muted-foreground text-xs">Kategori</Label>
+                              <Badge variant="outline" className="mt-1 border-border">
+                                {product.category.name}
+                              </Badge>
+                            </div>
                           )}
                         </div>
                       </div>
 
-                      {/* Form Fields */}
-                      <div className="col-span-7 grid grid-cols-2 gap-4">
-                        <div className="col-span-2">
-                          <Label className="text-muted-foreground text-xs">Ürün Adı *</Label>
-                          <Input
-                            value={editForm.name || ""}
-                            onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                            className="mt-1 bg-secondary border-border"
-                          />
+                      {/* Actions */}
+                      <div className="flex items-center justify-between mt-6 pt-4 border-t border-border">
+                        <div className="flex gap-2">
+                          <Button
+                            variant="ghost"
+                            className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                            onClick={() => setDeleteId(product.id)}
+                          >
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            Sil
+                          </Button>
+                          <Button
+                            variant="outline"
+                            asChild
+                            className="border-border"
+                          >
+                            <Link href={`/dashboard/products/${product.id}/edit`}>
+                              <Pencil className="mr-2 h-4 w-4" />
+                              Tam Düzenleme
+                            </Link>
+                          </Button>
                         </div>
-                        <div>
-                          <Label className="text-muted-foreground text-xs">SKU *</Label>
-                          <Input
-                            value={editForm.sku || ""}
-                            onChange={(e) => setEditForm({ ...editForm, sku: e.target.value })}
-                            className="mt-1 bg-secondary border-border font-mono"
-                          />
-                        </div>
-                        <div>
-                          <Label className="text-muted-foreground text-xs">Stok Adedi</Label>
-                          <Input
-                            type="number"
-                            value={editForm.stock_quantity || 0}
-                            onChange={(e) => setEditForm({ ...editForm, stock_quantity: parseInt(e.target.value) || 0 })}
-                            className="mt-1 bg-secondary border-border"
-                          />
-                        </div>
-                        <div>
-                          <Label className="text-muted-foreground text-xs">Satış Fiyatı (₺)</Label>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            value={editForm.price || 0}
-                            onChange={(e) => setEditForm({ ...editForm, price: parseFloat(e.target.value) || 0 })}
-                            className="mt-1 bg-secondary border-border"
-                          />
-                        </div>
-                        <div>
-                          <Label className="text-muted-foreground text-xs">Karşılaştırma Fiyatı (₺)</Label>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            value={editForm.compare_price || ""}
-                            onChange={(e) => setEditForm({ ...editForm, compare_price: parseFloat(e.target.value) || undefined })}
-                            className="mt-1 bg-secondary border-border"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Right Side - Status */}
-                      <div className="col-span-3 space-y-4">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-muted-foreground text-xs">Aktif</Label>
-                          <Switch
-                            checked={editForm.is_active}
-                            onCheckedChange={(checked) => setEditForm({ ...editForm, is_active: checked })}
-                          />
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <Label className="text-muted-foreground text-xs">Öne Çıkan</Label>
-                          <Switch
-                            checked={editForm.is_featured}
-                            onCheckedChange={(checked) => setEditForm({ ...editForm, is_featured: checked })}
-                          />
-                        </div>
-                        {product.category && (
-                          <div>
-                            <Label className="text-muted-foreground text-xs">Kategori</Label>
-                            <Badge variant="outline" className="mt-1 border-border">
-                              {product.category.name}
-                            </Badge>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex items-center justify-between mt-6 pt-4 border-t border-border">
-                      <div className="flex gap-2">
                         <Button
-                          variant="ghost"
-                          className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                          onClick={() => setDeleteId(product.id)}
+                          onClick={handleSave}
+                          disabled={isSaving}
+                          className="bg-primary text-primary-foreground hover:bg-primary/90"
                         >
-                          <Trash2 className="mr-2 h-4 w-4" />
-                          Sil
-                        </Button>
-                        <Button
-                          variant="outline"
-                          asChild
-                          className="border-border"
-                        >
-                          <Link href={`/dashboard/products/${product.id}/edit`}>
-                            <Pencil className="mr-2 h-4 w-4" />
-                            Tam Düzenleme
-                          </Link>
+                          {isSaving ? "Kaydediliyor..." : "Kaydet"}
                         </Button>
                       </div>
-                      <Button
-                        onClick={handleSave}
-                        disabled={isSaving}
-                        className="bg-primary text-primary-foreground hover:bg-primary/90"
-                      >
-                        {isSaving ? "Kaydediliyor..." : "Kaydet"}
-                      </Button>
                     </div>
-                  </div>
-                )}
-              </div>
-            ))
-          )}
+                  )}
+                </div>
+              ))
+            )}
+          </div>
         </div>
 
         {/* Footer / Pagination */}
