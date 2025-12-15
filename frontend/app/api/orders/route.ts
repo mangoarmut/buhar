@@ -44,7 +44,6 @@ export async function POST(request: NextRequest) {
         const orderData = {
             payment_method: payment.method,
             payment_method_title: payment.title,
-            set_paid: false,
             billing: {
                 first_name: firstName,
                 last_name: lastName,
@@ -63,26 +62,27 @@ export async function POST(request: NextRequest) {
                 postcode: postcode || '',
                 country: 'TR',
             },
-            line_items: items.map((item: { id: string; quantity: number }) => ({
-                product_id: parseInt(item.id),
+            line_items: items.map((item: { id: string; quantity: number; variantId?: string }) => ({
+                product_id: item.id,
                 quantity: item.quantity,
+                variant_id: item.variantId,
             })),
             customer_note: customerNote || undefined,
         }
 
-        // Create order in WooCommerce
+        // Create order in Supabase
         const order = await createOrder(orderData)
 
         return NextResponse.json({
             success: true,
             orderId: order.id,
-            orderNumber: order.number,
-            total: order.total,
+            orderNumber: order.order_number,
+            total: order.total_amount,
         })
     } catch (error) {
         console.error('[Create Order API Error]', error)
         return NextResponse.json(
-            { error: 'Sipariş oluşturulurken bir hata oluştu' },
+            { error: error instanceof Error ? error.message : 'Sipariş oluşturulurken bir hata oluştu' },
             { status: 500 }
         )
     }
