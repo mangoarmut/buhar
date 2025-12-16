@@ -133,14 +133,14 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                       }
                     }}
                     className={cn(
-                      "flex items-center gap-3 rounded-md px-3 py-2 text-[13px] font-medium transition-colors",
+                      "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
                       active
                         ? "bg-secondary text-primary"
                         : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                     )}
                   >
                     <item.icon className={cn(
-                      "h-4 w-4 shrink-0",
+                      "h-5 w-5 shrink-0",
                       active ? "text-primary" : "text-muted-foreground"
                     )} />
                     <span className="flex-1">{item.label}</span>
