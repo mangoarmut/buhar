@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
+import { SingleImageUpload } from "@/components/ui/single-image-upload"
 import { toast } from "sonner"
 
 interface Category {
@@ -47,6 +48,7 @@ export default function CategoriesPage() {
     name: "",
     description: "",
     parent_id: "",
+    image_url: "" as string | null,
     is_active: true,
   })
 
@@ -81,6 +83,7 @@ export default function CategoriesPage() {
         body: JSON.stringify({
           ...formData,
           parent_id: formData.parent_id || null,
+          image_url: formData.image_url || null,
         }),
       })
 
@@ -118,6 +121,7 @@ export default function CategoriesPage() {
       name: cat.name,
       description: cat.description || "",
       parent_id: cat.parent_id || "",
+      image_url: cat.image_url || null,
       is_active: cat.is_active,
     })
     setIsDialogOpen(true)
@@ -125,7 +129,7 @@ export default function CategoriesPage() {
 
   const resetForm = () => {
     setEditingCat(null)
-    setFormData({ name: "", description: "", parent_id: "", is_active: true })
+    setFormData({ name: "", description: "", parent_id: "", image_url: null, is_active: true })
   }
 
   // Organize categories into tree structure for display
@@ -198,6 +202,15 @@ export default function CategoriesPage() {
                     }
                   </SelectContent>
                 </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-muted-foreground">Kategori Görseli (Opsiyonel)</Label>
+                <SingleImageUpload
+                  value={formData.image_url}
+                  onChange={(url) => setFormData({ ...formData, image_url: url })}
+                  aspectRatio="video"
+                />
               </div>
 
               <div className="flex items-center justify-between">
