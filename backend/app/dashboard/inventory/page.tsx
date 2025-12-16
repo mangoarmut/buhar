@@ -262,7 +262,7 @@ export default function InventoryPage() {
                       </div>
 
                       {/* SKU */}
-                      <div className="text-sm font-mono text-cyan-600 dark:text-cyan-400">
+                      <div className="text-sm font-mono text-primary">
                         {product.sku}
                       </div>
 
@@ -338,7 +338,7 @@ export default function InventoryPage() {
                                   size="sm"
                                   onClick={() => handleSaveVariants(product)}
                                   disabled={saving}
-                                  className="bg-cyan-600 hover:bg-cyan-700 text-white"
+                                  className="bg-primary hover:bg-primary/90 text-primary-foreground"
                                 >
                                   <Save className="mr-2 h-4 w-4" />
                                   {saving ? "Kaydediliyor..." : "Kaydet"}
