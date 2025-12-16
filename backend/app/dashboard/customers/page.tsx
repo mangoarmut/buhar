@@ -69,7 +69,7 @@ export default async function CustomersPage({
   const { customers, totalCount } = await getCustomersWithPagination(params)
 
   const page = Number.parseInt(params.page || "1")
-  const limit = Number.parseInt(params.limit || "20")
+  const limit = Number.parseInt(params.limit || "10")
   const totalPages = Math.ceil(totalCount / limit)
 
   return (

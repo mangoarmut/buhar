@@ -26,7 +26,7 @@ async function getOrdersWithPagination(searchParams: SearchParams) {
     total: "total_amount",
     order_number: "order_number"
   }
-  
+
   const sortColumn = validSortColumns[sortBy] || "created_at"
   const ascending = sortOrder === "asc"
 
@@ -72,7 +72,7 @@ export default async function OrdersPage({
   const { orders, totalCount } = await getOrdersWithPagination(params)
 
   const page = Number.parseInt(params.page || "1")
-  const limit = Number.parseInt(params.limit || "20")
+  const limit = Number.parseInt(params.limit || "10")
   const totalPages = Math.ceil(totalCount / limit)
 
   return (
