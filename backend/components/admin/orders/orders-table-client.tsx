@@ -165,6 +165,7 @@ export function OrdersTableClient({
       if (error) throw error
 
       // Send notification to customer if they have a user_id
+      console.log('[Notification Debug] Order user_id:', order?.user_id)
       if (order?.user_id) {
         const statusMessages: Record<string, { title: string; message: string }> = {
           pending: { title: "⏳ Sipariş Alındı", message: `#${order.order_number} numaralı siparişiniz alındı.` },
@@ -179,13 +180,21 @@ export function OrdersTableClient({
           message: `#${order.order_number} numaralı siparişinizin durumu güncellendi.`
         }
 
-        await supabase.from("notifications").insert({
+        const { error: notifError } = await supabase.from("notifications").insert({
           title: notif.title,
           message: notif.message,
           type: "order",
           is_read: false,
           user_id: order.user_id,
         })
+
+        if (notifError) {
+          console.error('[Notification Error]', notifError)
+        } else {
+          console.log('[Notification Success] Sent to user:', order.user_id)
+        }
+      } else {
+        console.log('[Notification Debug] No user_id - notification not sent')
       }
 
       toast.success(`Sipariş durumu: ${statusConfig[newStatus]?.label}`)
