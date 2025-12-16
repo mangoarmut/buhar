@@ -203,12 +203,156 @@ export default function InventoryPage() {
         </div>
       </div>
 
-      {/* Table */}
-      <div className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-800 overflow-hidden">
-        {/* Horizontal scroll wrapper for mobile */}
+      {/* Mobile Cards View */}
+      <div className="md:hidden space-y-3">
+        {loading ? (
+          <div className="bg-card border border-border rounded-lg px-6 py-12 text-center text-muted-foreground">
+            Yükleniyor...
+          </div>
+        ) : filteredProducts.length === 0 ? (
+          <div className="bg-card border border-border rounded-lg px-6 py-12 text-center text-muted-foreground">
+            <Package className="h-12 w-12 mx-auto mb-4 opacity-50" />
+            <p>Ürün bulunamadı</p>
+          </div>
+        ) : (
+          filteredProducts.map((product) => {
+            const totalStock = getTotalStock(product)
+            const hasVariants = product.variants.length > 0
+
+            return (
+              <div key={product.id} className="bg-card border border-border rounded-lg p-4">
+                <div className="flex items-start gap-3 mb-3">
+                  {/* Image */}
+                  <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center overflow-hidden shrink-0">
+                    {product.images?.[0] ? (
+                      <Image
+                        src={product.images[0]}
+                        alt={product.name}
+                        width={48}
+                        height={48}
+                        className="object-cover w-full h-full"
+                      />
+                    ) : (
+                      <ImageIcon className="h-5 w-5 text-muted-foreground" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-card-foreground truncate">{product.name}</p>
+                    <p className="text-sm text-primary font-mono">{product.sku}</p>
+                    {hasVariants && (
+                      <Badge variant="outline" className="text-xs mt-1">
+                        {product.variants.length} varyant
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex justify-between items-center text-sm mb-3">
+                  <div>
+                    <span className="text-muted-foreground">Fiyat: </span>
+                    <span className="font-medium text-card-foreground">{formatCurrency(product.price)}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Stok: </span>
+                    <span className={cn(
+                      "font-semibold",
+                      totalStock <= 0 && "text-red-500",
+                      totalStock > 0 && totalStock <= 5 && "text-amber-500",
+                      totalStock > 5 && "text-card-foreground"
+                    )}>
+                      {totalStock}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-3 border-t border-border">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-muted-foreground">Aktif:</span>
+                    {product.is_active ? (
+                      <Check className="h-5 w-5 text-green-500 cursor-pointer" onClick={() => toggleProductActive(product.id, product.is_active)} />
+                    ) : (
+                      <X className="h-5 w-5 text-muted-foreground cursor-pointer" onClick={() => toggleProductActive(product.id, product.is_active)} />
+                    )}
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => toggleExpand(product)}>
+                    {expandedId === product.id ? "Gizle" : "Stok Düzenle"}
+                    {expandedId === product.id ? <ChevronUp className="h-4 w-4 ml-1" /> : <ChevronDown className="h-4 w-4 ml-1" />}
+                  </Button>
+                </div>
+
+                {/* Expanded Content */}
+                {expandedId === product.id && (
+                  <div className="mt-4 pt-4 border-t border-border space-y-3">
+                    {hasVariants ? (
+                      <>
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs font-medium text-muted-foreground uppercase">Varyasyonlar</p>
+                          <Button
+                            size="sm"
+                            onClick={() => handleSaveVariants(product)}
+                            disabled={saving}
+                            className="bg-primary hover:bg-primary/90"
+                          >
+                            <Save className="mr-1 h-3 w-3" />
+                            {saving ? "..." : "Kaydet"}
+                          </Button>
+                        </div>
+                        <div className="space-y-2">
+                          {product.variants.map((variant) => (
+                            <div key={variant.id} className="flex items-center justify-between p-2 bg-muted rounded-lg">
+                              <div>
+                                <p className="text-sm font-medium">{variant.name}</p>
+                                <p className="text-xs text-muted-foreground">{variant.sku}</p>
+                              </div>
+                              <Input
+                                type="number"
+                                value={editedVariants[variant.id] ?? variant.stock_quantity}
+                                onChange={(e) => handleVariantStockChange(variant.id, parseInt(e.target.value) || 0)}
+                                className={cn(
+                                  "w-20 h-8 text-center",
+                                  (editedVariants[variant.id] ?? variant.stock_quantity) <= 0 && "border-red-500",
+                                  (editedVariants[variant.id] ?? variant.stock_quantity) > 0 && (editedVariants[variant.id] ?? variant.stock_quantity) <= 5 && "border-amber-500"
+                                )}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-muted-foreground">Ana ürün stoğu:</span>
+                        <Input
+                          type="number"
+                          value={product.stock_quantity}
+                          className="w-24 h-8 text-center"
+                          onChange={async (e) => {
+                            const val = parseInt(e.target.value) || 0
+                            await supabase
+                              .from("products")
+                              .update({
+                                stock_quantity: val,
+                                stock_status: val <= 0 ? "out_of_stock" : val <= 5 ? "low_stock" : "in_stock"
+                              })
+                              .eq("id", product.id)
+                            fetchData()
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )
+          })
+        )}
+      </div>
+
+      {/* Desktop Table */}
+      <div className="hidden md:block bg-card rounded-lg border border-border overflow-hidden">
+        {/* Horizontal scroll wrapper */}
         <div className="overflow-x-auto">
           {/* Table Header */}
-          <div className="grid grid-cols-[60px_100px_1fr_100px_80px_80px_50px] gap-4 px-6 py-3 bg-gray-50 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-700 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider min-w-[700px]">
+          <div className="grid grid-cols-[60px_100px_1fr_100px_80px_80px_50px] gap-4 px-6 py-3 bg-muted/50 border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider min-w-[700px]">
             <div></div>
             <div>SKU</div>
             <div>Ürün Adı</div>
@@ -219,14 +363,14 @@ export default function InventoryPage() {
           </div>
 
           {/* Table Body */}
-          <div className="divide-y divide-gray-100 dark:divide-gray-800 min-w-[700px]">
+          <div className="divide-y divide-border min-w-[700px]">
             {loading ? (
-              <div className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+              <div className="px-6 py-12 text-center text-muted-foreground">
                 Yükleniyor...
               </div>
             ) : filteredProducts.length === 0 ? (
-              <div className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
-                <Package className="h-12 w-12 mx-auto mb-4 text-gray-300 dark:text-gray-600" />
+              <div className="px-6 py-12 text-center text-muted-foreground">
+                <Package className="h-12 w-12 mx-auto mb-4 opacity-50" />
                 <p>Ürün bulunamadı</p>
               </div>
             ) : (
