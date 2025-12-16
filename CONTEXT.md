@@ -104,7 +104,7 @@ R2_PUBLIC_URL=
 
 - [ ] Email bildirimleri (sipariş onay, durum değişikliği) - Askıda
 - [x] Ürün yorumları/puanlama ✅
-- [ ] Blog sistemi
+- [x] Blog sistemi ✅
 - [x] SEO optimizasyonları ✅
 - [x] Performance optimizasyonları ✅
 - [x] Analytics entegrasyonu (Vercel Analytics) ✅
@@ -130,6 +130,7 @@ R2_PUBLIC_URL=
 7. **Ürün yorumları/puanlama sistemi eklendi**
 8. **SEO: Canonical URL, Review Schema, sayfa metadata**
 9. **Performance: Image sizes prop düzeltmeleri**
+10. **Blog sistemi (yazılar, yorumlar, R2 görsel upload)**
 
 ---
 

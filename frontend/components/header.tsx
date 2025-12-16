@@ -163,6 +163,9 @@ export function Header() {
             >
               Hakkımızda
             </Link>
+            <Link href="/blog" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
+              Blog
+            </Link>
             <Link href="/iletisim" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
               İletişim
             </Link>
@@ -397,6 +400,13 @@ export function Header() {
                 onClick={() => setMobileMenuOpen(false)}
               >
                 Hakkımızda
+              </Link>
+              <Link
+                href="/blog"
+                className="text-sm font-medium text-foreground hover:text-primary"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Blog
               </Link>
               <Link
                 href="/iletisim"

@@ -82,5 +82,36 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         console.error('[Sitemap] Error fetching categories:', error)
     }
 
-    return [...staticPages, ...productPages, ...categoryPages]
+    // Blog posts
+    let blogPages: MetadataRoute.Sitemap = []
+    try {
+        const { data: posts } = await supabase
+            .from('blog_posts')
+            .select('slug, published_at, updated_at')
+            .eq('status', 'published')
+
+        if (posts) {
+            // Add blog index page
+            blogPages.push({
+                url: `${SITE_URL}/blog`,
+                lastModified: new Date(),
+                changeFrequency: 'daily' as const,
+                priority: 0.8,
+            })
+
+            // Add individual blog posts
+            posts.forEach((post) => {
+                blogPages.push({
+                    url: `${SITE_URL}/blog/${post.slug}`,
+                    lastModified: post.updated_at ? new Date(post.updated_at) : new Date(post.published_at),
+                    changeFrequency: 'weekly' as const,
+                    priority: 0.7,
+                })
+            })
+        }
+    } catch (error) {
+        console.error('[Sitemap] Error fetching blog posts:', error)
+    }
+
+    return [...staticPages, ...productPages, ...categoryPages, ...blogPages]
 }
