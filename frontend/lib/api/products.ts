@@ -11,6 +11,10 @@ export interface ProductQueryOptions {
     search?: string
     page?: number
     per_page?: number
+    minPrice?: number
+    maxPrice?: number
+    inStock?: boolean
+    sort?: 'price-asc' | 'price-desc' | 'name' | 'newest' | 'default'
 }
 
 // Liste için minimal alanlar (ürün kartları)
@@ -24,11 +28,23 @@ const CARD_FIELDS = `
 const DETAIL_FIELDS = `*, category:categories(id, name, slug)`
 
 /**
- * Tüm aktif ürünleri getirir
+ * Tüm aktif ürünleri getirir - server-side filtreleme destekli
  */
 export async function getProducts(options: ProductQueryOptions = {}): Promise<Product[]> {
     const supabase = await createClient()
-    const { limit = 50, offset = 0, featured, search, page, per_page } = options
+    const {
+        limit = 50,
+        offset = 0,
+        featured,
+        search,
+        page,
+        per_page,
+        categorySlug,
+        minPrice,
+        maxPrice,
+        inStock,
+        sort = 'default'
+    } = options
 
     // page/per_page varsa offset hesapla
     const actualOffset = page && per_page ? (page - 1) * per_page : offset
@@ -38,16 +54,63 @@ export async function getProducts(options: ProductQueryOptions = {}): Promise<Pr
         .from("products")
         .select(CARD_FIELDS)
         .eq("is_active", true)
-        .order("created_at", { ascending: false })
-        .range(actualOffset, actualOffset + actualLimit - 1)
 
+    // Kategori filtresi
+    if (categorySlug && categorySlug !== 'all') {
+        const { data: category } = await supabase
+            .from("categories")
+            .select("id")
+            .eq("slug", categorySlug)
+            .single()
+
+        if (category) {
+            query = query.eq("category_id", category.id)
+        }
+    }
+
+    // Arama filtresi
+    if (search) {
+        query = query.or(`name.ilike.%${search}%,short_description.ilike.%${search}%`)
+    }
+
+    // Fiyat aralığı filtresi
+    if (minPrice !== undefined && minPrice > 0) {
+        query = query.gte("price", minPrice)
+    }
+    if (maxPrice !== undefined && maxPrice < 99999) {
+        query = query.lte("price", maxPrice)
+    }
+
+    // Stok filtresi
+    if (inStock) {
+        query = query.in("stock_status", ["in_stock", "low_stock"])
+    }
+
+    // Öne çıkan filtresi
     if (featured) {
         query = query.eq("is_featured", true)
     }
 
-    if (search) {
-        query = query.or(`name.ilike.%${search}%`)
+    // Sıralama
+    switch (sort) {
+        case 'price-asc':
+            query = query.order("price", { ascending: true })
+            break
+        case 'price-desc':
+            query = query.order("price", { ascending: false })
+            break
+        case 'name':
+            query = query.order("name", { ascending: true })
+            break
+        case 'newest':
+        case 'default':
+        default:
+            query = query.order("created_at", { ascending: false })
+            break
     }
+
+    // Pagination
+    query = query.range(actualOffset, actualOffset + actualLimit - 1)
 
     const { data, error } = await query
 

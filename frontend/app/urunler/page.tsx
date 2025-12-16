@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useMemo, useEffect, Suspense } from "react"
-import { useSearchParams } from "next/navigation"
+import { useState, useEffect, useCallback, Suspense } from "react"
+import { useSearchParams, useRouter, usePathname } from "next/navigation"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
 import { ProductCard } from "@/components/product-card"
@@ -16,21 +16,40 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Search, SlidersHorizontal, X, Loader2 } from "lucide-react"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 
-// Fetch products and categories from API
-async function fetchProductsFromAPI(page = 1, per_page = 12): Promise<{
-  products: Product[]
-  page: number
-  per_page: number
-  hasMore: boolean
-}> {
-  try {
-    const res = await fetch(`/api/products?page=${page}&per_page=${per_page}`)
-    if (!res.ok) throw new Error('Failed to fetch products')
-    return res.json()
-  } catch (error) {
-    console.error('Error fetching products:', error)
-    return { products: [], page: 1, per_page: 12, hasMore: false }
+// Build API URL with filters
+function buildApiUrl(params: {
+  page?: number
+  kategori?: string
+  q?: string
+  min?: number
+  max?: number
+  stok?: boolean
+  sirala?: string
+}): string {
+  const searchParams = new URLSearchParams()
+  searchParams.set('page', String(params.page || 1))
+  searchParams.set('per_page', '12')
+
+  if (params.kategori && params.kategori !== 'all') {
+    searchParams.set('kategori', params.kategori)
   }
+  if (params.q) {
+    searchParams.set('q', params.q)
+  }
+  if (params.min && params.min > 0) {
+    searchParams.set('min', String(params.min))
+  }
+  if (params.max && params.max < 5000) {
+    searchParams.set('max', String(params.max))
+  }
+  if (params.stok) {
+    searchParams.set('stok', '1')
+  }
+  if (params.sirala && params.sirala !== 'default') {
+    searchParams.set('sirala', params.sirala)
+  }
+
+  return `/api/products?${searchParams.toString()}`
 }
 
 async function fetchCategoriesFromAPI(): Promise<Category[]> {
@@ -46,96 +65,114 @@ async function fetchCategoriesFromAPI(): Promise<Category[]> {
 
 function ProductsContent() {
   const searchParams = useSearchParams()
-  const categoryParam = searchParams.get("kategori")
+  const router = useRouter()
+  const pathname = usePathname()
+
+  // Read filters from URL
+  const kategoriParam = searchParams.get("kategori") || "all"
+  const qParam = searchParams.get("q") || ""
+  const minParam = parseInt(searchParams.get("min") || "0")
+  const maxParam = parseInt(searchParams.get("max") || "5000")
+  const stokParam = searchParams.get("stok") === "1"
+  const siralaParam = searchParams.get("sirala") || "default"
+  const pageParam = parseInt(searchParams.get("page") || "1")
 
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
-  const [currentPage, setCurrentPage] = useState(1)
   const [hasMore, setHasMore] = useState(true)
-  const [searchQuery, setSearchQuery] = useState("")
-  const [selectedCategory, setSelectedCategory] = useState(categoryParam || "all")
-  const [sortBy, setSortBy] = useState("default")
-  const [inStockOnly, setInStockOnly] = useState(false)
-  const [priceRange, setPriceRange] = useState<[number, number]>([0, 5000])
+
+  // Local state for inputs (before submitting)
+  const [searchQuery, setSearchQuery] = useState(qParam)
+  const [priceMin, setPriceMin] = useState(minParam)
+  const [priceMax, setPriceMax] = useState(maxParam)
+
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null)
 
-  // Fetch data on mount
+  // Update URL with new params
+  const updateURL = useCallback((updates: Record<string, string | null>) => {
+    const params = new URLSearchParams(searchParams.toString())
+
+    Object.entries(updates).forEach(([key, value]) => {
+      if (value && value !== 'all' && value !== '0' && value !== '5000' && value !== 'default') {
+        params.set(key, value)
+      } else {
+        params.delete(key)
+      }
+    })
+
+    // Reset page when filters change
+    if (!updates.page) {
+      params.delete('page')
+    }
+
+    router.push(`${pathname}?${params.toString()}`, { scroll: false })
+  }, [searchParams, pathname, router])
+
+  // Fetch products when URL params change
   useEffect(() => {
-    async function loadData() {
+    async function loadProducts() {
       setLoading(true)
-      const [productsData, categoriesData] = await Promise.all([
-        fetchProductsFromAPI(1, 12),
-        fetchCategoriesFromAPI()
-      ])
-      setProducts(productsData.products)
-      setHasMore(productsData.hasMore)
-      setCurrentPage(1)
-      setCategories(categoriesData)
+      try {
+        const url = buildApiUrl({
+          page: pageParam,
+          kategori: kategoriParam,
+          q: qParam,
+          min: minParam,
+          max: maxParam,
+          stok: stokParam,
+          sirala: siralaParam
+        })
+
+        const res = await fetch(url)
+        const data = await res.json()
+
+        if (pageParam === 1) {
+          setProducts(data.products)
+        } else {
+          setProducts(prev => [...prev, ...data.products])
+        }
+        setHasMore(data.hasMore)
+      } catch (error) {
+        console.error('Error loading products:', error)
+      }
       setLoading(false)
     }
-    loadData()
+
+    loadProducts()
+  }, [kategoriParam, qParam, minParam, maxParam, stokParam, siralaParam, pageParam])
+
+  // Fetch categories once
+  useEffect(() => {
+    fetchCategoriesFromAPI().then(setCategories)
   }, [])
 
-  // Load more products
-  const loadMoreProducts = async () => {
-    if (loadingMore || !hasMore) return
-    setLoadingMore(true)
-    const nextPage = currentPage + 1
-    const data = await fetchProductsFromAPI(nextPage, 12)
-    setProducts(prev => [...prev, ...data.products])
-    setHasMore(data.hasMore)
-    setCurrentPage(nextPage)
-    setLoadingMore(false)
+  // Sync local search state with URL
+  useEffect(() => {
+    setSearchQuery(qParam)
+  }, [qParam])
+
+  // Handle search submit
+  const handleSearch = () => {
+    updateURL({ q: searchQuery || null, page: null })
   }
 
-  // Update category when URL param changes
-  useEffect(() => {
-    if (categoryParam) {
-      setSelectedCategory(categoryParam)
+  // Handle search on Enter
+  const handleSearchKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      handleSearch()
     }
-  }, [categoryParam])
+  }
 
-  const filteredProducts = useMemo(() => {
-    let result = [...products]
+  // Load more products
+  const loadMoreProducts = () => {
+    const nextPage = pageParam + 1
+    updateURL({ page: String(nextPage) })
+  }
 
-    if (searchQuery) {
-      result = result.filter(
-        (p) =>
-          p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          p.brand.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          p.description.toLowerCase().includes(searchQuery.toLowerCase()),
-      )
-    }
-
-    if (selectedCategory && selectedCategory !== "all") {
-      result = result.filter((p) => p.category === selectedCategory)
-    }
-
-    if (inStockOnly) {
-      result = result.filter((p) => p.inStock)
-    }
-
-    result = result.filter((p) => p.price >= priceRange[0] && p.price <= priceRange[1])
-
-    switch (sortBy) {
-      case "price-asc":
-        result.sort((a, b) => a.price - b.price)
-        break
-      case "price-desc":
-        result.sort((a, b) => b.price - a.price)
-        break
-      case "rating":
-        result.sort((a, b) => b.rating - a.rating)
-        break
-      case "name":
-        result.sort((a, b) => a.name.localeCompare(b.name))
-        break
-    }
-
-    return result
-  }, [products, searchQuery, selectedCategory, sortBy, inStockOnly, priceRange])
+  // Check if any filters are active
+  const hasActiveFilters = kategoriParam !== 'all' || qParam || minParam > 0 || maxParam < 5000 || stokParam
 
   const FilterContent = () => (
     <div className="space-y-6">
@@ -145,8 +182,8 @@ function ProductsContent() {
           <div className="flex items-center gap-2">
             <Checkbox
               id="all"
-              checked={selectedCategory === "all"}
-              onCheckedChange={() => setSelectedCategory("all")}
+              checked={kategoriParam === "all"}
+              onCheckedChange={() => updateURL({ kategori: null, page: null })}
             />
             <label htmlFor="all" className="text-sm text-foreground cursor-pointer">
               Tüm Kategoriler
@@ -156,8 +193,8 @@ function ProductsContent() {
             <div key={category.id} className="flex items-center gap-2">
               <Checkbox
                 id={category.slug}
-                checked={selectedCategory === category.slug}
-                onCheckedChange={() => setSelectedCategory(category.slug)}
+                checked={kategoriParam === category.slug}
+                onCheckedChange={() => updateURL({ kategori: category.slug, page: null })}
               />
               <label htmlFor={category.slug} className="text-sm text-foreground cursor-pointer">
                 {category.name} ({category.productCount})
@@ -173,16 +210,18 @@ function ProductsContent() {
           <Input
             type="number"
             placeholder="Min"
-            value={priceRange[0]}
-            onChange={(e) => setPriceRange([Number(e.target.value), priceRange[1]])}
+            value={priceMin}
+            onChange={(e) => setPriceMin(Number(e.target.value))}
+            onBlur={() => updateURL({ min: priceMin > 0 ? String(priceMin) : null, page: null })}
             className="w-24 bg-secondary border-border"
           />
           <span className="text-muted-foreground">-</span>
           <Input
             type="number"
             placeholder="Max"
-            value={priceRange[1]}
-            onChange={(e) => setPriceRange([priceRange[0], Number(e.target.value)])}
+            value={priceMax}
+            onChange={(e) => setPriceMax(Number(e.target.value))}
+            onBlur={() => updateURL({ max: priceMax < 5000 ? String(priceMax) : null, page: null })}
             className="w-24 bg-secondary border-border"
           />
         </div>
@@ -191,26 +230,29 @@ function ProductsContent() {
       <div className="flex items-center gap-2">
         <Checkbox
           id="inStock"
-          checked={inStockOnly}
-          onCheckedChange={(checked) => setInStockOnly(checked as boolean)}
+          checked={stokParam}
+          onCheckedChange={(checked) => updateURL({ stok: checked ? '1' : null, page: null })}
         />
         <label htmlFor="inStock" className="text-sm text-foreground cursor-pointer">
           Sadece Stoktakiler
         </label>
       </div>
 
-      <Button
-        variant="outline"
-        className="w-full bg-transparent"
-        onClick={() => {
-          setSelectedCategory("all")
-          setPriceRange([0, 5000])
-          setInStockOnly(false)
-        }}
-      >
-        <X className="h-4 w-4 mr-2" />
-        Filtreleri Temizle
-      </Button>
+      {hasActiveFilters && (
+        <Button
+          variant="outline"
+          className="w-full bg-transparent"
+          onClick={() => {
+            setPriceMin(0)
+            setPriceMax(5000)
+            setSearchQuery("")
+            router.push(pathname)
+          }}
+        >
+          <X className="h-4 w-4 mr-2" />
+          Filtreleri Temizle
+        </Button>
+      )}
     </div>
   )
 
@@ -222,7 +264,7 @@ function ProductsContent() {
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-foreground">Ürünler</h1>
             <p className="mt-2 text-muted-foreground">
-              {loading ? "🎃 Yükleniyor..." : `${filteredProducts.length} ürün bulundu`}
+              {loading ? "🎃 Yükleniyor..." : `${products.length} ürün bulundu`}
             </p>
           </div>
 
@@ -236,14 +278,20 @@ function ProductsContent() {
 
             <div className="flex-1">
               <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="relative flex-1 max-w-md">
-                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    placeholder="Ürün ara..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-9 bg-secondary border-border"
-                  />
+                <div className="relative flex-1 max-w-md flex gap-2">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      placeholder="Ürün ara..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      onKeyDown={handleSearchKeyDown}
+                      className="pl-9 bg-secondary border-border"
+                    />
+                  </div>
+                  <Button onClick={handleSearch} size="icon" variant="secondary">
+                    <Search className="h-4 w-4" />
+                  </Button>
                 </div>
                 <div className="flex items-center gap-3">
                   <Sheet>
@@ -263,7 +311,10 @@ function ProductsContent() {
                     </SheetContent>
                   </Sheet>
 
-                  <Select value={sortBy} onValueChange={setSortBy}>
+                  <Select
+                    value={siralaParam}
+                    onValueChange={(value) => updateURL({ sirala: value, page: null })}
+                  >
                     <SelectTrigger className="w-44 bg-secondary border-border">
                       <SelectValue placeholder="Sırala" />
                     </SelectTrigger>
@@ -271,27 +322,27 @@ function ProductsContent() {
                       <SelectItem value="default">Varsayılan</SelectItem>
                       <SelectItem value="price-asc">Fiyat: Artan</SelectItem>
                       <SelectItem value="price-desc">Fiyat: Azalan</SelectItem>
-                      <SelectItem value="rating">En Yüksek Puan</SelectItem>
                       <SelectItem value="name">İsme Göre</SelectItem>
+                      <SelectItem value="newest">En Yeni</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               </div>
 
-              {loading ? (
+              {loading && pageParam === 1 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-center">
                   <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
                   <p className="text-muted-foreground">🎃 Ürünler yükleniyor...</p>
                 </div>
-              ) : filteredProducts.length > 0 ? (
+              ) : products.length > 0 ? (
                 <>
                   <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-                    {filteredProducts.map((product) => (
+                    {products.map((product) => (
                       <ProductCard key={product.id} product={product} onQuickView={setQuickViewProduct} />
                     ))}
                   </div>
-                  {/* Load More Button - only show when no filters applied */}
-                  {hasMore && !searchQuery && selectedCategory === "all" && !inStockOnly && (
+                  {/* Load More Button */}
+                  {hasMore && (
                     <div className="flex justify-center mt-8">
                       <Button
                         onClick={loadMoreProducts}
