@@ -21,7 +21,8 @@ import {
     Phone,
     Mail,
     CreditCard,
-    Calendar
+    Calendar,
+    Star
 } from 'lucide-react'
 
 interface Order {
@@ -182,6 +183,25 @@ export default function SiparisDetayPage({ params }: { params: Promise<{ id: str
                         </Badge>
                     </div>
 
+                    {/* Review CTA Banner for Delivered Orders */}
+                    {order.status === 'delivered' && (
+                        <div className="mb-6 rounded-lg bg-gradient-to-r from-yellow-500/20 to-orange-500/20 border border-yellow-500/30 p-4">
+                            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                                <div className="flex items-center gap-3">
+                                    <div className="h-12 w-12 rounded-full bg-yellow-500/20 flex items-center justify-center">
+                                        <Star className="h-6 w-6 fill-yellow-500 text-yellow-500" />
+                                    </div>
+                                    <div>
+                                        <h3 className="font-semibold text-foreground">Deneyiminizi Paylaşın!</h3>
+                                        <p className="text-sm text-muted-foreground">
+                                            Aldığınız ürünleri değerlendirerek diğer müşterilere yardımcı olun.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
                     <div className="grid gap-6 lg:grid-cols-3">
                         {/* Order Items */}
                         <div className="lg:col-span-2 space-y-6">
@@ -192,17 +212,40 @@ export default function SiparisDetayPage({ params }: { params: Promise<{ id: str
                                 <CardContent>
                                     <div className="divide-y divide-border">
                                         {items.map((item) => (
-                                            <div key={item.id} className="py-4 flex justify-between items-center">
-                                                <div>
-                                                    <p className="font-medium">{item.product_name}</p>
-                                                    {item.variant_name && (
-                                                        <p className="text-sm text-muted-foreground">{item.variant_name}</p>
-                                                    )}
-                                                    <p className="text-sm text-muted-foreground">
-                                                        {item.quantity} adet × {formatPrice(item.price)}
-                                                    </p>
+                                            <div key={item.id} className="py-4">
+                                                <div className="flex justify-between items-center">
+                                                    <div>
+                                                        <Link
+                                                            href={`/urun/${item.product_id}`}
+                                                            className="font-medium hover:text-primary transition-colors"
+                                                        >
+                                                            {item.product_name}
+                                                        </Link>
+                                                        {item.variant_name && (
+                                                            <p className="text-sm text-muted-foreground">{item.variant_name}</p>
+                                                        )}
+                                                        <p className="text-sm text-muted-foreground">
+                                                            {item.quantity} adet × {formatPrice(item.price)}
+                                                        </p>
+                                                    </div>
+                                                    <p className="font-semibold">{formatPrice(item.total)}</p>
                                                 </div>
-                                                <p className="font-semibold">{formatPrice(item.total)}</p>
+                                                {/* Review Button - show for delivered orders */}
+                                                {order.status === 'delivered' && item.product_id && (
+                                                    <div className="mt-3">
+                                                        <Button
+                                                            variant="outline"
+                                                            size="sm"
+                                                            asChild
+                                                            className="border-yellow-500 text-yellow-600 hover:bg-yellow-50 dark:hover:bg-yellow-950"
+                                                        >
+                                                            <Link href={`/urun/${item.product_id}#reviews`}>
+                                                                <Star className="h-4 w-4 mr-1 fill-yellow-500 text-yellow-500" />
+                                                                Değerlendirme Yap
+                                                            </Link>
+                                                        </Button>
+                                                    </div>
+                                                )}
                                             </div>
                                         ))}
                                     </div>

@@ -68,7 +68,7 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
         <div className="grid md:grid-cols-2 gap-6 p-6">
           {/* Image */}
           <div className="relative aspect-square bg-secondary rounded-lg overflow-hidden">
-            <Image src={product.image || "/placeholder.svg"} alt={product.name} fill className="object-cover" />
+            <Image src={product.image || "/placeholder.svg"} alt={product.name} fill sizes="(max-width: 768px) 100vw, 400px" className="object-cover" />
             {product.originalPrice && (
               <Badge className="absolute left-2 top-2 bg-destructive text-destructive-foreground">
                 %{Math.round((1 - product.price / product.originalPrice) * 100)} İndirim

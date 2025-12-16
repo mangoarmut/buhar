@@ -52,6 +52,7 @@ export function HeroSection() {
                 src="/premium-vape-devices-collection-modern-style.jpg"
                 alt="Premium Vape Koleksiyonu"
                 fill
+                sizes="(max-width: 1024px) 100vw, 50vw"
                 className="object-cover"
                 priority
               />

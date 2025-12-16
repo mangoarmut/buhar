@@ -100,14 +100,14 @@ R2_PUBLIC_URL=
 
 ---
 
-## 📌 Kalan/Planlanan İşler
+## 📌 Kalan/Planlanış İşler
 
-- [ ] Email bildirimleri (sipariş onay, durum değişikliği)
-- [ ] Ürün yorumları/puanlama
+- [ ] Email bildirimleri (sipariş onay, durum değişikliği) - Askıda
+- [x] Ürün yorumları/puanlama ✅
 - [ ] Blog sistemi
-- [ ] SEO optimizasyonları
-- [ ] Performance optimizasyonları
-- [ ] Analytics entegrasyonu
+- [x] SEO optimizasyonları ✅
+- [x] Performance optimizasyonları ✅
+- [x] Analytics entegrasyonu (Vercel Analytics) ✅
 
 ---
 
@@ -127,6 +127,9 @@ R2_PUBLIC_URL=
 4. URL tabanlı ürün filtreleme (server-side)
 5. Admin mobil kart görünümleri
 6. Kategori görsel upload
+7. **Ürün yorumları/puanlama sistemi eklendi**
+8. **SEO: Canonical URL, Review Schema, sayfa metadata**
+9. **Performance: Image sizes prop düzeltmeleri**
 
 ---
 

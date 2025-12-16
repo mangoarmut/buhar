@@ -18,7 +18,8 @@ import {
   ChevronRight,
   Layers,
   Search,
-  MessageSquare
+  MessageSquare,
+  Star
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useMemo, useState, useEffect } from "react"
@@ -49,6 +50,7 @@ const menuItems: MenuItem[] = [
   { href: "/dashboard/discounts", label: "İndirimler", icon: Tag },
   { href: "/dashboard/shipments", label: "Kargo", icon: Truck },
   { href: "/dashboard/messages", label: "İletişim", icon: MessageSquare },
+  { href: "/dashboard/reviews", label: "Yorumlar", icon: Star },
 ]
 
 interface SidebarProps {

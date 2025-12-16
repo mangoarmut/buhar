@@ -33,6 +33,7 @@ export function CategorySection({ categories = [] }: CategorySectionProps) {
                     src={category.image || "/placeholder.svg"}
                     alt={category.name}
                     fill
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 20vw"
                     className="object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-background/90 to-transparent" />

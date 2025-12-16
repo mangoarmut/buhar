@@ -1,6 +1,22 @@
+import { Metadata } from "next"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
 import { Award, Users, ShieldCheck, Truck, Clock, HeartHandshake } from "lucide-react"
+
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://hlwlikit.com"
+
+export const metadata: Metadata = {
+  title: "Hakkımızda",
+  description: "HLW Likit - 2018'den beri Türkiye'nin en güvenilir vape ve elektronik sigara mağazası. 10.000+ mutlu müşteri, 500+ ürün çeşidi.",
+  alternates: {
+    canonical: `${SITE_URL}/hakkimizda`,
+  },
+  openGraph: {
+    title: "Hakkımızda | HLW Likit",
+    description: "2018'den beri Türkiye'nin en güvenilir vape mağazası.",
+    url: `${SITE_URL}/hakkimizda`,
+  },
+}
 
 export default function AboutPage() {
   return (

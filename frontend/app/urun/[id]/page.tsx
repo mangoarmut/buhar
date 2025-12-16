@@ -9,12 +9,16 @@ import { Footer } from "@/components/footer"
 import { ProductCard } from "@/components/product-card"
 import { RecentlyViewed } from "@/components/recently-viewed"
 import { CompareBar } from "@/components/compare-bar"
+import { ReviewForm } from "@/components/review-form"
+import { ReviewList } from "@/components/review-list"
+import { RatingSummary } from "@/components/rating-summary"
 import { useCart } from "@/lib/cart-context"
 import { useFavorites } from "@/lib/favorites-context"
 import { useCompare } from "@/lib/compare-context"
 import { useRecentlyViewed } from "@/lib/recently-viewed-context"
 import { useToast } from "@/lib/toast-context"
 import type { Product, Category } from "@/lib/data"
+import { generateProductReviewSchema } from "@/lib/schema"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -49,6 +53,8 @@ export default function ProductDetailPage() {
   const [product, setProduct] = useState<Product | null>(null)
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
+  const [reviews, setReviews] = useState<any[]>([])
+  const [reviewStats, setReviewStats] = useState<any>(null)
 
   // Fetch data on mount
   useEffect(() => {
@@ -72,6 +78,15 @@ export default function ProductDetailPage() {
 
         if (foundProduct) {
           addToRecentlyViewed(foundProduct)
+          // Fetch reviews for this product
+          try {
+            const reviewsRes = await fetch(`/api/reviews?product_id=${foundProduct.id}`)
+            const reviewsData = await reviewsRes.json()
+            setReviews(reviewsData.reviews || [])
+            setReviewStats(reviewsData.stats || null)
+          } catch {
+            console.error('Error loading reviews')
+          }
         }
       } catch (error) {
         console.error('Error loading data:', error)
@@ -167,6 +182,15 @@ export default function ProductDetailPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
+      {/* Review Schema JSON-LD for SEO */}
+      {reviewStats && reviewStats.totalReviews > 0 && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(generateProductReviewSchema(product, reviews, reviewStats)),
+          }}
+        />
+      )}
       <Header />
       <main className="flex-1">
         <div className="container mx-auto px-4 py-8">
@@ -199,6 +223,7 @@ export default function ProductDetailPage() {
                 src={product.image || "/placeholder.svg?height=600&width=600&query=vape product"}
                 alt={product.name}
                 fill
+                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 600px"
                 className="object-cover"
                 priority
               />
@@ -411,27 +436,32 @@ export default function ProductDetailPage() {
                 </div>
               </TabsContent>
               <TabsContent value="reviews" className="mt-6">
-                <div className="rounded-lg bg-card border border-border p-6">
-                  <h3 className="text-lg font-semibold text-foreground mb-4">
-                    Müşteri Değerlendirmeleri ({product.reviewCount})
-                  </h3>
-                  <div className="flex items-center gap-4 mb-6">
-                    <div className="text-center">
-                      <div className="text-4xl font-bold text-foreground">{product.rating}</div>
-                      <div className="flex items-center gap-1 mt-1">
-                        {[...Array(5)].map((_, i) => (
-                          <Star
-                            key={i}
-                            className={`h-4 w-4 ${i < Math.floor(product.rating) ? "fill-yellow-500 text-yellow-500" : "fill-muted text-muted"
-                              }`}
-                          />
-                        ))}
-                      </div>
-                    </div>
+                <div className="grid gap-6 lg:grid-cols-2">
+                  {/* Reviews List */}
+                  <div className="rounded-lg bg-card border border-border p-6">
+                    <h3 className="text-lg font-semibold text-foreground mb-4">
+                      Müşteri Değerlendirmeleri ({reviewStats?.totalReviews || 0})
+                    </h3>
+                    {reviewStats && <RatingSummary stats={reviewStats} />}
+                    <ReviewList reviews={reviews} />
                   </div>
-                  <p className="text-muted-foreground">
-                    Henüz değerlendirme yapılmamış. Bu ürünü satın aldıktan sonra değerlendirme yapabilirsiniz.
-                  </p>
+
+                  {/* Review Form */}
+                  <div className="rounded-lg bg-card border border-border p-6">
+                    <h3 className="text-lg font-semibold text-foreground mb-4">
+                      Yorum Yaz
+                    </h3>
+                    <ReviewForm
+                      productId={product.id}
+                      onSuccess={async () => {
+                        // Refresh reviews after submission
+                        const res = await fetch(`/api/reviews?product_id=${product.id}`)
+                        const data = await res.json()
+                        setReviews(data.reviews || [])
+                        setReviewStats(data.stats || null)
+                      }}
+                    />
+                  </div>
                 </div>
               </TabsContent>
             </Tabs>

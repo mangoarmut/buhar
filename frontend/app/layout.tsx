@@ -13,6 +13,12 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://hlwlikit.com"
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  alternates: {
+    canonical: SITE_URL,
+    languages: {
+      'tr-TR': SITE_URL,
+    },
+  },
   title: {
     default: "HLW Likit - Premium Elektronik Sigara Mağazası",
     template: "%s | HLW Likit",
