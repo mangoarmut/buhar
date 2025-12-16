@@ -32,6 +32,7 @@ interface CreateOrderData {
     }
     line_items: CreateOrderItem[]
     customer_note?: string
+    user_id?: string // Optional user ID for logged-in customers
 }
 
 interface OrderResult {
@@ -130,6 +131,7 @@ export async function createOrder(orderData: CreateOrderData): Promise<OrderResu
             total: total,
             status: 'pending',
             notes: orderData.customer_note || null,
+            user_id: orderData.user_id || null, // For customer notifications
         })
         .select('id, order_number, total, status')
         .single()

@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
@@ -17,6 +17,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Separator } from "@/components/ui/separator"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ArrowLeft, Truck, Shield, Lock, CheckCircle2, Building2, Wallet, Loader2 } from "lucide-react"
+import { createClient } from "@/lib/supabase/client"
 
 export default function CheckoutPage() {
   const router = useRouter()
@@ -26,6 +27,15 @@ export default function CheckoutPage() {
   const [isComplete, setIsComplete] = useState(false)
   const [orderNumber, setOrderNumber] = useState("")
   const [error, setError] = useState("")
+  const [userId, setUserId] = useState<string | null>(null)
+
+  // Get current user for notifications
+  useEffect(() => {
+    const supabase = createClient()
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      setUserId(user?.id || null)
+    })
+  }, [])
 
   // Form state
   const [formData, setFormData] = useState({
@@ -64,6 +74,7 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           ...formData,
           paymentMethod,
+          userId, // For customer notifications
           items: items.map((item) => ({
             id: item.id,
             quantity: item.quantity,

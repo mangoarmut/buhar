@@ -40,7 +40,6 @@ export async function POST(request: NextRequest) {
             )
         }
 
-        // Create order data
         const orderData = {
             payment_method: payment.method,
             payment_method_title: payment.title,
@@ -68,6 +67,7 @@ export async function POST(request: NextRequest) {
                 variant_id: item.variantId,
             })),
             customer_note: customerNote || undefined,
+            user_id: body.userId || undefined, // Pass user_id for notifications
         }
 
         // Create order in Supabase
@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
             success: true,
             orderId: order.id,
             orderNumber: order.order_number,
-            total: order.total_amount,
+            total: order.total,
         })
     } catch (error) {
         console.error('[Create Order API Error]', error)
