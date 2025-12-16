@@ -14,8 +14,8 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://hlwlikit.com"
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Hallowen - Premium Elektronik Sigara Mağazası",
-    template: "%s | Hallowen",
+    default: "HLW Likit - Premium Elektronik Sigara Mağazası",
+    template: "%s | HLW Likit",
   },
   description:
     "Türkiye'nin en kaliteli vape ve elektronik sigara ürünleri. Pod sistemler, likitler, mod kitler ve aksesuarlar. Güvenli alışveriş, hızlı kargo.",
@@ -29,9 +29,9 @@ export const metadata: Metadata = {
     "vape shop",
     "türkiye",
   ],
-  authors: [{ name: "Hallowen" }],
-  creator: "Hallowen",
-  publisher: "Hallowen",
+  authors: [{ name: "HLW Likit" }],
+  creator: "HLW Likit",
+  publisher: "HLW Likit",
   robots: {
     index: true,
     follow: true,
@@ -47,24 +47,42 @@ export const metadata: Metadata = {
     type: "website",
     locale: "tr_TR",
     url: SITE_URL,
-    siteName: "Hallowen",
-    title: "Hallowen - Premium Elektronik Sigara Mağazası",
+    siteName: "HLW Likit",
+    title: "HLW Likit - Premium Elektronik Sigara Mağazası",
     description:
       "Türkiye'nin en kaliteli vape ve elektronik sigara ürünleri. Pod sistemler, likitler ve aksesuarlar.",
     images: [
       {
-        url: "/placeholder-logo.png",
+        url: "/android-chrome-512x512.png",
         width: 1200,
         height: 630,
-        alt: "Hallowen",
+        alt: "HLW Likit",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Hallowen - Premium Elektronik Sigara Mağazası",
+    title: "HLW Likit - Premium Elektronik Sigara Mağazası",
     description: "Türkiye'nin en kaliteli vape ve elektronik sigara ürünleri.",
-    images: ["/placeholder-logo.png"],
+    images: ["/android-chrome-512x512.png"],
+  },
+  icons: {
+    icon: [
+      { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
+      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+    ],
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+    other: [
+      { rel: "mask-icon", url: "/android-chrome-512x512.png" },
+    ],
+  },
+  manifest: "/site.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "HLW Likit",
   },
   verification: {
     // google: "your-google-verification-code",
