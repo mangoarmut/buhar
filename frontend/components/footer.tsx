@@ -13,7 +13,7 @@ export function Footer() {
           {/* Brand */}
           <div>
             <Link href="/" className="flex items-center gap-2 mb-4">
-              <span className="text-2xl">🎃</span>
+              <img src="/android-chrome-192x192.png" alt="HLW Likit" className="w-10 h-10" />
               <span className="text-xl font-bold text-foreground">{siteConfig.name}</span>
             </Link>
             <p className="text-sm text-muted-foreground mb-4">

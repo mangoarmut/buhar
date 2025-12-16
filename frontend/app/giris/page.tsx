@@ -35,8 +35,8 @@ export default function GirisPage() {
         <button
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
             className={`fixed top-4 right-4 p-3 rounded-full backdrop-blur-sm border transition-all z-50 ${isDark
-                    ? 'bg-white/10 border-white/20 hover:bg-white/20'
-                    : 'bg-black/10 border-black/20 hover:bg-black/20'
+                ? 'bg-white/10 border-white/20 hover:bg-white/20'
+                : 'bg-black/10 border-black/20 hover:bg-black/20'
                 }`}
             aria-label="Tema değiştir"
         >
@@ -48,12 +48,21 @@ export default function GirisPage() {
         </button>
     )
 
+    // Show loading until mounted to prevent hydration mismatch
+    if (!mounted) {
+        return (
+            <div className="min-h-screen flex items-center justify-center bg-black">
+                <Loader2 className="h-8 w-8 animate-spin text-orange-500" />
+            </div>
+        )
+    }
+
     return (
         <div className="min-h-screen relative overflow-hidden">
             {/* Animated Background - adapts to theme */}
             <div className={`absolute inset-0 ${isDark
-                    ? 'bg-gradient-to-br from-orange-950 via-black to-purple-950'
-                    : 'bg-gradient-to-br from-orange-100 via-white to-purple-100'
+                ? 'bg-gradient-to-br from-orange-950 via-black to-purple-950'
+                : 'bg-gradient-to-br from-orange-100 via-white to-purple-100'
                 }`}>
                 <div className={`absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiNmZmYiIGZpbGwtb3BhY2l0eT0iMC4wMyI+PGNpcmNsZSBjeD0iMzAiIGN5PSIzMCIgcj0iMiIvPjwvZz48L2c+PC9zdmc+')] ${isDark ? 'opacity-50' : 'opacity-30'}`} />
                 {/* Floating orbs */}
@@ -69,8 +78,8 @@ export default function GirisPage() {
                 <div className="w-full max-w-md">
                     {/* Card */}
                     <div className={`backdrop-blur-xl rounded-2xl border p-8 shadow-2xl ${isDark
-                            ? 'bg-white/10 border-white/20'
-                            : 'bg-white/80 border-gray-200'
+                        ? 'bg-white/10 border-white/20'
+                        : 'bg-white/80 border-gray-200'
                         }`}>
                         {/* Logo & Title */}
                         <div className="text-center mb-8">
@@ -95,8 +104,8 @@ export default function GirisPage() {
                         {/* Google Login - Primary & Only Option */}
                         <Button
                             className={`w-full flex items-center justify-center gap-3 py-7 border-0 font-semibold text-lg shadow-xl transition-all hover:scale-[1.02] hover:shadow-2xl rounded-xl ${isDark
-                                    ? 'bg-white/90 hover:bg-white text-gray-800'
-                                    : 'bg-gray-900 hover:bg-gray-800 text-white'
+                                ? 'bg-white/90 hover:bg-white text-gray-800'
+                                : 'bg-gray-900 hover:bg-gray-800 text-white'
                                 }`}
                             onClick={handleGoogleLogin}
                             disabled={googleLoading}
@@ -141,8 +150,8 @@ export default function GirisPage() {
                         <Link
                             href="/"
                             className={`text-sm transition-colors ${isDark
-                                    ? 'text-white/40 hover:text-white/60'
-                                    : 'text-gray-500 hover:text-gray-700'
+                                ? 'text-white/40 hover:text-white/60'
+                                : 'text-gray-500 hover:text-gray-700'
                                 }`}
                         >
                             ← Ana sayfaya dön
