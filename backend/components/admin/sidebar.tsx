@@ -21,7 +21,7 @@ import {
   MessageSquare
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { useMemo, useState } from "react"
+import { useMemo, useState, useEffect } from "react"
 
 interface MenuItem {
   href: string
@@ -61,6 +61,25 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const router = useRouter()
   const supabase = useMemo(() => createClient(), [])
   const [expandedMenu, setExpandedMenu] = useState<string | null>("products")
+  const [siteName, setSiteName] = useState("Admin Panel")
+
+  // Fetch site name from settings
+  useEffect(() => {
+    const fetchSiteName = async () => {
+      try {
+        const res = await fetch("/api/settings/store_info")
+        if (res.ok) {
+          const data = await res.json()
+          if (data?.name) {
+            setSiteName(data.name)
+          }
+        }
+      } catch (error) {
+        // Fallback to default
+      }
+    }
+    fetchSiteName()
+  }, [])
 
   const handleLogout = async () => {
     await supabase.auth.signOut()
@@ -91,7 +110,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
               <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary">
                 <Package className="h-4 w-4 text-primary-foreground" />
               </div>
-              <span className="text-sm font-semibold text-foreground">Buhar.Co</span>
+              <span className="text-sm font-semibold text-foreground">{siteName}</span>
             </Link>
             <Button variant="ghost" size="icon" onClick={onClose} className="h-7 w-7 lg:hidden text-muted-foreground">
               <X className="h-4 w-4" />
