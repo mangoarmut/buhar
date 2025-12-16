@@ -28,14 +28,7 @@ export default function CheckoutPage() {
   const [orderNumber, setOrderNumber] = useState("")
   const [error, setError] = useState("")
   const [userId, setUserId] = useState<string | null>(null)
-
-  // Get current user for notifications
-  useEffect(() => {
-    const supabase = createClient()
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      setUserId(user?.id || null)
-    })
-  }, [])
+  const [userEmail, setUserEmail] = useState<string | null>(null)
 
   // Form state
   const [formData, setFormData] = useState({
@@ -48,6 +41,30 @@ export default function CheckoutPage() {
     postcode: "",
     customerNote: "",
   })
+
+  // Get current user for notifications and auto-fill email
+  useEffect(() => {
+    const supabase = createClient()
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user) {
+        setUserId(user.id)
+        setUserEmail(user.email || null)
+
+        // Auto-fill form with user data
+        const fullName = user.user_metadata?.full_name || user.user_metadata?.name || ""
+        const nameParts = fullName.split(" ")
+        const firstName = nameParts[0] || ""
+        const lastName = nameParts.slice(1).join(" ") || ""
+
+        setFormData(prev => ({
+          ...prev,
+          email: user.email || "",
+          firstName: firstName,
+          lastName: lastName,
+        }))
+      }
+    })
+  }, [])
 
   const shippingCost = totalPrice >= 500 ? 0 : 29.9
   const codFee = paymentMethod === "cash-on-delivery" ? 10 : 0
@@ -240,9 +257,15 @@ export default function CheckoutPage() {
                         value={formData.email}
                         onChange={handleInputChange}
                         placeholder="ornek@email.com"
-                        className="mt-1 bg-secondary"
+                        className={`mt-1 bg-secondary ${userEmail ? 'opacity-70 cursor-not-allowed' : ''}`}
                         required
+                        readOnly={!!userEmail}
                       />
+                      {userEmail && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Google hesabınızla giriş yaptığınız için email değiştirilemez
+                        </p>
+                      )}
                     </div>
                     <div className="sm:col-span-2">
                       <Label htmlFor="phone">Telefon</Label>
