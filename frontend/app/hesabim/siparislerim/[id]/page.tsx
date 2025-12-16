@@ -1,0 +1,314 @@
+'use client'
+
+import { useState, useEffect, use } from 'react'
+import { createClient } from '@/lib/supabase/client'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Separator } from '@/components/ui/separator'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { Header } from '@/components/header'
+import { Footer } from '@/components/footer'
+import {
+    Package,
+    Clock,
+    Truck,
+    CheckCircle,
+    XCircle,
+    ArrowLeft,
+    MapPin,
+    Phone,
+    Mail,
+    CreditCard,
+    Calendar
+} from 'lucide-react'
+
+interface Order {
+    id: string
+    order_number: string
+    status: string
+    total: number
+    subtotal: number
+    shipping_cost: number
+    door_fee: number
+    payment_method: string
+    customer_name: string
+    customer_email: string
+    customer_phone: string
+    shipping_address: {
+        address: string
+        city: string
+        district: string
+        postal_code: string
+    }
+    notes: string | null
+    created_at: string
+}
+
+interface OrderItem {
+    id: string
+    product_id: string
+    product_name: string
+    variant_name: string | null
+    quantity: number
+    price: number
+    total: number
+}
+
+const statusConfig: Record<string, { label: string; color: string; icon: any }> = {
+    pending: { label: 'Beklemede', color: 'bg-yellow-500', icon: Clock },
+    processing: { label: 'Hazırlanıyor', color: 'bg-blue-500', icon: Package },
+    shipped: { label: 'Kargoda', color: 'bg-purple-500', icon: Truck },
+    delivered: { label: 'Teslim Edildi', color: 'bg-green-500', icon: CheckCircle },
+    cancelled: { label: 'İptal Edildi', color: 'bg-red-500', icon: XCircle },
+}
+
+const paymentLabels: Record<string, string> = {
+    transfer: 'Havale/EFT',
+    cod: 'Kapıda Ödeme',
+    credit_card: 'Kredi Kartı',
+}
+
+export default function SiparisDetayPage({ params }: { params: Promise<{ id: string }> }) {
+    const { id } = use(params)
+    const router = useRouter()
+    const [order, setOrder] = useState<Order | null>(null)
+    const [items, setItems] = useState<OrderItem[]>([])
+    const [loading, setLoading] = useState(true)
+
+    useEffect(() => {
+        const supabase = createClient()
+
+        const fetchOrder = async () => {
+            const { data: { user } } = await supabase.auth.getUser()
+
+            if (!user) {
+                router.push('/giris')
+                return
+            }
+
+            // Fetch order
+            const { data: orderData, error: orderError } = await supabase
+                .from('orders')
+                .select('*')
+                .eq('id', id)
+                .eq('customer_email', user.email)
+                .single()
+
+            if (orderError || !orderData) {
+                router.push('/hesabim/siparislerim')
+                return
+            }
+
+            setOrder(orderData)
+
+            // Fetch order items
+            const { data: itemsData } = await supabase
+                .from('order_items')
+                .select('*')
+                .eq('order_id', id)
+
+            setItems(itemsData || [])
+            setLoading(false)
+        }
+
+        fetchOrder()
+    }, [id, router])
+
+    const formatDate = (dateString: string) => {
+        return new Date(dateString).toLocaleDateString('tr-TR', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+        })
+    }
+
+    const formatPrice = (price: number) => {
+        return new Intl.NumberFormat('tr-TR', {
+            style: 'currency',
+            currency: 'TRY',
+        }).format(price)
+    }
+
+    if (loading) {
+        return (
+            <div className="flex min-h-screen flex-col">
+                <Header />
+                <main className="flex-1 flex items-center justify-center">
+                    <div className="animate-pulse text-muted-foreground">Yükleniyor...</div>
+                </main>
+                <Footer />
+            </div>
+        )
+    }
+
+    if (!order) {
+        return null
+    }
+
+    const status = statusConfig[order.status] || statusConfig.pending
+    const StatusIcon = status.icon
+
+    return (
+        <div className="flex min-h-screen flex-col">
+            <Header />
+            <main className="flex-1">
+                <div className="container mx-auto px-4 py-8">
+                    {/* Breadcrumb & Back */}
+                    <div className="flex items-center gap-4 mb-6">
+                        <Button variant="ghost" size="sm" asChild>
+                            <Link href="/hesabim/siparislerim">
+                                <ArrowLeft className="h-4 w-4 mr-1" />
+                                Siparişlerime Dön
+                            </Link>
+                        </Button>
+                    </div>
+
+                    {/* Order Header */}
+                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
+                        <div>
+                            <h1 className="text-2xl font-bold">Sipariş #{order.order_number}</h1>
+                            <p className="text-muted-foreground flex items-center gap-2 mt-1">
+                                <Calendar className="h-4 w-4" />
+                                {formatDate(order.created_at)}
+                            </p>
+                        </div>
+                        <Badge className={`${status.color} text-white text-base px-4 py-2`}>
+                            <StatusIcon className="h-4 w-4 mr-2" />
+                            {status.label}
+                        </Badge>
+                    </div>
+
+                    <div className="grid gap-6 lg:grid-cols-3">
+                        {/* Order Items */}
+                        <div className="lg:col-span-2 space-y-6">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Sipariş Detayları</CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="divide-y divide-border">
+                                        {items.map((item) => (
+                                            <div key={item.id} className="py-4 flex justify-between items-center">
+                                                <div>
+                                                    <p className="font-medium">{item.product_name}</p>
+                                                    {item.variant_name && (
+                                                        <p className="text-sm text-muted-foreground">{item.variant_name}</p>
+                                                    )}
+                                                    <p className="text-sm text-muted-foreground">
+                                                        {item.quantity} adet × {formatPrice(item.price)}
+                                                    </p>
+                                                </div>
+                                                <p className="font-semibold">{formatPrice(item.total)}</p>
+                                            </div>
+                                        ))}
+                                    </div>
+
+                                    <Separator className="my-4" />
+
+                                    {/* Totals */}
+                                    <div className="space-y-2">
+                                        <div className="flex justify-between text-sm">
+                                            <span className="text-muted-foreground">Ara Toplam</span>
+                                            <span>{formatPrice(order.subtotal)}</span>
+                                        </div>
+                                        <div className="flex justify-between text-sm">
+                                            <span className="text-muted-foreground">Kargo</span>
+                                            <span>{order.shipping_cost > 0 ? formatPrice(order.shipping_cost) : 'Ücretsiz'}</span>
+                                        </div>
+                                        {order.door_fee > 0 && (
+                                            <div className="flex justify-between text-sm">
+                                                <span className="text-muted-foreground">Kapıda Ödeme Ücreti</span>
+                                                <span>{formatPrice(order.door_fee)}</span>
+                                            </div>
+                                        )}
+                                        <Separator className="my-2" />
+                                        <div className="flex justify-between text-lg font-bold">
+                                            <span>Toplam</span>
+                                            <span className="text-primary">{formatPrice(order.total)}</span>
+                                        </div>
+                                    </div>
+                                </CardContent>
+                            </Card>
+
+                            {/* Notes */}
+                            {order.notes && (
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle>Sipariş Notu</CardTitle>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <p className="text-muted-foreground">{order.notes}</p>
+                                    </CardContent>
+                                </Card>
+                            )}
+                        </div>
+
+                        {/* Sidebar */}
+                        <div className="space-y-6">
+                            {/* Shipping Address */}
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2">
+                                        <MapPin className="h-4 w-4" />
+                                        Teslimat Adresi
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-2">
+                                    <p className="font-medium">{order.customer_name}</p>
+                                    <p className="text-sm text-muted-foreground">
+                                        {order.shipping_address?.address}
+                                    </p>
+                                    <p className="text-sm text-muted-foreground">
+                                        {order.shipping_address?.district}, {order.shipping_address?.city}
+                                    </p>
+                                    {order.shipping_address?.postal_code && (
+                                        <p className="text-sm text-muted-foreground">
+                                            {order.shipping_address.postal_code}
+                                        </p>
+                                    )}
+                                </CardContent>
+                            </Card>
+
+                            {/* Contact Info */}
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>İletişim Bilgileri</CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-3">
+                                    <div className="flex items-center gap-2 text-sm">
+                                        <Phone className="h-4 w-4 text-muted-foreground" />
+                                        <span>{order.customer_phone}</span>
+                                    </div>
+                                    <div className="flex items-center gap-2 text-sm">
+                                        <Mail className="h-4 w-4 text-muted-foreground" />
+                                        <span>{order.customer_email}</span>
+                                    </div>
+                                </CardContent>
+                            </Card>
+
+                            {/* Payment Method */}
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2">
+                                        <CreditCard className="h-4 w-4" />
+                                        Ödeme Yöntemi
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <p className="font-medium">
+                                        {paymentLabels[order.payment_method] || order.payment_method}
+                                    </p>
+                                </CardContent>
+                            </Card>
+                        </div>
+                    </div>
+                </div>
+            </main>
+            <Footer />
+        </div>
+    )
+}

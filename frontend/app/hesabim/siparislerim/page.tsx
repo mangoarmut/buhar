@@ -180,8 +180,8 @@ export default function SiparislerimPage() {
                                             href={item.href}
                                             onClick={() => setSidebarOpen(false)}
                                             className={`flex items-center justify-between px-3 py-2.5 rounded-lg transition-colors ${item.active
-                                                    ? 'bg-primary/10 text-primary font-medium'
-                                                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                                                ? 'bg-primary/10 text-primary font-medium'
+                                                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                                                 }`}
                                         >
                                             <div className="flex items-center gap-3">
@@ -262,9 +262,11 @@ export default function SiparislerimPage() {
                                                                     {formatPrice(order.total)}
                                                                 </td>
                                                                 <td className="py-4 px-4 text-right">
-                                                                    <Button variant="outline" size="sm">
-                                                                        <Eye className="h-4 w-4 mr-1" />
-                                                                        Görüntüle
+                                                                    <Button variant="outline" size="sm" asChild>
+                                                                        <Link href={`/hesabim/siparislerim/${order.id}`}>
+                                                                            <Eye className="h-4 w-4 mr-1" />
+                                                                            Görüntüle
+                                                                        </Link>
                                                                     </Button>
                                                                 </td>
                                                             </tr>
@@ -296,9 +298,11 @@ export default function SiparislerimPage() {
                                                             <span className="text-muted-foreground">{formatDate(order.created_at)}</span>
                                                             <span className="font-semibold">{formatPrice(order.total)}</span>
                                                         </div>
-                                                        <Button variant="outline" size="sm" className="w-full mt-3">
-                                                            <Eye className="h-4 w-4 mr-1" />
-                                                            Görüntüle
+                                                        <Button variant="outline" size="sm" className="w-full mt-3" asChild>
+                                                            <Link href={`/hesabim/siparislerim/${order.id}`}>
+                                                                <Eye className="h-4 w-4 mr-1" />
+                                                                Görüntüle
+                                                            </Link>
                                                         </Button>
                                                     </div>
                                                 )
