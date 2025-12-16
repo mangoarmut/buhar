@@ -45,36 +45,36 @@
 }
 
 .dark {
-  /* Dark Navy Theme (matching Inventory page) */
-  --background: 222 47% 5%;
+  /* Pure Black Theme */
+  --background: 0 0% 0%;
   --foreground: 210 40% 98%;
-  --card: 222 47% 7%;
+  --card: 0 0% 5%;
   --card-foreground: 210 40% 98%;
-  --popover: 222 47% 7%;
+  --popover: 0 0% 5%;
   --popover-foreground: 210 40% 98%;
-  --primary: 187 92% 69%;
-  --primary-foreground: 222 47% 11%;
-  --secondary: 217 33% 17%;
+  --primary: 24 100% 50%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 10%;
   --secondary-foreground: 210 40% 98%;
-  --muted: 217 33% 17%;
+  --muted: 0 0% 12%;
   --muted-foreground: 215 20% 65%;
-  --accent: 217 33% 17%;
+  --accent: 0 0% 12%;
   --accent-foreground: 210 40% 98%;
   --destructive: 0 62% 50%;
   --destructive-foreground: 0 0% 100%;
-  --border: 217 33% 17%;
-  --input: 217 33% 17%;
-  --ring: 187 92% 69%;
+  --border: 0 0% 15%;
+  --input: 0 0% 12%;
+  --ring: 24 100% 50%;
 
   /* Sidebar Dark */
-  --sidebar: 222 47% 5%;
+  --sidebar: 0 0% 3%;
   --sidebar-foreground: 210 40% 98%;
-  --sidebar-primary: 187 92% 69%;
-  --sidebar-primary-foreground: 222 47% 11%;
-  --sidebar-accent: 217 33% 17%;
+  --sidebar-primary: 24 100% 50%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 0 0% 10%;
   --sidebar-accent-foreground: 210 40% 98%;
-  --sidebar-border: 217 33% 17%;
-  --sidebar-ring: 187 92% 69%;
+  --sidebar-border: 0 0% 15%;
+  --sidebar-ring: 24 100% 50%;
 }
 
 @theme inline {
@@ -121,6 +121,7 @@
   * {
     @apply border-border outline-ring/50;
   }
+
   body {
     @apply bg-background text-foreground;
   }
