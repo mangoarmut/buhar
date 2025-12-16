@@ -108,7 +108,7 @@ export function Header() {
     // Set up polling every 30 seconds for notifications
     const pollingInterval = setInterval(() => {
       fetchUser()
-    }, 30000)
+    }, 60000)
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null)

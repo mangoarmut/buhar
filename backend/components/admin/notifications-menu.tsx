@@ -68,7 +68,7 @@ export function NotificationsMenu() {
     // Set up polling every 30 seconds instead of realtime (to save Supabase limits)
     const pollingInterval = setInterval(() => {
       fetchNotifications()
-    }, 30000)
+    }, 60000)
 
     return () => {
       clearInterval(pollingInterval)
