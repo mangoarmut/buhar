@@ -63,20 +63,39 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const [expandedMenu, setExpandedMenu] = useState<string | null>("products")
   const [siteName, setSiteName] = useState("Admin Panel")
 
-  // Fetch site name from settings
+  // Fetch site name from settings with localStorage cache
   useEffect(() => {
+    const CACHE_KEY = "admin_site_name"
+    const CACHE_DURATION = 60 * 60 * 1000 // 1 hour
+
     const fetchSiteName = async () => {
+      // Check localStorage cache first
+      const cached = localStorage.getItem(CACHE_KEY)
+      if (cached) {
+        try {
+          const { name, timestamp } = JSON.parse(cached)
+          if (Date.now() - timestamp < CACHE_DURATION) {
+            setSiteName(name)
+            return // Use cached value
+          }
+        } catch { }
+      }
+
+      // Fetch from API if no cache or expired
       try {
         const res = await fetch("/api/settings/store_info")
         if (res.ok) {
           const data = await res.json()
           if (data?.name) {
             setSiteName(data.name)
+            // Cache the result
+            localStorage.setItem(CACHE_KEY, JSON.stringify({
+              name: data.name,
+              timestamp: Date.now()
+            }))
           }
         }
-      } catch (error) {
-        // Fallback to default
-      }
+      } catch { }
     }
     fetchSiteName()
   }, [])
