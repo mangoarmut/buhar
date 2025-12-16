@@ -133,7 +133,7 @@ export function Header() {
         <div className="flex h-16 items-center justify-between">
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2">
-            <span className="text-2xl">🎃</span>
+            <img src="/favicon-32x32.png" alt="HLW Likit" className="w-8 h-8" />
             <span className="text-xl font-bold text-foreground">{siteConfig.name}</span>
           </Link>
 

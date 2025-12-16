@@ -61,10 +61,10 @@ export default function GirisPage() {
                     <div className="bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 p-8 shadow-2xl">
                         {/* Logo & Title */}
                         <div className="text-center mb-8">
-                            <div className="inline-flex items-center justify-center w-24 h-24 rounded-full bg-gradient-to-br from-orange-500 to-orange-600 mb-6 shadow-lg shadow-orange-500/30">
-                                <span className="text-5xl">🎃</span>
+                            <div className="inline-flex items-center justify-center w-24 h-24 rounded-full bg-gradient-to-br from-orange-500 to-orange-600 mb-6 shadow-lg shadow-orange-500/30 overflow-hidden">
+                                <img src="/android-chrome-192x192.png" alt="HLW Likit" className="w-20 h-20 object-contain" />
                             </div>
-                            <h1 className="text-3xl font-bold text-white">HLWLikit</h1>
+                            <h1 className="text-3xl font-bold text-white">HLW Likit</h1>
                             <p className="text-white/60 mt-2">Hesabınıza güvenle giriş yapın</p>
                         </div>
 
