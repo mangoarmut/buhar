@@ -22,7 +22,7 @@ export function Header() {
   const [searchResults, setSearchResults] = useState<Product[]>([])
   const [showSearch, setShowSearch] = useState(false)
   const [categories, setCategories] = useState<Category[]>([])
-  const [products, setProducts] = useState<Product[]>([])
+
   const [user, setUser] = useState<User | null>(null)
   const [unreadNotifications, setUnreadNotifications] = useState(0)
   const searchRef = useRef<HTMLDivElement>(null)
@@ -32,45 +32,45 @@ export function Header() {
   const { compareList } = useCompare()
   const siteConfig = useSiteConfig()
 
-  // Fetch categories and products for search/navigation
+  // Fetch categories only
   useEffect(() => {
-    async function loadData() {
+    async function loadCategories() {
       try {
-        const [categoriesRes, productsRes] = await Promise.all([
-          fetch('/api/categories'),
-          fetch('/api/products')
-        ])
+        const categoriesRes = await fetch('/api/categories')
         if (categoriesRes.ok) {
           const categoriesData = await categoriesRes.json()
           setCategories(categoriesData)
         }
-        if (productsRes.ok) {
-          const productsData = await productsRes.json()
-          setProducts(productsData)
-        }
       } catch (error) {
-        console.error('Error fetching header data:', error)
+        console.error('Error fetching categories:', error)
       }
     }
-    loadData()
+    loadCategories()
   }, [])
 
-  // Search functionality
+  // Search functionality (Server-side)
   useEffect(() => {
-    if (searchQuery.length > 1) {
-      const results = products.filter(
-        (p) =>
-          p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          p.brand.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          p.description.toLowerCase().includes(searchQuery.toLowerCase()),
-      )
-      setSearchResults(results.slice(0, 5))
-      setShowSearch(true)
-    } else {
-      setSearchResults([])
-      setShowSearch(false)
-    }
-  }, [searchQuery, products])
+    const delayDebounceFn = setTimeout(async () => {
+      if (searchQuery.length > 1) {
+        try {
+          const res = await fetch(`/api/products?q=${encodeURIComponent(searchQuery)}`)
+          if (res.ok) {
+            const data = await res.json()
+            setSearchResults((data.products || []).slice(0, 5))
+            setShowSearch(true)
+          }
+        } catch (error) {
+          console.error("Search error:", error)
+          setSearchResults([])
+        }
+      } else {
+        setSearchResults([])
+        setShowSearch(false)
+      }
+    }, 300)
+
+    return () => clearTimeout(delayDebounceFn)
+  }, [searchQuery])
 
   // Close search on click outside
   useEffect(() => {
@@ -105,7 +105,7 @@ export function Header() {
 
     fetchUser()
 
-    // Set up polling every 30 seconds for notifications
+    // Set up polling every 60 seconds for notifications
     const pollingInterval = setInterval(() => {
       fetchUser()
     }, 60000)

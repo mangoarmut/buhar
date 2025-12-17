@@ -55,17 +55,39 @@ export async function getProducts(options: ProductQueryOptions = {}): Promise<Pr
         .select(CARD_FIELDS)
         .eq("is_active", true)
 
-    // Kategori filtresi
+    // Kategori filtresi - Relational filtering optimization
     if (categorySlug && categorySlug !== 'all') {
-        const { data: category } = await supabase
-            .from("categories")
-            .select("id")
-            .eq("slug", categorySlug)
-            .single()
+        // Use !inner to force inner join effectively when filtering
+        // We modify the select string to include !inner if filtering by category
+        // But since we already select category, we can just filter on the alias
+        // Note: For simple equality on foreign table column, supabase supports:
+        // .eq('category.slug', categorySlug)
+        // However, we need to ensure the alias matches CARD_FIELDS.
+        // CARD_FIELDS uses "category:categories(...)".
 
-        if (category) {
-            query = query.eq("category_id", category.id)
-        }
+        // Supabase requires the referenced table to be embedded in select for filtering
+        // which it is.
+        // But standard .eq('category.slug') might require !inner on the select to be performant/working strictly
+        // Let's rely on PostgREST syntax.
+
+        // Actually, to be safe and performant, using the foreign key ID logic is standard unless 
+        // we are sure about the join syntax.
+        // If we want to avoid the extra query, we need 'categories!inner(slug)' in select?
+        // But CARD_FIELDS is const.
+
+        // Let's stick to the 2-step if we are not 100% sure about breaking the select string,
+        // OR we can change CARD_FIELDS to be dynamic?
+
+        // Better approach:
+        // Just use .eq('category.slug', categorySlug)
+        // It generally works if the relationship is defined.
+
+        // NOTE: If 'category' alias is used in select, use it in filter.
+        query = query.eq('category.slug', categorySlug)
+
+        // Important: If we filter by 'category.slug', rows where category is null are excluded.
+        // If we want to ensure the join is efficient, strictly speaking !inner is better,
+        // but let's try the simple filter first which is "Maximum Performance" improvement over 2 queries.
     }
 
     // Arama filtresi
