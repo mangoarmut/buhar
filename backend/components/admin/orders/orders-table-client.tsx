@@ -167,10 +167,27 @@ export function OrdersTableClient({
       // Send notification to customer if they have a user_id
       console.log('[Notification Debug] Order user_id:', order?.user_id)
       if (order?.user_id) {
+        let shippingInfo = ""
+
+        // If shipped, get cargo tracking info
+        if (newStatus === "shipped") {
+          const { data: shipment } = await supabase
+            .from("shipments")
+            .select("carrier, tracking_number")
+            .eq("order_id", orderId)
+            .single()
+
+          if (shipment?.carrier && shipment?.tracking_number) {
+            shippingInfo = ` ${shipment.carrier} ile gönderildi. Takip No: ${shipment.tracking_number}`
+          } else if (shipment?.carrier) {
+            shippingInfo = ` ${shipment.carrier} ile gönderildi.`
+          }
+        }
+
         const statusMessages: Record<string, { title: string; message: string }> = {
           pending: { title: "⏳ Sipariş Alındı", message: `#${order.order_number} numaralı siparişiniz alındı.` },
           processing: { title: "📦 Sipariş Hazırlanıyor", message: `#${order.order_number} numaralı siparişiniz hazırlanıyor.` },
-          shipped: { title: "🚚 Kargoya Verildi", message: `#${order.order_number} numaralı siparişiniz kargoya verildi!` },
+          shipped: { title: "🚚 Kargoya Verildi", message: `#${order.order_number} numaralı siparişiniz kargoya verildi!${shippingInfo}` },
           delivered: { title: "✅ Teslim Edildi", message: `#${order.order_number} numaralı siparişiniz teslim edildi.` },
           cancelled: { title: "❌ İptal Edildi", message: `#${order.order_number} numaralı siparişiniz iptal edildi.` },
         }

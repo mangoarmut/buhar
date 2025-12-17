@@ -41,8 +41,18 @@ export async function createNotification({
 export async function createOrderNotification(
     userId: string,
     orderNumber: string,
-    status: string
+    status: string,
+    shipmentInfo?: { carrier?: string; trackingNumber?: string }
 ): Promise<void> {
+    let shippingDetails = ""
+    if (status === "shipped" && shipmentInfo) {
+        if (shipmentInfo.carrier && shipmentInfo.trackingNumber) {
+            shippingDetails = ` ${shipmentInfo.carrier} ile gönderildi. Takip No: ${shipmentInfo.trackingNumber}`
+        } else if (shipmentInfo.carrier) {
+            shippingDetails = ` ${shipmentInfo.carrier} ile gönderildi.`
+        }
+    }
+
     const statusMessages: Record<string, { title: string; message: string }> = {
         pending: {
             title: 'Sipariş Alındı',
@@ -54,7 +64,7 @@ export async function createOrderNotification(
         },
         shipped: {
             title: 'Sipariş Kargoya Verildi',
-            message: `#${orderNumber} numaralı siparişiniz kargoya verildi.`,
+            message: `#${orderNumber} numaralı siparişiniz kargoya verildi.${shippingDetails}`,
         },
         delivered: {
             title: 'Sipariş Teslim Edildi',
