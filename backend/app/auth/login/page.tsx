@@ -1,15 +1,14 @@
 "use client"
 
 import type React from "react"
-import { useState, useMemo } from "react"
+import { useState } from "react"
 import { useRouter } from "next/navigation"
-import Link from "next/link"
-import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Package } from "lucide-react"
+import { safeLogin } from "../actions"
 
 export default function LoginPage() {
   const [email, setEmail] = useState("")
@@ -18,26 +17,30 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
 
-  const supabase = useMemo(() => createClient(), [])
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
     setError(null)
 
-    const { data, error: authError } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    })
+    const formData = new FormData()
+    formData.append("email", email)
+    formData.append("password", password)
 
-    if (authError) {
-      setError(authError.message === "Invalid login credentials" ? "E-posta veya şifre hatalı" : authError.message)
+    try {
+      const result = await safeLogin(formData)
+
+      if (!result.success) {
+        setError(result.error || "Giriş başarısız")
+        setLoading(false)
+        return
+      }
+
+      router.push("/dashboard")
+      router.refresh()
+    } catch (err) {
+      setError("Beklenmeyen bir hata oluştu")
       setLoading(false)
-      return
     }
-
-    router.push("/dashboard")
-    router.refresh()
   }
 
   return (
@@ -83,12 +86,7 @@ export default function LoginPage() {
               {loading ? "Giriş yapılıyor..." : "Giriş Yap"}
             </Button>
           </form>
-          <div className="mt-4 text-center text-sm text-gray-400">
-            Hesabınız yok mu?{" "}
-            <Link href="/auth/sign-up" className="text-white hover:underline">
-              Kayıt Ol
-            </Link>
-          </div>
+
         </CardContent>
       </Card>
     </div>
