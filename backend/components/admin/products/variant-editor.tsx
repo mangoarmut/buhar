@@ -109,12 +109,12 @@ export function VariantEditor({ productSku, categoryId, variants, onChange }: Va
   const updateVariant = (index: number, field: keyof ProductVariant, value: any) => {
     const updated = [...variants]
     updated[index] = { ...updated[index], [field]: value }
-    
+
     if (field === "options" && autoSku) {
       updated[index].name = generateName(value)
       updated[index].sku = generateSku(value)
     }
-    
+
     onChange(updated)
   }
 
@@ -128,7 +128,7 @@ export function VariantEditor({ productSku, categoryId, variants, onChange }: Va
   }
 
   const toggleAttribute = (slug: string) => {
-    setSelectedAttributeSlugs(prev => 
+    setSelectedAttributeSlugs(prev =>
       prev.includes(slug) ? prev.filter(s => s !== slug) : [...prev, slug]
     )
   }
@@ -142,17 +142,17 @@ export function VariantEditor({ productSku, categoryId, variants, onChange }: Va
   // Group variants by their primary attribute (first selected attribute)
   const groupVariantsByAttribute = () => {
     if (selectedAttributeSlugs.length === 0) return {}
-    
+
     const groups: Record<string, { attrName: string; variants: Array<{ variant: ProductVariant; index: number }> }> = {}
-    
+
     // Initialize groups for each selected attribute
     selectedAttributes.forEach(attr => {
       groups[attr.slug] = { attrName: attr.name, variants: [] }
     })
-    
+
     // Also add "other" for variants without matching attributes
     groups["__ungrouped__"] = { attrName: "Diğer", variants: [] }
-    
+
     // Group variants by their first defined option that matches a selected attribute
     variants.forEach((variant, index) => {
       let grouped = false
@@ -167,7 +167,7 @@ export function VariantEditor({ productSku, categoryId, variants, onChange }: Va
         groups["__ungrouped__"].variants.push({ variant, index })
       }
     })
-    
+
     return groups
   }
 
@@ -191,7 +191,7 @@ export function VariantEditor({ productSku, categoryId, variants, onChange }: Va
                   : "bg-card border-border text-muted-foreground hover:border-primary/50"
               )}
             >
-              <Checkbox 
+              <Checkbox
                 checked={selectedAttributeSlugs.includes(attr.slug)}
                 onCheckedChange={() => toggleAttribute(attr.slug)}
               />
@@ -214,11 +214,11 @@ export function VariantEditor({ productSku, categoryId, variants, onChange }: Va
           <Label className="text-sm font-medium text-card-foreground">Otomatik SKU</Label>
           <Switch checked={autoSku} onCheckedChange={setAutoSku} />
         </div>
-        <Button 
-          type="button" 
-          variant="outline" 
-          size="sm" 
-          onClick={addVariant} 
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={addVariant}
           disabled={selectedAttributeSlugs.length === 0}
           className="border-border text-card-foreground hover:bg-secondary"
         >
@@ -233,7 +233,7 @@ export function VariantEditor({ productSku, categoryId, variants, onChange }: Va
           <Package className="h-8 w-8 mx-auto mb-2 opacity-50" />
           <p className="text-sm">Henüz varyasyon eklenmedi.</p>
           <p className="text-xs mt-1">
-            {selectedAttributeSlugs.length === 0 
+            {selectedAttributeSlugs.length === 0
               ? "Önce yukarıdan kullanılacak özellikleri seçin."
               : "Varyasyon Ekle butonuna tıklayın."}
           </p>
@@ -244,7 +244,7 @@ export function VariantEditor({ productSku, categoryId, variants, onChange }: Va
       <div className="space-y-4">
         {Object.entries(groupedVariants).map(([slug, group]) => {
           if (group.variants.length === 0) return null
-          
+
           return (
             <div key={slug} className="space-y-2">
               {/* Group Header */}
@@ -254,22 +254,22 @@ export function VariantEditor({ productSku, categoryId, variants, onChange }: Va
                   {group.variants.length}
                 </Badge>
               </div>
-              
+
               {/* Variants in this group */}
               <div className="space-y-1 pl-2 border-l-2 border-primary/30">
                 {group.variants.map(({ variant, index: vIndex }) => {
                   const isExpanded = expandedIndex === vIndex
-                  
+
                   return (
-                    <div 
-                      key={vIndex} 
+                    <div
+                      key={vIndex}
                       className={cn(
                         "border rounded-lg overflow-hidden transition-all",
                         isExpanded ? "border-primary bg-secondary/50" : "border-border bg-card"
                       )}
                     >
                       {/* Collapsed Header */}
-                      <div 
+                      <div
                         className="flex items-center justify-between p-2.5 cursor-pointer hover:bg-secondary/50"
                         onClick={() => setExpandedIndex(isExpanded ? null : vIndex)}
                       >
@@ -318,7 +318,7 @@ export function VariantEditor({ productSku, categoryId, variants, onChange }: Va
                                   {attr.display_type === "color" && <Palette className="h-3 w-3" />}
                                   {attr.name}
                                 </Label>
-                                
+
                                 {attr.display_type === "dropdown" && (
                                   <Select
                                     value={variant.options[attr.slug]?.value || ""}
@@ -407,7 +407,7 @@ export function VariantEditor({ productSku, categoryId, variants, onChange }: Va
                                 <Input
                                   value={variant.name}
                                   onChange={(e) => updateVariant(vIndex, "name", e.target.value)}
-                                  placeholder="Örn: Kırmızı - 18mg"
+                                  placeholder="Örn: Kırmızı - Large"
                                   className="text-sm bg-secondary border-border"
                                 />
                               </div>
@@ -416,7 +416,7 @@ export function VariantEditor({ productSku, categoryId, variants, onChange }: Va
                                 <Input
                                   value={variant.sku}
                                   onChange={(e) => updateVariant(vIndex, "sku", e.target.value)}
-                                  placeholder="Örn: ELFBAR-RED-18MG"
+                                  placeholder="Örn: SKU-RED-LRG"
                                   className="text-sm font-mono bg-secondary border-border"
                                 />
                               </div>

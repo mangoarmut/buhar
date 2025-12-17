@@ -73,7 +73,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const router = useRouter()
   const supabase = useMemo(() => createClient(), [])
   const [expandedMenu, setExpandedMenu] = useState<string | null>("products")
-  const [siteName, setSiteName] = useState("Admin Panel")
+  const [siteName, setSiteName] = useState("G Admin")
 
   // Fetch site name from settings with localStorage cache
   useEffect(() => {

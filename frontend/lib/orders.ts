@@ -42,7 +42,7 @@ interface OrderResult {
     status: string
 }
 
-const ORDER_PREFIX = "HLW" // Admin can change: HLW, SPR, MNG, etc.
+const ORDER_PREFIX = "ORD"; // Admin can change: HLW, SPR, MNG, etc.
 const ORDER_START_NUM = 100 // Start from 100
 
 /**

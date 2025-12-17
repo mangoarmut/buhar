@@ -38,13 +38,7 @@ interface VariantOption {
   hex?: string
 }
 
-interface ProductVariantData {
-  name: string
-  sku: string
-  price: number | null
-  stock_quantity: number
-  options: Record<string, { value: string; hex?: string }>
-}
+
 
 export function ProductForm({ product, categories, variants: initialVariants }: ProductFormProps) {
   const router = useRouter()
@@ -52,10 +46,10 @@ export function ProductForm({ product, categories, variants: initialVariants }: 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [seoOpen, setSeoOpen] = useState(false)
-  const [skuPrefix, setSkuPrefix] = useState("HLW")
+  const [skuPrefix, setSkuPrefix] = useState("PRD")
 
   // Auto-generate next SKU
-  const generateNextSku = async (prefix: string = "HLW"): Promise<string> => {
+  const generateNextSku = async (prefix: string = "PRD"): Promise<string> => {
     // Find highest existing SKU number with this prefix
     const { data } = await supabase
       .from("products")
@@ -114,7 +108,7 @@ export function ProductForm({ product, categories, variants: initialVariants }: 
     return imgs
   })
 
-  const [variants, setVariants] = useState<ProductVariantData[]>(
+  const [variants, setVariants] = useState<ProductVariant[]>(
     product?.variants?.map(v => ({
       name: v.name,
       sku: v.sku,
@@ -202,12 +196,10 @@ export function ProductForm({ product, categories, variants: initialVariants }: 
 
   const addVariant = () => {
     setVariants([...variants, createEmptyVariant()])
-    setVariantOptions([...variantOptions, [{ key: "", value: "" }]])
   }
 
   const removeVariant = (index: number) => {
     setVariants(variants.filter((_, i) => i !== index))
-    setVariantOptions(variantOptions.filter((_, i) => i !== index))
   }
 
   const updateVariant = (index: number, field: keyof ProductVariant, value: string | number | null) => {

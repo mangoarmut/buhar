@@ -119,7 +119,7 @@ export interface ProductVariant {
   price: number | null
   stock_quantity: number
   stock_status?: "in_stock" | "out_of_stock" | "low_stock"
-  options: Record<string, string>
+  options: Record<string, { value: string; hex?: string }>
   image_url?: string | null
   is_active?: boolean
   sort_order?: number
