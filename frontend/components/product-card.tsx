@@ -117,7 +117,15 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
 
       <CardContent className="p-4">
         <div className="mb-2">
-          <span className="text-xs text-muted-foreground">{product.brand}</span>
+          {product.brand && (
+            <Link
+              href={`/urunler?marka=${product.brand.slug}`}
+              className="text-xs text-muted-foreground hover:text-primary transition-colors"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {product.brand.name}
+            </Link>
+          )}
         </div>
         <Link href={`/urun/${product.slug || product.id}`}>
           <h3 className="font-semibold text-foreground line-clamp-2 hover:text-primary transition-colors">

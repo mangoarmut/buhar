@@ -16,13 +16,15 @@ export interface SiteConfig {
     address: string
 }
 
+import { siteConfig as envConfig } from './config'
+
 const defaultConfig: SiteConfig = {
-    name: 'Hallowen',
-    description: 'Premium Elektronik Sigara Mağazası',
+    name: envConfig.name,
+    description: envConfig.description,
     logo: null,
-    phone: '0850 123 4567',
-    email: 'info@vapezone.com.tr',
-    address: 'Levent, İstanbul, Türkiye',
+    phone: envConfig.phone,
+    email: envConfig.email,
+    address: envConfig.address,
 }
 
 const SiteConfigContext = createContext<SiteConfig>(defaultConfig)

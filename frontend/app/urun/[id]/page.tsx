@@ -248,7 +248,13 @@ export default function ProductDetailPage() {
             {/* Product Info */}
             <div className="space-y-6">
               <div>
-                <p className="text-sm text-primary font-medium">{product.brand}</p>
+                <p className="text-sm text-primary font-medium">
+                  {product.brand && (product.brand as any).name ? (
+                    <Link href={`/urunler?marka=${(product.brand as any).slug}`} className="hover:underline">
+                      {(product.brand as any).name}
+                    </Link>
+                  ) : (typeof product.brand === 'string' ? product.brand : '')}
+                </p>
                 <h1 className="mt-1 text-3xl font-bold text-foreground">{product.name}</h1>
               </div>
 

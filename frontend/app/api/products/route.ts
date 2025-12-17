@@ -7,6 +7,7 @@ export async function GET(request: NextRequest) {
         const page = parseInt(searchParams.get('page') || '1')
         const per_page = parseInt(searchParams.get('per_page') || '12')
         const categorySlug = searchParams.get('kategori') || undefined
+        const brandSlug = searchParams.get('marka') || undefined
         const search = searchParams.get('q') || undefined
         const minPrice = searchParams.get('min') ? parseInt(searchParams.get('min')!) : undefined
         const maxPrice = searchParams.get('max') ? parseInt(searchParams.get('max')!) : undefined
@@ -17,6 +18,7 @@ export async function GET(request: NextRequest) {
             page,
             per_page,
             categorySlug,
+            brandSlug,
             search,
             minPrice,
             maxPrice,
@@ -29,7 +31,7 @@ export async function GET(request: NextRequest) {
             page,
             per_page,
             hasMore: products.length === per_page,
-            filters: { categorySlug, search, minPrice, maxPrice, inStock, sort }
+            filters: { categorySlug, brandSlug, search, minPrice, maxPrice, inStock, sort }
         })
     } catch (error) {
         console.error('Error fetching products:', error)

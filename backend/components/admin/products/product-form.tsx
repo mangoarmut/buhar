@@ -47,6 +47,13 @@ export function ProductForm({ product, categories, variants: initialVariants }: 
   const [error, setError] = useState<string | null>(null)
   const [seoOpen, setSeoOpen] = useState(false)
   const [skuPrefix, setSkuPrefix] = useState("PRD")
+  const [brands, setBrands] = useState<{ id: string; name: string }[]>([])
+
+  useEffect(() => {
+    supabase.from("brands").select("id, name").eq("is_active", true).then(({ data }: { data: { id: string, name: string }[] | null }) => {
+      if (data) setBrands(data)
+    })
+  }, [supabase])
 
   // Auto-generate next SKU
   const generateNextSku = async (prefix: string = "PRD"): Promise<string> => {
@@ -85,6 +92,7 @@ export function ProductForm({ product, categories, variants: initialVariants }: 
     stock_quantity: product?.stock_quantity?.toString() || "0",
     low_stock_threshold: product?.low_stock_threshold?.toString() || "5",
     category_id: product?.category_id || "",
+    brand_id: product?.brand_id || "",
     is_active: product?.is_active ?? true,
     is_featured: product?.is_featured ?? false,
     seo_title: (product as any)?.seo_title || "",
@@ -558,18 +566,38 @@ export function ProductForm({ product, categories, variants: initialVariants }: 
             </CardHeader>
             <CardContent className="space-y-4 pt-4">
               <div className="space-y-2">
-                <Label className="text-sm text-muted-foreground">Kategori</Label>
+                <Label htmlFor="category">Kategori</Label>
                 <Select
                   value={formData.category_id}
-                  onValueChange={(value) => setFormData({ ...formData, category_id: value })}
+                  onValueChange={(value) => setFormData((prev) => ({ ...prev, category_id: value }))}
                 >
-                  <SelectTrigger className="border-border bg-secondary">
+                  <SelectTrigger>
                     <SelectValue placeholder="Kategori seçin" />
                   </SelectTrigger>
                   <SelectContent>
                     {categories.map((category) => (
                       <SelectItem key={category.id} value={category.id}>
                         {category.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="brand">Marka</Label>
+                <Select
+                  value={formData.brand_id}
+                  onValueChange={(value) => setFormData((prev) => ({ ...prev, brand_id: value }))}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Marka seçin (Opsiyonel)" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Seçim Yok</SelectItem>
+                    {brands.map((brand) => (
+                      <SelectItem key={brand.id} value={brand.id}>
+                        {brand.name}
                       </SelectItem>
                     ))}
                   </SelectContent>

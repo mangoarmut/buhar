@@ -37,7 +37,7 @@ export function Header() {
 
   // Initialize Fuse instance
   const fuse = new Fuse(searchIndex, {
-    keys: ['name'],
+    keys: ['name', 'category', 'brand.name'],
     threshold: 0.3, // 0.0 = exact match, 1.0 = match anything
     includeScore: true
   })
@@ -218,9 +218,12 @@ export function Header() {
                           className="h-full w-full object-cover"
                         />
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-foreground truncate">{product.name}</p>
-                        <p className="text-xs text-muted-foreground">{product.category}</p>
+                      <div className="flex flex-col">
+                        <span className="font-medium text-foreground">{product.name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {product.brand?.name ? `${product.brand.name} • ` : ''}
+                          {typeof product.category === 'string' ? product.category : product.category?.name}
+                        </span>
                       </div>
                       <span className="text-sm font-bold text-primary">₺{product.price}</span>
                     </Link>

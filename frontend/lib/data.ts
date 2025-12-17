@@ -11,7 +11,11 @@ export interface Product {
   originalPrice?: number
   category: string
   image: string
-  brand: string
+  brand?: {
+    name: string
+    slug: string
+  }
+  brand_id?: string
   inStock: boolean
   rating: number
   reviewCount: number

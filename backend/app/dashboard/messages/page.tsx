@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -37,10 +38,24 @@ export default function ContactMessagesPage() {
     const [replyText, setReplyText] = useState("")
     const [replying, setReplying] = useState(false)
     const supabase = createClient()
+    const searchParams = useSearchParams()
 
     useEffect(() => {
         fetchMessages()
     }, [])
+
+    useEffect(() => {
+        const id = searchParams.get('id')
+        if (id && messages.length > 0) {
+            const message = messages.find(m => m.id === id)
+            if (message) {
+                setSelectedMessage(message)
+                if (message.status === 'new') {
+                    updateStatus(message.id, 'read')
+                }
+            }
+        }
+    }, [searchParams, messages])
 
     const fetchMessages = async () => {
         setLoading(true)
@@ -122,9 +137,11 @@ export default function ContactMessagesPage() {
                     <p className="text-sm text-muted-foreground">Müşterilerden gelen mesajları yönetin</p>
                 </div>
                 <div className="flex gap-2">
-                    <Badge variant="outline" className="bg-blue-50">
-                        {messages.filter((m) => m.status === "new").length} Yeni
-                    </Badge>
+                    {messages.filter((m) => m.status === "new").length > 0 && (
+                        <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+                            {messages.filter((m) => m.status === "new").length} Yeni
+                        </Badge>
+                    )}
                 </div>
             </div>
 

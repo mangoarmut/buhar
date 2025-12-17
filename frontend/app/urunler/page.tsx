@@ -8,6 +8,7 @@ import { ProductCard } from "@/components/product-card"
 import { QuickViewModal } from "@/components/quick-view-modal"
 import { CompareBar } from "@/components/compare-bar"
 import type { Product, Category } from "@/lib/data"
+import type { Brand } from "@/lib/api/brands"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -25,6 +26,7 @@ function buildApiUrl(params: {
   max?: number
   stok?: boolean
   sirala?: string
+  marka?: string
 }): string {
   const searchParams = new URLSearchParams()
   searchParams.set('page', String(params.page || 1))
@@ -32,6 +34,9 @@ function buildApiUrl(params: {
 
   if (params.kategori && params.kategori !== 'all') {
     searchParams.set('kategori', params.kategori)
+  }
+  if (params.marka) {
+    searchParams.set('marka', params.marka)
   }
   if (params.q) {
     searchParams.set('q', params.q)
@@ -63,6 +68,17 @@ async function fetchCategoriesFromAPI(): Promise<Category[]> {
   }
 }
 
+async function fetchBrandsFromAPI(): Promise<Brand[]> {
+  try {
+    const res = await fetch('/api/brands')
+    if (!res.ok) throw new Error('Failed to fetch brands')
+    return res.json()
+  } catch (error) {
+    console.error('Error fetching brands:', error)
+    return []
+  }
+}
+
 function ProductsContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -70,6 +86,7 @@ function ProductsContent() {
 
   // Read filters from URL
   const kategoriParam = searchParams.get("kategori") || "all"
+  const markaParam = searchParams.get("marka") || null
   const qParam = searchParams.get("q") || ""
   const minParam = parseInt(searchParams.get("min") || "0")
   const maxParam = parseInt(searchParams.get("max") || "5000")
@@ -79,6 +96,7 @@ function ProductsContent() {
 
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
+  const [brands, setBrands] = useState<Brand[]>([])
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [hasMore, setHasMore] = useState(true)
@@ -118,6 +136,7 @@ function ProductsContent() {
         const url = buildApiUrl({
           page: pageParam,
           kategori: kategoriParam,
+          marka: markaParam || undefined,
           q: qParam,
           min: minParam,
           max: maxParam,
@@ -141,11 +160,12 @@ function ProductsContent() {
     }
 
     loadProducts()
-  }, [kategoriParam, qParam, minParam, maxParam, stokParam, siralaParam, pageParam])
+  }, [kategoriParam, markaParam, qParam, minParam, maxParam, stokParam, siralaParam, pageParam])
 
-  // Fetch categories once
+  // Fetch categories and brands once
   useEffect(() => {
     fetchCategoriesFromAPI().then(setCategories)
+    fetchBrandsFromAPI().then(setBrands)
   }, [])
 
   // Sync local search state with URL
@@ -172,7 +192,7 @@ function ProductsContent() {
   }
 
   // Check if any filters are active
-  const hasActiveFilters = kategoriParam !== 'all' || qParam || minParam > 0 || maxParam < 5000 || stokParam
+  const hasActiveFilters = kategoriParam !== 'all' || markaParam || qParam || minParam > 0 || maxParam < 5000 || stokParam
 
   const FilterContent = () => (
     <div className="space-y-6">
@@ -198,6 +218,34 @@ function ProductsContent() {
               />
               <label htmlFor={category.slug} className="text-sm text-foreground cursor-pointer">
                 {category.name} ({category.productCount})
+              </label>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <Label className="text-foreground font-semibold mb-3 block">Marka</Label>
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="brand-all"
+              checked={!markaParam}
+              onCheckedChange={() => updateURL({ marka: null, page: null })}
+            />
+            <label htmlFor="brand-all" className="text-sm text-foreground cursor-pointer">
+              Tüm Markalar
+            </label>
+          </div>
+          {brands.map((brand) => (
+            <div key={brand.id} className="flex items-center gap-2">
+              <Checkbox
+                id={`brand-${brand.id}`}
+                checked={markaParam === brand.slug}
+                onCheckedChange={() => updateURL({ marka: brand.slug, page: null })}
+              />
+              <label htmlFor={`brand-${brand.id}`} className="text-sm text-foreground cursor-pointer">
+                {brand.name} {brand.productCount ? `(${brand.productCount})` : ''}
               </label>
             </div>
           ))}

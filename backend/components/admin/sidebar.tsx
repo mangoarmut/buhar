@@ -41,6 +41,7 @@ const menuItems: MenuItem[] = [
     children: [
       { href: "/dashboard/products", label: "Tüm Ürünler" },
       { href: "/dashboard/categories", label: "Kategoriler" },
+      { href: "/dashboard/brands", label: "Markalar" },
       { href: "/dashboard/attributes", label: "Özellikler" },
     ]
   },
@@ -61,6 +62,16 @@ const menuItems: MenuItem[] = [
       { href: "/dashboard/blog/comments", label: "Blog Yorumları" },
     ]
   },
+  {
+    href: "/dashboard/settings",
+    label: "Yönetim",
+    icon: Settings,
+    children: [
+      { href: "/dashboard/users", label: "Kullanıcılar" },
+      { href: "/dashboard/stores", label: "Mağazalar" },
+      { href: "/dashboard/settings", label: "Ayarlar" },
+    ]
+  }
 ]
 
 interface SidebarProps {
@@ -72,45 +83,77 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
   const supabase = useMemo(() => createClient(), [])
-  const [expandedMenu, setExpandedMenu] = useState<string | null>("products")
+  const [userRole, setUserRole] = useState<string | null>(null)
   const [siteName, setSiteName] = useState("G Admin")
 
-  // Fetch site name from settings with localStorage cache
   useEffect(() => {
-    const CACHE_KEY = "admin_site_name"
-    const CACHE_DURATION = 60 * 60 * 1000 // 1 hour
+    const init = async () => {
+      // 1. Get User Role
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .single()
+        setUserRole(profile?.role || "customer")
+      }
 
-    const fetchSiteName = async () => {
-      // Check localStorage cache first
+      // 2. Get Site Name
+      const CACHE_KEY = "admin_site_name"
+      const CACHE_DURATION = 60 * 60 * 1000 // 1 hour
       const cached = localStorage.getItem(CACHE_KEY)
+
       if (cached) {
         try {
           const { name, timestamp } = JSON.parse(cached)
           if (Date.now() - timestamp < CACHE_DURATION) {
             setSiteName(name)
-            return // Use cached value
+            return
           }
         } catch { }
       }
 
-      // Fetch from API if no cache or expired
       try {
         const res = await fetch("/api/settings/store_info")
         if (res.ok) {
           const data = await res.json()
           if (data?.name) {
             setSiteName(data.name)
-            // Cache the result
-            localStorage.setItem(CACHE_KEY, JSON.stringify({
-              name: data.name,
-              timestamp: Date.now()
-            }))
+            localStorage.setItem(CACHE_KEY, JSON.stringify({ name: data.name, timestamp: Date.now() }))
           }
         }
       } catch { }
     }
-    fetchSiteName()
+
+    init()
   }, [])
+
+  const filteredMenuItems = useMemo(() => {
+    if (!userRole) return []
+
+    return menuItems.filter(item => {
+      // Super Admin sees everything
+      if (userRole === 'super_admin') return true
+
+      // Store Admin: Hides "Yönetim" section
+      if (userRole === 'store_admin') {
+        return item.label !== "Yönetim"
+      }
+
+      // Editor: Only Products, Blog, Reviews
+      if (userRole === 'editor') {
+        return ["Ürünler", "Blog", "Yorumlar", "Özet"].includes(item.label)
+      }
+
+      // Support: Orders, Customers, Messages, Reviews, Shipments
+      if (userRole === 'support') {
+        return ["Siparişler", "Müşteriler", "İletişim", "Yorumlar", "Kargo", "Özet"].includes(item.label)
+      }
+
+      return false
+    })
+  }, [userRole])
 
   const handleLogout = async () => {
     await supabase.auth.signOut()
@@ -164,67 +207,58 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           </div>
 
           {/* Navigation */}
-          <nav className="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto">
-            {menuItems.map((item) => {
-              const active = isActive(item.href)
-              const hasChildren = item.children && item.children.length > 0
-              const isExpanded = hasChildren && (expandedMenu === item.label.toLowerCase() || active)
-
-              return (
-                <div key={item.href}>
+          {/* Navigation */}
+          <nav className="flex-1 space-y-1 overflow-y-auto p-4">
+            {filteredMenuItems.map((item) => (
+              <div key={item.href} className="mb-2">
+                {item.children ? (
+                  <>
+                    <button
+                      onClick={() => setExpandedMenu(expandedMenu === item.href ? null : item.href)}
+                      className={cn(
+                        "flex w-full items-center justify-between rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-muted",
+                        isActive(item.href) ? "bg-muted text-primary" : "text-muted-foreground",
+                      )}
+                    >
+                      <div className="flex items-center gap-3">
+                        <item.icon className="h-4 w-4" />
+                        {item.label}
+                      </div>
+                      <ChevronRight
+                        className={cn("h-4 w-4 transition-transform", expandedMenu === item.href && "rotate-90")}
+                      />
+                    </button>
+                    {expandedMenu === item.href && (
+                      <div className="mt-1 ml-4 space-y-1 border-l pl-3">
+                        {item.children.map((child) => (
+                          <Link
+                            key={child.href}
+                            href={child.href}
+                            className={cn(
+                              "block rounded-md px-3 py-2 text-sm font-medium transition-colors hover:text-primary",
+                              pathname === child.href ? "text-primary font-semibold" : "text-muted-foreground",
+                            )}
+                          >
+                            {child.label}
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                ) : (
                   <Link
-                    href={hasChildren ? "#" : item.href}
-                    onClick={(e) => {
-                      if (hasChildren) {
-                        e.preventDefault()
-                        setExpandedMenu(isExpanded ? null : item.label.toLowerCase())
-                      } else {
-                        onClose()
-                      }
-                    }}
+                    href={item.href}
                     className={cn(
-                      "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
-                      active
-                        ? "bg-secondary text-primary"
-                        : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                      "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-muted",
+                      isActive(item.href) ? "bg-muted text-primary" : "text-muted-foreground",
                     )}
                   >
-                    <item.icon className={cn(
-                      "h-5 w-5 shrink-0",
-                      active ? "text-primary" : "text-muted-foreground"
-                    )} />
-                    <span className="flex-1">{item.label}</span>
-                    {hasChildren && (
-                      <ChevronRight className={cn(
-                        "h-3 w-3 transition-transform",
-                        isExpanded && "rotate-90"
-                      )} />
-                    )}
+                    <item.icon className="h-4 w-4" />
+                    {item.label}
                   </Link>
-
-                  {/* Children */}
-                  {hasChildren && isExpanded && (
-                    <div className="ml-6 mt-1 space-y-0.5">
-                      {item.children!.map((child) => (
-                        <Link
-                          key={child.href}
-                          href={child.href}
-                          onClick={onClose}
-                          className={cn(
-                            "flex items-center px-3 py-1.5 text-[12px] font-medium rounded-md transition-colors",
-                            pathname === child.href
-                              ? "text-primary bg-secondary"
-                              : "text-muted-foreground hover:text-foreground"
-                          )}
-                        >
-                          {child.label}
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )
-            })}
+                )}
+              </div>
+            ))}
           </nav>
 
           {/* Settings & Logout */}
@@ -249,8 +283,8 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
               <span>Çıkış Yap</span>
             </button>
           </div>
-        </div>
-      </aside>
+        </div >
+      </aside >
     </>
   )
 }

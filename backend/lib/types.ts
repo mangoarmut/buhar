@@ -36,6 +36,19 @@ export interface Product {
   created_at: string
   updated_at: string
   category?: Category
+  brand_id?: string | null
+  brand?: Brand
+}
+
+export interface Brand {
+  id: string
+  name: string
+  slug: string
+  logo_url: string | null
+  description: string | null
+  is_active: boolean
+  created_at: string
+  updated_at: string
 }
 
 export interface Customer {

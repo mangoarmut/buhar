@@ -16,5 +16,7 @@ export {
     getCategoryBySlug as fetchCategory,
 } from './api/categories'
 
+export { getBrands } from './api/brands'
+
 // Re-export types
 export type { Product, Category, Order, Customer, Coupon } from './data'
