@@ -8,7 +8,7 @@ import { Loader2, Shield } from 'lucide-react'
 import Link from 'next/link'
 
 export default function GirisPage() {
-    const { setTheme, resolvedTheme } = useTheme()
+    const { theme, setTheme, resolvedTheme } = useTheme()
     const [mounted, setMounted] = useState(false)
     const [error, setError] = useState('')
     const [googleLoading, setGoogleLoading] = useState(false)
@@ -29,8 +29,8 @@ export default function GirisPage() {
         }
     }
 
-    // Wait for mount to get correct theme
-    const isDark = mounted ? resolvedTheme === 'dark' : true // Default dark during SSR
+    // Wait for mount to get correct theme - resolvedTheme handles 'system' properly
+    const isDark = mounted && resolvedTheme ? resolvedTheme === 'dark' : true
 
     const toggleTheme = () => {
         setTheme(isDark ? 'light' : 'dark')
@@ -48,29 +48,25 @@ export default function GirisPage() {
     return (
         <div className="min-h-screen relative overflow-hidden">
             {/* Animated Background - adapts to theme */}
-            <div className={`absolute inset-0 transition-colors duration-500 ${
-                isDark
-                    ? 'bg-gradient-to-br from-orange-950 via-black to-purple-950'
-                    : 'bg-gradient-to-br from-orange-100 via-white to-purple-100'
-            }`}>
+            <div className={`absolute inset-0 transition-colors duration-500 ${isDark
+                ? 'bg-gradient-to-br from-orange-950 via-black to-purple-950'
+                : 'bg-gradient-to-br from-orange-100 via-white to-purple-100'
+                }`}>
                 <div className={`absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiNmZmYiIGZpbGwtb3BhY2l0eT0iMC4wMyI+PGNpcmNsZSBjeD0iMzAiIGN5PSIzMCIgcj0iMiIvPjwvZz48L2c+PC9zdmc+')] ${isDark ? 'opacity-50' : 'opacity-30'}`} />
                 {/* Floating orbs */}
-                <div className={`absolute top-20 left-20 w-72 h-72 rounded-full blur-3xl animate-pulse transition-colors duration-500 ${
-                    isDark ? 'bg-orange-500/20' : 'bg-orange-400/30'
-                }`} />
-                <div className={`absolute bottom-20 right-20 w-96 h-96 rounded-full blur-3xl animate-pulse delay-1000 transition-colors duration-500 ${
-                    isDark ? 'bg-purple-500/20' : 'bg-purple-400/30'
-                }`} />
+                <div className={`absolute top-20 left-20 w-72 h-72 rounded-full blur-3xl animate-pulse transition-colors duration-500 ${isDark ? 'bg-orange-500/20' : 'bg-orange-400/30'
+                    }`} />
+                <div className={`absolute bottom-20 right-20 w-96 h-96 rounded-full blur-3xl animate-pulse delay-1000 transition-colors duration-500 ${isDark ? 'bg-purple-500/20' : 'bg-purple-400/30'
+                    }`} />
             </div>
 
             {/* Theme Toggle Button */}
             <button
                 onClick={toggleTheme}
-                className={`fixed top-4 right-4 p-3 rounded-full backdrop-blur-sm border transition-all z-50 ${
-                    isDark
-                        ? 'bg-white/10 border-white/20 hover:bg-white/20'
-                        : 'bg-black/10 border-black/20 hover:bg-black/20'
-                }`}
+                className={`fixed top-4 right-4 p-3 rounded-full backdrop-blur-sm border transition-all z-50 ${isDark
+                    ? 'bg-white/10 border-white/20 hover:bg-white/20'
+                    : 'bg-black/10 border-black/20 hover:bg-black/20'
+                    }`}
                 aria-label="Tema değiştir"
             >
                 <span className="text-xl">{isDark ? '☀️' : '🌙'}</span>
@@ -79,11 +75,10 @@ export default function GirisPage() {
             <div className="relative z-10 min-h-screen flex items-center justify-center px-4">
                 <div className="w-full max-w-md">
                     {/* Card */}
-                    <div className={`backdrop-blur-xl rounded-2xl border p-8 shadow-2xl transition-colors duration-500 ${
-                        isDark
-                            ? 'bg-white/10 border-white/20'
-                            : 'bg-white/80 border-gray-200 shadow-gray-200/50'
-                    }`}>
+                    <div className={`backdrop-blur-xl rounded-2xl border p-8 shadow-2xl transition-colors duration-500 ${isDark
+                        ? 'bg-white/10 border-white/20'
+                        : 'bg-white/80 border-gray-200 shadow-gray-200/50'
+                        }`}>
                         {/* Logo & Title */}
                         <div className="text-center mb-8">
                             <div className="inline-flex items-center justify-center w-24 h-24 rounded-full bg-gradient-to-br from-orange-500 to-orange-600 mb-6 shadow-lg shadow-orange-500/30 overflow-hidden">
@@ -106,11 +101,10 @@ export default function GirisPage() {
 
                         {/* Google Login - Primary & Only Option */}
                         <Button
-                            className={`w-full flex items-center justify-center gap-3 py-7 border-0 font-semibold text-lg shadow-xl transition-all hover:scale-[1.02] hover:shadow-2xl rounded-xl ${
-                                isDark
-                                    ? 'bg-white/90 hover:bg-white text-gray-800'
-                                    : 'bg-gray-900 hover:bg-gray-800 text-white'
-                            }`}
+                            className={`w-full flex items-center justify-center gap-3 py-7 border-0 font-semibold text-lg shadow-xl transition-all hover:scale-[1.02] hover:shadow-2xl rounded-xl ${isDark
+                                ? 'bg-white/90 hover:bg-white text-gray-800'
+                                : 'bg-gray-900 hover:bg-gray-800 text-white'
+                                }`}
                             onClick={handleGoogleLogin}
                             disabled={googleLoading}
                         >
@@ -140,9 +134,8 @@ export default function GirisPage() {
                         </Button>
 
                         {/* Trust Badge */}
-                        <div className={`flex items-center justify-center gap-2 mt-8 pt-6 border-t transition-colors duration-500 ${
-                            isDark ? 'border-white/10' : 'border-gray-200'
-                        }`}>
+                        <div className={`flex items-center justify-center gap-2 mt-8 pt-6 border-t transition-colors duration-500 ${isDark ? 'border-white/10' : 'border-gray-200'
+                            }`}>
                             <Shield className="h-4 w-4 text-green-500" />
                             <span className={`text-xs transition-colors duration-500 ${isDark ? 'text-white/40' : 'text-gray-500'}`}>
                                 256-bit SSL ile korunan güvenli giriş
@@ -154,11 +147,10 @@ export default function GirisPage() {
                     <div className="text-center mt-6">
                         <Link
                             href="/"
-                            className={`text-sm transition-colors ${
-                                isDark
-                                    ? 'text-white/40 hover:text-white/60'
-                                    : 'text-gray-500 hover:text-gray-700'
-                            }`}
+                            className={`text-sm transition-colors ${isDark
+                                ? 'text-white/40 hover:text-white/60'
+                                : 'text-gray-500 hover:text-gray-700'
+                                }`}
                         >
                             ← Ana sayfaya dön
                         </Link>
