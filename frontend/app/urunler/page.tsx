@@ -264,7 +264,7 @@ function ProductsContent() {
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-foreground">Ürünler</h1>
             <p className="mt-2 text-muted-foreground">
-              {loading ? "🎃 Yükleniyor..." : `${products.length} ürün bulundu`}
+              {loading ? "Yükleniyor..." : `${products.length} ürün bulundu`}
             </p>
           </div>
 
@@ -332,7 +332,7 @@ function ProductsContent() {
               {loading && pageParam === 1 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-center">
                   <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
-                  <p className="text-muted-foreground">🎃 Ürünler yükleniyor...</p>
+                  <p className="text-muted-foreground">Ürünler yükleniyor...</p>
                 </div>
               ) : products.length > 0 ? (
                 <>
@@ -385,7 +385,17 @@ function ProductsContent() {
 
 export default function ProductsPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-screen items-center justify-center">🎃 Yükleniyor...</div>}>
+    <Suspense fallback={
+      <div className="flex min-h-screen items-center justify-center flex-col gap-4">
+        <div className="relative">
+          <div className="absolute inset-0 rounded-full bg-primary/30 animate-ping" />
+          <div className="relative w-16 h-16 rounded-full bg-gradient-to-br from-primary/20 to-primary/40 flex items-center justify-center shadow-lg shadow-primary/20">
+            <img src="/android-chrome-192x192.png" alt="HLW" className="w-10 h-10 animate-pulse" />
+          </div>
+        </div>
+        <span className="text-muted-foreground">Yükleniyor...</span>
+      </div>
+    }>
       <ProductsContent />
     </Suspense>
   )

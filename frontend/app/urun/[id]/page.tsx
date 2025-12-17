@@ -153,8 +153,13 @@ export default function ProductDetailPage() {
         <Header />
         <main className="flex-1 flex items-center justify-center">
           <div className="flex flex-col items-center gap-4">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            <span className="text-muted-foreground">🎃 Yükleniyor...</span>
+            <div className="relative">
+              <div className="absolute inset-0 rounded-full bg-primary/30 animate-ping" />
+              <div className="relative w-16 h-16 rounded-full bg-gradient-to-br from-primary/20 to-primary/40 flex items-center justify-center shadow-lg shadow-primary/20">
+                <img src="/android-chrome-192x192.png" alt="HLW" className="w-10 h-10 animate-pulse" />
+              </div>
+            </div>
+            <span className="text-muted-foreground">Yükleniyor...</span>
           </div>
         </main>
         <Footer />
