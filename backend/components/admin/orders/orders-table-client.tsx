@@ -23,6 +23,7 @@ import {
   CreditCard,
   Calendar
 } from "lucide-react"
+import { CreateShipmentDialog } from "@/components/admin/orders/create-shipment-dialog"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
@@ -334,6 +335,15 @@ export function OrdersTableClient({
                   </div>
                 </div>
                 <div className="flex gap-2 mt-4 pt-3 border-t border-border">
+                  <CreateShipmentDialog
+                    orderId={order.id}
+                    orderNumber={order.order_number}
+                  >
+                    <Button variant="outline" size="sm" className="flex-1">
+                      <Truck className="h-4 w-4 mr-1" />
+                      Kargo Gir
+                    </Button>
+                  </CreateShipmentDialog>
                   <Button
                     variant="outline"
                     size="sm"
@@ -649,16 +659,22 @@ export function OrdersTableClient({
                             </Select>
                           </div>
 
-                          <Button
-                            variant="outline"
-                            asChild
-                            className="border-border hover:bg-secondary w-full sm:w-auto"
-                          >
-                            <Link href={`/dashboard/orders/${order.id}`}>
-                              <Eye className="mr-2 h-4 w-4" />
-                              Detaylı Görüntüle
-                            </Link>
-                          </Button>
+                          <div className="flex items-center gap-2 w-full sm:w-auto">
+                            <CreateShipmentDialog
+                              orderId={order.id}
+                              orderNumber={order.order_number}
+                            />
+                            <Button
+                              variant="outline"
+                              asChild
+                              className="border-border hover:bg-secondary w-full sm:w-auto"
+                            >
+                              <Link href={`/dashboard/orders/${order.id}`}>
+                                <Eye className="mr-2 h-4 w-4" />
+                                Detaylı Görüntüle
+                              </Link>
+                            </Button>
+                          </div>
                         </div>
                       </div>
                     )}
