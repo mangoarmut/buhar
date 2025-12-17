@@ -13,13 +13,11 @@ import {
     User as UserIcon,
     Package,
     Bell,
-    MapPin,
-    Settings,
-    LogOut,
     ChevronRight,
     Menu,
     X
 } from 'lucide-react'
+import { AccountSidebar } from '@/components/account-sidebar'
 
 export default function HesabimPage() {
     const router = useRouter()
@@ -28,6 +26,7 @@ export default function HesabimPage() {
     const [loading, setLoading] = useState(true)
     const [orderCount, setOrderCount] = useState(0)
     const [unreadNotifications, setUnreadNotifications] = useState(0)
+    const [unreadMessages, setUnreadMessages] = useState(0)
     const [sidebarOpen, setSidebarOpen] = useState(false)
 
     useEffect(() => {
@@ -59,6 +58,15 @@ export default function HesabimPage() {
                 .eq('is_read', false)
 
             setUnreadNotifications(notifCount || 0)
+
+            // Fetch unread messages count
+            const { count: msgCount } = await supabase
+                .from('contact_messages')
+                .select('*', { count: 'exact', head: true })
+                .eq('user_id', user.id)
+                .eq('is_read_by_user', false)
+
+            setUnreadMessages(msgCount || 0)
         }
 
         getUser()
@@ -78,11 +86,7 @@ export default function HesabimPage() {
         router.push('/')
     }
 
-    const menuItems = [
-        { href: '/hesabim', icon: UserIcon, label: 'Dashboard', active: pathname === '/hesabim' },
-        { href: '/hesabim/siparislerim', icon: Package, label: 'Siparişlerim', badge: orderCount, active: pathname === '/hesabim/siparislerim' },
-        { href: '/hesabim/bildirimler', icon: Bell, label: 'Bildirimler', badge: unreadNotifications, badgeColor: 'bg-red-500', active: pathname === '/hesabim/bildirimler' },
-    ]
+
 
     if (loading) {
         return (
@@ -124,59 +128,15 @@ export default function HesabimPage() {
                         </Button>
 
                         {/* Sidebar */}
-                        <aside className={`lg:w-64 shrink-0 ${sidebarOpen ? 'block' : 'hidden lg:block'}`}>
-                            <div className="bg-card rounded-lg border border-border p-4 sticky top-24">
-                                {/* User Info */}
-                                <div className="flex items-center gap-3 pb-4 border-b border-border mb-4">
-                                    <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
-                                        <span className="text-lg font-semibold text-primary">
-                                            {user.user_metadata?.full_name?.[0]?.toUpperCase() || user.email?.[0]?.toUpperCase()}
-                                        </span>
-                                    </div>
-                                    <div className="min-w-0">
-                                        <p className="font-semibold truncate">
-                                            {user.user_metadata?.full_name || 'Kullanıcı'}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground truncate">{user.email}</p>
-                                    </div>
-                                </div>
-
-                                {/* Menu */}
-                                <nav className="space-y-1">
-                                    {menuItems.map((item) => (
-                                        <Link
-                                            key={item.href}
-                                            href={item.href}
-                                            onClick={() => setSidebarOpen(false)}
-                                            className={`flex items-center justify-between px-3 py-2.5 rounded-lg transition-colors ${item.active
-                                                    ? 'bg-primary/10 text-primary font-medium'
-                                                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                                                }`}
-                                        >
-                                            <div className="flex items-center gap-3">
-                                                <item.icon className="h-4 w-4" />
-                                                <span>{item.label}</span>
-                                            </div>
-                                            {item.badge && item.badge > 0 && (
-                                                <span className={`px-2 py-0.5 text-xs font-medium rounded-full text-white ${item.badgeColor || 'bg-primary'}`}>
-                                                    {item.badge}
-                                                </span>
-                                            )}
-                                        </Link>
-                                    ))}
-
-                                    <div className="pt-4 mt-4 border-t border-border">
-                                        <button
-                                            onClick={handleSignOut}
-                                            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-red-500 hover:bg-red-500/10 transition-colors w-full"
-                                        >
-                                            <LogOut className="h-4 w-4" />
-                                            <span>Çıkış Yap</span>
-                                        </button>
-                                    </div>
-                                </nav>
-                            </div>
-                        </aside>
+                        <AccountSidebar
+                            user={user}
+                            orderCount={orderCount}
+                            unreadNotifications={unreadNotifications}
+                            unreadMessages={unreadMessages}
+                            sidebarOpen={sidebarOpen}
+                            setSidebarOpen={setSidebarOpen}
+                            onSignOut={handleSignOut}
+                        />
 
                         {/* Main Content */}
                         <div className="flex-1 min-w-0">
@@ -245,6 +205,17 @@ export default function HesabimPage() {
                                         <div className="flex items-center gap-3">
                                             <Bell className="h-5 w-5 text-primary" />
                                             <span className="font-medium">Bildirimlerimi Gör</span>
+                                        </div>
+                                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                                    </Link>
+
+                                    <Link
+                                        href="/hesabim/mesajlarim"
+                                        className="flex items-center justify-between p-4 rounded-lg border border-border hover:border-primary/50 hover:bg-primary/5 transition-colors"
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <span className="text-xl">💬</span>
+                                            <span className="font-medium">Mesajlarım</span>
                                         </div>
                                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                                     </Link>

@@ -19,6 +19,7 @@ import {
     Menu,
     X
 } from 'lucide-react'
+import { AccountSidebar } from '@/components/account-sidebar'
 
 interface Notification {
     id: string
@@ -45,6 +46,7 @@ export default function BildirimlerPage() {
     const [user, setUser] = useState<any>(null)
     const [orderCount, setOrderCount] = useState(0)
     const [unreadNotifications, setUnreadNotifications] = useState(0)
+    const [unreadMessages, setUnreadMessages] = useState(0)
     const [sidebarOpen, setSidebarOpen] = useState(false)
 
     useEffect(() => {
@@ -69,7 +71,7 @@ export default function BildirimlerPage() {
 
             if (!error && data) {
                 setNotifications(data)
-                setUnreadNotifications(data.filter(n => !n.is_read).length)
+                setUnreadNotifications(data.filter((n: Notification) => !n.is_read).length)
             }
 
             // Fetch order count
@@ -79,6 +81,15 @@ export default function BildirimlerPage() {
                 .eq('customer_email', user.email)
 
             setOrderCount(orderCount || 0)
+
+            // Fetch unread messages count
+            const { count: msgCount } = await supabase
+                .from('contact_messages')
+                .select('*', { count: 'exact', head: true })
+                .eq('user_id', user.id)
+                .eq('is_read_by_user', false)
+
+            setUnreadMessages(msgCount || 0)
 
             setLoading(false)
         }
@@ -135,11 +146,7 @@ export default function BildirimlerPage() {
         return date.toLocaleDateString('tr-TR')
     }
 
-    const menuItems = [
-        { href: '/hesabim', icon: UserIcon, label: 'Dashboard', active: pathname === '/hesabim' },
-        { href: '/hesabim/siparislerim', icon: Package, label: 'Siparişlerim', badge: orderCount, active: pathname === '/hesabim/siparislerim' },
-        { href: '/hesabim/bildirimler', icon: Bell, label: 'Bildirimler', badge: unreadNotifications, badgeColor: 'bg-red-500', active: pathname === '/hesabim/bildirimler' },
-    ]
+
 
     if (loading) {
         return (
@@ -179,59 +186,15 @@ export default function BildirimlerPage() {
                         </Button>
 
                         {/* Sidebar */}
-                        <aside className={`lg:w-64 shrink-0 ${sidebarOpen ? 'block' : 'hidden lg:block'}`}>
-                            <div className="bg-card rounded-lg border border-border p-4 sticky top-24">
-                                {/* User Info */}
-                                <div className="flex items-center gap-3 pb-4 border-b border-border mb-4">
-                                    <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
-                                        <span className="text-lg font-semibold text-primary">
-                                            {user?.user_metadata?.full_name?.[0]?.toUpperCase() || user?.email?.[0]?.toUpperCase()}
-                                        </span>
-                                    </div>
-                                    <div className="min-w-0">
-                                        <p className="font-semibold truncate">
-                                            {user?.user_metadata?.full_name || 'Kullanıcı'}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
-                                    </div>
-                                </div>
-
-                                {/* Menu */}
-                                <nav className="space-y-1">
-                                    {menuItems.map((item) => (
-                                        <Link
-                                            key={item.href}
-                                            href={item.href}
-                                            onClick={() => setSidebarOpen(false)}
-                                            className={`flex items-center justify-between px-3 py-2.5 rounded-lg transition-colors ${item.active
-                                                    ? 'bg-primary/10 text-primary font-medium'
-                                                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                                                }`}
-                                        >
-                                            <div className="flex items-center gap-3">
-                                                <item.icon className="h-4 w-4" />
-                                                <span>{item.label}</span>
-                                            </div>
-                                            {item.badge && item.badge > 0 && (
-                                                <span className={`px-2 py-0.5 text-xs font-medium rounded-full text-white ${item.badgeColor || 'bg-primary'}`}>
-                                                    {item.badge}
-                                                </span>
-                                            )}
-                                        </Link>
-                                    ))}
-
-                                    <div className="pt-4 mt-4 border-t border-border">
-                                        <button
-                                            onClick={handleSignOut}
-                                            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-red-500 hover:bg-red-500/10 transition-colors w-full"
-                                        >
-                                            <LogOut className="h-4 w-4" />
-                                            <span>Çıkış Yap</span>
-                                        </button>
-                                    </div>
-                                </nav>
-                            </div>
-                        </aside>
+                        <AccountSidebar
+                            user={user}
+                            orderCount={orderCount}
+                            unreadNotifications={unreadNotifications}
+                            unreadMessages={unreadMessages}
+                            sidebarOpen={sidebarOpen}
+                            setSidebarOpen={setSidebarOpen}
+                            onSignOut={handleSignOut}
+                        />
 
                         {/* Main Content */}
                         <div className="flex-1 min-w-0">
@@ -263,8 +226,8 @@ export default function BildirimlerPage() {
                                                 <div
                                                     key={notification.id}
                                                     className={`rounded-lg p-4 border transition-colors cursor-pointer ${notification.is_read
-                                                            ? 'border-border bg-muted/30 opacity-70'
-                                                            : 'border-primary/50 bg-primary/5'
+                                                        ? 'border-border bg-muted/30 opacity-70'
+                                                        : 'border-primary/50 bg-primary/5'
                                                         }`}
                                                     onClick={() => !notification.is_read && markAsRead(notification.id)}
                                                 >

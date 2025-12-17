@@ -15,6 +15,7 @@ import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
 import { useEffect, useState, useMemo } from "react"
 import { NotificationsMenu } from "./notifications-menu"
+import { MessagesMenu } from "./messages-menu"
 import { ThemeToggle } from "./theme-toggle"
 
 interface HeaderProps {
@@ -52,6 +53,7 @@ export function Header({ onMenuClick }: HeaderProps) {
 
       <div className="flex items-center gap-1">
         <ThemeToggle />
+        <MessagesMenu />
         <NotificationsMenu />
 
         {/* User Menu */}
