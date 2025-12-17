@@ -191,7 +191,7 @@ export function Header() {
                   {searchResults.map((product) => (
                     <Link
                       key={product.id}
-                      href={`/urun/${product.id}`}
+                      href={`/urun/${product.slug || product.id}`}
                       className="flex items-center gap-3 p-3 hover:bg-secondary transition-colors"
                       onClick={() => {
                         setShowSearch(false)

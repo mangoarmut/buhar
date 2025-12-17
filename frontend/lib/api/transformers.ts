@@ -18,6 +18,7 @@ function isNewProduct(dateCreated: string): boolean {
 export function transformProduct(dbProduct: DbProduct): Product {
     return {
         id: dbProduct.id,
+        slug: dbProduct.slug || dbProduct.id,
         name: dbProduct.name,
         description: dbProduct.short_description || "",
         fullDescription: dbProduct.description || "",

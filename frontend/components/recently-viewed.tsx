@@ -25,7 +25,7 @@ export function RecentlyViewed() {
         </div>
         <div className="flex gap-4 overflow-x-auto pb-2">
           {recentlyViewed.map((product) => (
-            <Link key={product.id} href={`/urun/${product.id}`} className="shrink-0">
+            <Link key={product.id} href={`/urun/${product.slug || product.id}`} className="shrink-0">
               <Card className="w-40 bg-card border-border hover:border-primary/50 transition-colors">
                 <CardContent className="p-3">
                   <div className="relative aspect-square rounded-lg overflow-hidden bg-secondary mb-2">

@@ -112,7 +112,7 @@ export default function KarsilastirPage() {
                             />
                           </div>
                           <Link
-                            href={`/urun/${product.id}`}
+                            href={`/urun/${product.slug || product.id}`}
                             className="font-semibold text-foreground hover:text-primary transition-colors line-clamp-2"
                           >
                             {product.name}

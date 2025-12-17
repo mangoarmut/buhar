@@ -153,7 +153,7 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
             </div>
 
             <Link
-              href={`/urun/${product.id}`}
+              href={`/urun/${product.slug || product.id}`}
               className="text-center text-sm text-primary hover:underline mt-4"
               onClick={onClose}
             >

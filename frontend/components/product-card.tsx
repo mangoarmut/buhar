@@ -61,7 +61,7 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
   return (
     <Card className="group overflow-hidden bg-card border-border hover:border-primary/50 transition-all duration-300">
       <div className="relative aspect-square overflow-hidden bg-secondary">
-        <Link href={`/urun/${product.id}`} className="relative block w-full h-full">
+        <Link href={`/urun/${product.slug || product.id}`} className="relative block w-full h-full">
           <Image
             src={product.image || "/placeholder.svg"}
             alt={product.name}
@@ -119,7 +119,7 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
         <div className="mb-2">
           <span className="text-xs text-muted-foreground">{product.brand}</span>
         </div>
-        <Link href={`/urun/${product.id}`}>
+        <Link href={`/urun/${product.slug || product.id}`}>
           <h3 className="font-semibold text-foreground line-clamp-2 hover:text-primary transition-colors">
             {product.name}
           </h3>

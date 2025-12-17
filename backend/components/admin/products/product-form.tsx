@@ -109,6 +109,55 @@ export function ProductForm({ product, categories, variants: initialVariants }: 
       .replace(/^-+|-+$/g, "")
   }
 
+  // Generate unique slug by checking for duplicates and adding suffix
+  const generateUniqueSlug = async (name: string, currentProductId?: string): Promise<string> => {
+    const baseSlug = generateSlug(name)
+
+    // Check if slug exists
+    let query = supabase
+      .from("products")
+      .select("slug")
+      .eq("slug", baseSlug)
+
+    // Exclude current product when editing
+    if (currentProductId) {
+      query = query.neq("id", currentProductId)
+    }
+
+    const { data: existing } = await query
+
+    if (!existing || existing.length === 0) {
+      return baseSlug
+    }
+
+    // Find available suffix
+    let suffix = 1
+    while (true) {
+      const slugWithSuffix = `${baseSlug}-${suffix}`
+
+      let checkQuery = supabase
+        .from("products")
+        .select("slug")
+        .eq("slug", slugWithSuffix)
+
+      if (currentProductId) {
+        checkQuery = checkQuery.neq("id", currentProductId)
+      }
+
+      const { data: check } = await checkQuery
+
+      if (!check || check.length === 0) {
+        return slugWithSuffix
+      }
+      suffix++
+
+      // Safety limit
+      if (suffix > 100) {
+        return `${baseSlug}-${Date.now()}`
+      }
+    }
+  }
+
   const calculateStockStatus = (quantity: number, threshold: number) => {
     if (quantity <= 0) return "out_of_stock"
     if (quantity <= threshold) return "low_stock"
@@ -141,9 +190,12 @@ export function ProductForm({ product, categories, variants: initialVariants }: 
     const stockQuantity = Number.parseInt(formData.stock_quantity) || 0
     const lowStockThreshold = Number.parseInt(formData.low_stock_threshold) || 5
 
+    // Generate unique slug
+    const uniqueSlug = await generateUniqueSlug(formData.name, product?.id)
+
     const productData = {
       name: formData.name,
-      slug: generateSlug(formData.name),
+      slug: uniqueSlug,
       sku: formData.sku,
       description: formData.description || null,
       short_description: formData.short_description || null,
