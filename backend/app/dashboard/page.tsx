@@ -125,18 +125,18 @@ export default async function DashboardPage() {
       <AnalyticsDashboard />
 
       {/* Profit Summary Card */}
-      <Card className="border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
-        <CardHeader className="border-b border-gray-100 dark:border-gray-800">
+      <Card className="border-gray-200 dark:border-neutral-800 bg-white dark:bg-black">
+        <CardHeader className="border-b border-gray-100 dark:border-neutral-800">
           <CardTitle className="text-sm font-semibold text-gray-900 dark:text-white">Kâr Özeti</CardTitle>
           <CardDescription className="text-gray-500 dark:text-gray-400">Gelir ve maliyet analizi</CardDescription>
         </CardHeader>
         <CardContent className="pt-4">
           <div className="grid gap-4 sm:grid-cols-3">
-            <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 p-4">
+            <div className="rounded-lg border border-gray-200 dark:border-neutral-800 bg-gray-50 dark:bg-neutral-900 p-4">
               <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Toplam Ciro</p>
               <p className="text-xl font-bold text-gray-900 dark:text-white">{formatCurrency(stats.totalRevenue)}</p>
             </div>
-            <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 p-4">
+            <div className="rounded-lg border border-gray-200 dark:border-neutral-800 bg-gray-50 dark:bg-neutral-900 p-4">
               <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Tahmini Maliyet</p>
               <p className="text-xl font-bold text-gray-600 dark:text-gray-300">{formatCurrency(stats.totalRevenue - stats.netProfit)}</p>
             </div>
@@ -153,8 +153,8 @@ export default async function DashboardPage() {
       </Card>
 
       {/* Recent Orders */}
-      <Card className="border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
-        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-gray-100 dark:border-gray-800">
+      <Card className="border-gray-200 dark:border-neutral-800 bg-white dark:bg-black">
+        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-gray-100 dark:border-neutral-800">
           <div>
             <CardTitle className="text-sm font-semibold text-gray-900 dark:text-white lg:text-base">Son Siparişler</CardTitle>
             <CardDescription className="text-xs text-gray-500 dark:text-gray-400">Son gelen siparişlerin listesi</CardDescription>
@@ -172,14 +172,14 @@ export default async function DashboardPage() {
           </Button>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="divide-y divide-gray-100 dark:divide-gray-800">
+          <div className="divide-y divide-gray-100 dark:divide-neutral-800">
             {stats.recentOrders.length === 0 ? (
               <p className="text-center text-gray-500 dark:text-gray-400 py-8">Henüz sipariş bulunmuyor</p>
             ) : (
               stats.recentOrders.map((order) => (
                 <div
                   key={order.id}
-                  className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                  className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between hover:bg-gray-50 dark:hover:bg-neutral-900 transition-colors"
                 >
                   <div className="space-y-1">
                     <p className="font-medium text-sm text-gray-900 dark:text-white">{order.order_number}</p>
