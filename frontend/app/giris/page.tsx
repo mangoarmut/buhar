@@ -8,7 +8,7 @@ import { Loader2, Shield } from 'lucide-react'
 import Link from 'next/link'
 
 export default function GirisPage() {
-    const { theme, setTheme, resolvedTheme } = useTheme()
+    const { resolvedTheme } = useTheme()
     const [mounted, setMounted] = useState(false)
     const [error, setError] = useState('')
     const [googleLoading, setGoogleLoading] = useState(false)
@@ -31,10 +31,6 @@ export default function GirisPage() {
 
     // Wait for mount to get correct theme - resolvedTheme handles 'system' properly
     const isDark = mounted && resolvedTheme ? resolvedTheme === 'dark' : true
-
-    const toggleTheme = () => {
-        setTheme(isDark ? 'light' : 'dark')
-    }
 
     // Show loading until mounted to prevent hydration mismatch
     if (!mounted) {
@@ -59,18 +55,6 @@ export default function GirisPage() {
                 <div className={`absolute bottom-20 right-20 w-96 h-96 rounded-full blur-3xl animate-pulse delay-1000 transition-colors duration-500 ${isDark ? 'bg-purple-500/20' : 'bg-purple-400/30'
                     }`} />
             </div>
-
-            {/* Theme Toggle Button */}
-            <button
-                onClick={toggleTheme}
-                className={`fixed top-4 right-4 p-3 rounded-full backdrop-blur-sm border transition-all z-50 ${isDark
-                    ? 'bg-white/10 border-white/20 hover:bg-white/20'
-                    : 'bg-black/10 border-black/20 hover:bg-black/20'
-                    }`}
-                aria-label="Tema değiştir"
-            >
-                <span className="text-xl">{isDark ? '☀️' : '🌙'}</span>
-            </button>
 
             <div className="relative z-10 min-h-screen flex items-center justify-center px-4">
                 <div className="w-full max-w-md">
