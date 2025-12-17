@@ -4,37 +4,44 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* Light Theme */
+  /* Global Font Size Adjustment */
+  font-size: 105%;
+  /* Slightly larger text */
+
+  /* Light Theme - High Contrast */
   --background: 0 0% 100%;
-  --foreground: 222 47% 11%;
+  --foreground: 0 0% 0%;
+  /* Pure Black */
   --card: 0 0% 100%;
-  --card-foreground: 222 47% 11%;
+  --card-foreground: 0 0% 0%;
   --popover: 0 0% 100%;
-  --popover-foreground: 222 47% 11%;
-  --primary: 222 47% 11%;
+  --popover-foreground: 0 0% 0%;
+  --primary: 0 0% 0%;
   --primary-foreground: 0 0% 98%;
-  --secondary: 210 40% 96%;
-  --secondary-foreground: 222 47% 11%;
-  --muted: 210 40% 96%;
-  --muted-foreground: 215 16% 47%;
-  --accent: 210 40% 96%;
-  --accent-foreground: 222 47% 11%;
+  --secondary: 0 0% 96%;
+  --secondary-foreground: 0 0% 0%;
+  --muted: 0 0% 96%;
+  --muted-foreground: 0 0% 30%;
+  /* Darker gray for readability */
+  --accent: 0 0% 96%;
+  --accent-foreground: 0 0% 0%;
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
-  --border: 214 32% 91%;
-  --input: 214 32% 91%;
-  --ring: 222 47% 11%;
+  --border: 0 0% 85%;
+  /* Darker border for light mode */
+  --input: 0 0% 85%;
+  --ring: 0 0% 0%;
   --radius: 0.5rem;
 
   /* Sidebar Light */
-  --sidebar: 0 0% 100%;
-  --sidebar-foreground: 222 47% 11%;
-  --sidebar-primary: 222 47% 11%;
+  --sidebar: 0 0% 98%;
+  --sidebar-foreground: 0 0% 0%;
+  --sidebar-primary: 0 0% 0%;
   --sidebar-primary-foreground: 0 0% 98%;
-  --sidebar-accent: 210 40% 96%;
-  --sidebar-accent-foreground: 222 47% 11%;
-  --sidebar-border: 214 32% 91%;
-  --sidebar-ring: 222 47% 11%;
+  --sidebar-accent: 0 0% 94%;
+  --sidebar-accent-foreground: 0 0% 0%;
+  --sidebar-border: 0 0% 85%;
+  --sidebar-ring: 0 0% 0%;
 
   /* Chart Colors */
   --chart-1: 187 92% 69%;
@@ -54,27 +61,29 @@
   --popover-foreground: 0 0% 98%;
   --primary: 0 0% 98%;
   --primary-foreground: 0 0% 0%;
-  --secondary: 0 0% 10%;
+  --secondary: 0 0% 12%;
   --secondary-foreground: 0 0% 98%;
-  --muted: 0 0% 10%;
-  --muted-foreground: 0 0% 60%;
-  --accent: 0 0% 10%;
+  --muted: 0 0% 12%;
+  --muted-foreground: 0 0% 70%;
+  /* Lighter muted text */
+  --accent: 0 0% 12%;
   --accent-foreground: 0 0% 98%;
   --destructive: 0 62% 30%;
   --destructive-foreground: 0 0% 98%;
-  --border: 0 0% 12%;
-  --input: 0 0% 12%;
-  --ring: 0 0% 15%;
+  --border: 0 0% 20%;
+  /* Visible borders */
+  --input: 0 0% 20%;
+  --ring: 0 0% 25%;
 
   /* Sidebar Dark */
   --sidebar: 0 0% 0%;
   --sidebar-foreground: 0 0% 98%;
   --sidebar-primary: 0 0% 98%;
   --sidebar-primary-foreground: 0 0% 0%;
-  --sidebar-accent: 0 0% 10%;
+  --sidebar-accent: 0 0% 12%;
   --sidebar-accent-foreground: 0 0% 98%;
-  --sidebar-border: 0 0% 12%;
-  --sidebar-ring: 0 0% 15%;
+  --sidebar-border: 0 0% 20%;
+  --sidebar-ring: 0 0% 25%;
 }
 
 @theme inline {
