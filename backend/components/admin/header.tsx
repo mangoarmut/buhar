@@ -1,6 +1,7 @@
 "use client"
 
 import { User, Menu } from "lucide-react"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -70,8 +71,12 @@ export function Header({ onMenuClick }: HeaderProps) {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-sm">Profil Ayarları</DropdownMenuItem>
-            <DropdownMenuItem className="text-sm">Bildirim Ayarları</DropdownMenuItem>
+            <DropdownMenuItem asChild className="text-sm cursor-pointer">
+              <Link href="/dashboard/settings">Profil Ayarları</Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild className="text-sm cursor-pointer">
+              <Link href="/dashboard/notifications">Bildirim Ayarları</Link>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout} className="text-sm text-destructive focus:text-destructive focus:bg-destructive/10">
               Çıkış Yap
