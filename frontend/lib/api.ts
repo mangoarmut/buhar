@@ -8,6 +8,7 @@ export {
     getFeaturedProducts as fetchFeaturedProducts,
     getProductsByCategory as fetchProductsByCategory,
     getRelatedProducts,
+    getSearchIndex,
 } from './api/products'
 
 export {

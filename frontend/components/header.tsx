@@ -16,12 +16,15 @@ import { ThemeToggle } from "@/components/theme-toggle"
 import { createClient } from "@/lib/supabase/client"
 import type { User } from "@supabase/supabase-js"
 
+import Fuse from "fuse.js"
+
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
-  const [searchResults, setSearchResults] = useState<Product[]>([])
+  const [searchResults, setSearchResults] = useState<Partial<Product>[]>([])
   const [showSearch, setShowSearch] = useState(false)
   const [categories, setCategories] = useState<Category[]>([])
+  const [searchIndex, setSearchIndex] = useState<Partial<Product>[]>([])
 
   const [user, setUser] = useState<User | null>(null)
   const [unreadNotifications, setUnreadNotifications] = useState(0)
@@ -32,45 +35,55 @@ export function Header() {
   const { compareList } = useCompare()
   const siteConfig = useSiteConfig()
 
-  // Fetch categories only
+  // Initialize Fuse instance
+  const fuse = new Fuse(searchIndex, {
+    keys: ['name'],
+    threshold: 0.3, // 0.0 = exact match, 1.0 = match anything
+    includeScore: true
+  })
+
+  // Fetch categories and search index
   useEffect(() => {
-    async function loadCategories() {
+    async function loadData() {
       try {
-        const categoriesRes = await fetch('/api/categories')
+        const [categoriesRes, searchIndexRes] = await Promise.all([
+          fetch('/api/categories'),
+          fetch('/api/search-index')
+        ])
+
         if (categoriesRes.ok) {
           const categoriesData = await categoriesRes.json()
           setCategories(categoriesData)
         }
+
+        if (searchIndexRes.ok) {
+          const indexData = await searchIndexRes.json()
+          setSearchIndex(indexData)
+        }
       } catch (error) {
-        console.error('Error fetching categories:', error)
+        console.error('Error fetching header data:', error)
       }
     }
-    loadCategories()
+    loadData()
   }, [])
 
-  // Search functionality (Server-side)
+  // Instant Search with Fuse.js
   useEffect(() => {
-    const delayDebounceFn = setTimeout(async () => {
-      if (searchQuery.length > 1) {
-        try {
-          const res = await fetch(`/api/products?q=${encodeURIComponent(searchQuery)}`)
-          if (res.ok) {
-            const data = await res.json()
-            setSearchResults((data.products || []).slice(0, 5))
-            setShowSearch(true)
-          }
-        } catch (error) {
-          console.error("Search error:", error)
-          setSearchResults([])
-        }
+    if (searchQuery.length > 1) {
+      if (searchIndex.length > 0) {
+        // Client-side fuzzy search
+        const results = fuse.search(searchQuery)
+        setSearchResults(results.map(r => r.item).slice(0, 5))
+        setShowSearch(true)
       } else {
-        setSearchResults([])
-        setShowSearch(false)
+        // Fallback to server search if index not ready (should generally be ready)
+        // Or simply wait.
       }
-    }, 300)
-
-    return () => clearTimeout(delayDebounceFn)
-  }, [searchQuery])
+    } else {
+      setSearchResults([])
+      setShowSearch(false)
+    }
+  }, [searchQuery, searchIndex])
 
   // Close search on click outside
   useEffect(() => {
@@ -207,7 +220,7 @@ export function Header() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-foreground truncate">{product.name}</p>
-                        <p className="text-xs text-muted-foreground">{product.brand}</p>
+                        <p className="text-xs text-muted-foreground">{product.category}</p>
                       </div>
                       <span className="text-sm font-bold text-primary">₺{product.price}</span>
                     </Link>

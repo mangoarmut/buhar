@@ -249,3 +249,31 @@ export async function getRelatedProducts(productId: string, limit = 4): Promise<
 
     return transformProducts(data as unknown as DbProduct[])
 }
+
+/**
+ * Arama için optimize edilmiş hafif ürün listesi döndürür
+ * Sadece client-side search (fuse.js) için kullanılır
+ */
+export async function getSearchIndex(): Promise<Partial<Product>[]> {
+    const supabase = await createClient()
+
+    const { data, error } = await supabase
+        .from("products")
+        .select("id, name, slug, image_url, price, category:categories(name)")
+        .eq("is_active", true)
+        .order("created_at", { ascending: false })
+
+    if (error) {
+        console.error("Error fetching search index:", error)
+        return []
+    }
+
+    return (data as any[]).map(p => ({
+        id: p.id,
+        name: p.name,
+        slug: p.slug,
+        image: p.image_url,
+        price: p.price,
+        category: p.category?.name
+    }))
+}
