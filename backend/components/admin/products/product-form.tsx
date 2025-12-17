@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import type { Product, Category, ProductVariant } from "@/lib/types"
@@ -52,6 +52,33 @@ export function ProductForm({ product, categories, variants: initialVariants }: 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [seoOpen, setSeoOpen] = useState(false)
+  const [skuPrefix, setSkuPrefix] = useState("HLW")
+
+  // Auto-generate next SKU
+  const generateNextSku = async (prefix: string = "HLW"): Promise<string> => {
+    // Find highest existing SKU number with this prefix
+    const { data } = await supabase
+      .from("products")
+      .select("sku")
+      .ilike("sku", `${prefix}-%`)
+      .order("sku", { ascending: false })
+      .limit(50)
+
+    let maxNum = 0
+    if (data) {
+      for (const p of data) {
+        const match = p.sku.match(new RegExp(`^${prefix}-(\\d+)$`, 'i'))
+        if (match) {
+          const num = parseInt(match[1])
+          if (num > maxNum) maxNum = num
+        }
+      }
+    }
+
+    // Return next number, padded to 3 digits
+    const nextNum = maxNum + 1
+    return `${prefix}-${nextNum.toString().padStart(3, '0')}`
+  }
 
   const [formData, setFormData] = useState({
     name: product?.name || "",
@@ -69,6 +96,15 @@ export function ProductForm({ product, categories, variants: initialVariants }: 
     seo_title: (product as any)?.seo_title || "",
     seo_description: (product as any)?.seo_description || "",
   })
+
+  // Auto-generate SKU for new products
+  useEffect(() => {
+    if (!product && !formData.sku) {
+      generateNextSku(skuPrefix).then(sku => {
+        setFormData(prev => ({ ...prev, sku }))
+      })
+    }
+  }, [product, skuPrefix])
 
   // Image state - first image is main, rest are gallery
   const [images, setImages] = useState<string[]>(() => {

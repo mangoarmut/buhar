@@ -42,16 +42,35 @@ interface OrderResult {
     status: string
 }
 
+const ORDER_PREFIX = "HLW" // Admin can change: HLW, SPR, MNG, etc.
+const ORDER_START_NUM = 100 // Start from 100
+
 /**
- * Generate a unique order number
+ * Generate a unique sequential order number: HLW-100, HLW-101, etc.
  */
-function generateOrderNumber(): string {
-    const date = new Date()
-    const year = date.getFullYear().toString().slice(-2)
-    const month = (date.getMonth() + 1).toString().padStart(2, '0')
-    const day = date.getDate().toString().padStart(2, '0')
-    const random = Math.random().toString(36).substring(2, 6).toUpperCase()
-    return `HLW-${year}${month}${day}-${random}`
+async function generateOrderNumber(supabase: any): Promise<string> {
+    // Find the highest existing order number with this prefix
+    const { data } = await supabase
+        .from('orders')
+        .select('order_number')
+        .ilike('order_number', `${ORDER_PREFIX}-%`)
+        .order('created_at', { ascending: false })
+        .limit(50)
+
+    let maxNum = ORDER_START_NUM - 1 // Start from 99 so first is 100
+
+    if (data) {
+        for (const order of data) {
+            const match = order.order_number.match(new RegExp(`^${ORDER_PREFIX}-(\\d+)$`, 'i'))
+            if (match) {
+                const num = parseInt(match[1])
+                if (num > maxNum) maxNum = num
+            }
+        }
+    }
+
+    const nextNum = maxNum + 1
+    return `${ORDER_PREFIX}-${nextNum}`
 }
 
 /**
@@ -102,7 +121,7 @@ export async function createOrder(orderData: CreateOrderData): Promise<OrderResu
     const total = subtotal + shippingCost + doorFee
 
     // Generate order number
-    const orderNumber = generateOrderNumber()
+    const orderNumber = await generateOrderNumber(supabase)
 
     // Customer full name
     const customerName = `${orderData.billing.first_name} ${orderData.billing.last_name}`
