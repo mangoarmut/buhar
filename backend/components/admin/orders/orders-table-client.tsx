@@ -442,7 +442,7 @@ export function OrdersTableClient({
         {/* Horizontal scroll wrapper */}
         <div className="overflow-x-auto">
           {/* Header */}
-          <div className="grid grid-cols-[100px_1fr_120px_100px_100px_80px_50px] gap-4 px-6 py-3 bg-secondary/50 border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider min-w-[700px]">
+          <div className="grid grid-cols-[100px_1fr_120px_100px_100px_80px_100px] gap-4 px-6 py-3 bg-secondary/50 border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider min-w-[700px]">
             <SortHeader column="order_number" label="Sipariş No" />
             <div>Müşteri</div>
             <SortHeader column="total" label="Tutar" className="justify-end" />
@@ -471,7 +471,7 @@ export function OrdersTableClient({
                     {/* Row */}
                     <div
                       className={cn(
-                        "grid grid-cols-[100px_1fr_120px_100px_100px_80px_50px] gap-4 px-6 py-4 items-center cursor-pointer transition-colors",
+                        "grid grid-cols-[100px_1fr_120px_100px_100px_80px_100px] gap-4 px-6 py-4 items-center cursor-pointer transition-colors",
                         expandedId === order.id
                           ? "bg-secondary/50"
                           : "hover:bg-secondary/30"
@@ -519,13 +519,34 @@ export function OrdersTableClient({
                         {formatDate(order.created_at)}
                       </div>
 
-                      {/* Expand */}
-                      <div className="flex justify-center">
-                        {expandedId === order.id ? (
-                          <ChevronUp className="h-5 w-5 text-muted-foreground" />
-                        ) : (
-                          <ChevronDown className="h-5 w-5 text-muted-foreground" />
-                        )}
+                      {/* Actions */}
+                      <div className="flex items-center justify-end gap-2 pr-2">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 hover:bg-muted"
+                          asChild
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <Link href={`/dashboard/orders/${order.id}`}>
+                            <Eye className="h-4 w-4 text-muted-foreground hover:text-foreground" />
+                          </Link>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 hover:bg-muted"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            toggleExpand(order.id)
+                          }}
+                        >
+                          {expandedId === order.id ? (
+                            <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                          )}
+                        </Button>
                       </div>
                     </div>
 
