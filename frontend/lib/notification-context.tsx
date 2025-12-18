@@ -19,7 +19,7 @@ interface NotificationContextType {
     loading: boolean
     markAsRead: (id: string) => Promise<void>
     markAllAsRead: () => Promise<void>
-    refreshNotifications: () => Promise<void>
+    subscribeToPush: () => Promise<void>
 }
 
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined)
@@ -145,6 +145,30 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         }
     }, [userId, fetchNotifications])
 
+    const subscribeToPush = useCallback(async () => {
+        if (!userId) return
+
+        try {
+            // Dynamically import to safely use window/navigator
+            const { subscribeUserToPush } = await import('@/lib/push-manager')
+            const subscription = await subscribeUserToPush()
+
+            if (subscription) {
+                // Save to server
+                await fetch('/api/web-push/route', { // Note: path matches file location
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(subscription),
+                })
+                console.log('Push subscription saved to server')
+            }
+        } catch (error) {
+            console.error('Failed to subscribe to push:', error)
+        }
+    }, [userId])
+
     return (
         <NotificationContext.Provider
             value={{
@@ -154,6 +178,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
                 markAsRead,
                 markAllAsRead,
                 refreshNotifications,
+                subscribeToPush,
             }}
         >
             {children}

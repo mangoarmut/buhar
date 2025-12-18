@@ -3,6 +3,7 @@ import type { Metadata } from "next"
 import { Inter, Geist_Mono } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
 import { Providers } from "@/lib/providers"
+import { InstallPrompt } from "@/components/pwa/install-prompt"
 import { generateOrganizationSchema, generateWebsiteSchema } from "@/lib/schema"
 import "./globals.css"
 
@@ -119,7 +120,12 @@ export default function RootLayout({
         />
       </head>
       <body className={`font-sans antialiased`}>
-        <Providers>{children}</Providers>
+        <Providers>
+          <div className="relative flex min-h-screen flex-col">
+            <InstallPrompt />
+            {children}
+          </div>
+        </Providers>
         <Analytics />
       </body>
     </html>
