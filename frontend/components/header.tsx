@@ -244,40 +244,40 @@ export function Header() {
 
             <ThemeToggle />
 
-            <Link href="/favoriler" className="relative hidden md:block">
-              <Button variant="ghost" size="icon">
+            <Button variant="ghost" size="icon" className="hidden md:flex relative" asChild>
+              <Link href="/favoriler">
                 <Heart className="h-5 w-5" />
                 {favorites.length > 0 && (
                   <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full p-0 text-xs flex items-center justify-center bg-red-500 text-white">
                     {favorites.length}
                   </Badge>
                 )}
-              </Button>
-            </Link>
+              </Link>
+            </Button>
 
-            <Link href="/karsilastir" className="relative hidden md:block">
-              <Button variant="ghost" size="icon">
+            <Button variant="ghost" size="icon" className="hidden md:flex relative" asChild>
+              <Link href="/karsilastir">
                 <BarChart3 className="h-5 w-5" />
                 {compareList.length > 0 && (
                   <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full p-0 text-xs flex items-center justify-center bg-primary text-primary-foreground">
                     {compareList.length}
                   </Badge>
                 )}
-              </Button>
-            </Link>
+              </Link>
+            </Button>
 
             {/* Notification Bell - only show when logged in */}
             {user && (
-              <Link href="/hesabim/bildirimler" className="relative">
-                <Button variant="ghost" size="icon">
+              <Button variant="ghost" size="icon" className="relative" asChild>
+                <Link href="/hesabim/bildirimler">
                   <Bell className="h-5 w-5" />
                   {unreadNotifications > 0 && (
                     <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full p-0 text-xs flex items-center justify-center bg-red-500 text-white">
                       {unreadNotifications}
                     </Badge>
                   )}
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             )}
 
             {/* User Profile Dropdown */}
@@ -327,23 +327,23 @@ export function Header() {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <Link href="/giris">
-                <Button variant="ghost" size="icon">
+              <Button variant="ghost" size="icon" asChild>
+                <Link href="/giris">
                   <UserIcon className="h-5 w-5" />
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             )}
 
-            <Link href="/sepet" className="relative">
-              <Button variant="ghost" size="icon">
+            <Button variant="ghost" size="icon" className="relative" asChild>
+              <Link href="/sepet">
                 <ShoppingCart className="h-5 w-5" />
                 {totalItems > 0 && (
                   <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full p-0 text-xs flex items-center justify-center bg-primary text-primary-foreground">
                     {totalItems}
                   </Badge>
                 )}
-              </Button>
-            </Link>
+              </Link>
+            </Button>
 
             {/* Mobile Menu Button */}
             <Button

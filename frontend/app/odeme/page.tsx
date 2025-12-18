@@ -66,6 +66,13 @@ export default function CheckoutPage() {
     })
   }, [])
 
+  // Scroll to top when order is complete
+  useEffect(() => {
+    if (isComplete) {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  }, [isComplete])
+
   const shippingCost = totalPrice >= 500 ? 0 : 29.9
   const codFee = paymentMethod === "cash-on-delivery" ? 10 : 0
   const grandTotal = totalPrice + shippingCost + codFee
