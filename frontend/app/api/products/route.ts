@@ -33,8 +33,13 @@ export async function GET(request: NextRequest) {
             hasMore: products.length === per_page,
             filters: { categorySlug, brandSlug, search, minPrice, maxPrice, inStock, sort }
         })
-    } catch (error) {
+
+    } catch (error: any) {
         console.error('Error fetching products:', error)
-        return NextResponse.json({ products: [], page: 1, per_page: 12, hasMore: false }, { status: 500 })
+        return NextResponse.json({
+            products: [],
+            error: error.message || String(error),
+            details: error
+        }, { status: 500 })
     }
 }
