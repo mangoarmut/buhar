@@ -69,11 +69,14 @@ export default function ProductDetailPage() {
         const categoriesData = await categoriesRes.json()
 
         // API now returns { products: [], hasMore: bool } format
-        const allProducts = productsData.products || productsData
+        const allProducts = Array.isArray(productsData.products)
+          ? productsData.products
+          : (Array.isArray(productsData) ? productsData : [])
+
         setProducts(allProducts)
         setCategories(categoriesData)
 
-        const foundProduct = allProducts.find((p: Product) => p.id === productId)
+        const foundProduct = allProducts.find((p: Product) => p.slug === productId || p.id === productId)
         setProduct(foundProduct || null)
 
         if (foundProduct) {
@@ -425,7 +428,9 @@ export default function ProductDetailPage() {
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="flex justify-between border-b border-border py-2">
                       <span className="text-muted-foreground">Marka</span>
-                      <span className="font-medium text-foreground">{product.brand}</span>
+                      <span className="font-medium text-foreground">
+                        {typeof product.brand === 'string' ? product.brand : ((product.brand as any)?.name || '-')}
+                      </span>
                     </div>
                     <div className="flex justify-between border-b border-border py-2">
                       <span className="text-muted-foreground">Kategori</span>

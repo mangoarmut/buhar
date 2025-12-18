@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
         const inStock = searchParams.get('stok') === '1'
         const sort = (searchParams.get('sirala') || 'default') as 'price-asc' | 'price-desc' | 'name' | 'newest' | 'default'
 
-        const products = await fetchProducts({
+        const { data: products } = await fetchProducts({
             page,
             per_page,
             categorySlug,

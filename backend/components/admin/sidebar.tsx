@@ -68,7 +68,7 @@ const menuItems: MenuItem[] = [
     icon: Settings,
     children: [
       { href: "/dashboard/users", label: "Kullanıcılar" },
-      { href: "/dashboard/stores", label: "Mağazalar" },
+      // { href: "/dashboard/stores", label: "Mağazalar" }, // Removed for Single Tenant Legacy
       { href: "/dashboard/settings", label: "Ayarlar" },
     ]
   }
@@ -85,6 +85,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const supabase = useMemo(() => createClient(), [])
   const [userRole, setUserRole] = useState<string | null>(null)
   const [siteName, setSiteName] = useState("G Admin")
+  const [expandedMenu, setExpandedMenu] = useState<string | null>(null)
 
   useEffect(() => {
     const init = async () => {

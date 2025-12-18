@@ -3,7 +3,7 @@
 
 // Re-export from Supabase API modules
 export {
-    getProducts as fetchProducts,
+    fetchProducts,
     getProductBySlug as fetchProduct,
     getFeaturedProducts as fetchFeaturedProducts,
     getProductsByCategory as fetchProductsByCategory,

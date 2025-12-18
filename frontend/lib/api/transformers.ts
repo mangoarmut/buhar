@@ -27,7 +27,7 @@ export function transformProduct(dbProduct: DbProduct): Product {
         category: dbProduct.category?.slug || "uncategorized",
         image: dbProduct.image_url || "/placeholder.jpg",
         brand: "", // Supabase'de brand field yok, boş bırakıyoruz
-        inStock: dbProduct.stock_status === "in_stock",
+        inStock: (dbProduct.stock_quantity || 0) > 0,
         rating: 0, // Review sistemi sonra eklenebilir
         reviewCount: 0,
         isNew: isNewProduct(dbProduct.created_at),

@@ -25,11 +25,11 @@ import { siteConfig } from "../config"
 const CARD_FIELDS = `
   id, name, slug, price, compare_price, 
   image_url, is_featured, stock_quantity, short_description,
-  created_at, category, brand
+  created_at, category:categories(name, slug)
 `
 
 // Detay sayfası için tüm alanlar
-const DETAIL_FIELDS = `*`
+const DETAIL_FIELDS = `*, category:categories(name, slug)`
 
 export async function fetchProducts(options: ProductQueryOptions = {}): Promise<{ data: Product[], count: number }> {
     const supabase = await createClient()
@@ -52,19 +52,30 @@ export async function fetchProducts(options: ProductQueryOptions = {}): Promise<
     const actualLimit = per_page || limit
 
     let query = supabase
-        .from("v_store_products") // Use View
+        .from("products") // Reverted to raw table for Single Tenant
         .select(CARD_FIELDS, { count: "exact" })
-        .eq("store_slug", siteConfig.storeSlug) // Filter by Store
+    // .eq("store_slug", storeSlug) // Removed multi-tenant filter
 
-    // Kategori filtresi - JSON filtering
+    // Kategori filtresi - Relational
     if (categorySlug && categorySlug !== 'all') {
-        // Use arrow operator for JSON column
-        query = query.eq('category->>slug', categorySlug)
+        const { data: cat } = await supabase
+            .from('categories')
+            .select('id')
+            .eq('slug', categorySlug)
+            .single()
+
+        if (cat) {
+            query = query.eq('category_id', cat.id)
+        } else {
+            // Category not found, return empty
+            return { data: [], count: 0 }
+        }
     }
 
-    // Marka filtresi - JSON filtering
+    // Marka filtresi - Disabled for Single Tenant (No brand column)
     if (options.brandSlug) {
-        query = query.eq('brand->>slug', options.brandSlug)
+        // query = query.eq('brand->>slug', options.brandSlug)
+        // Ignoring brand filter for now as column doesn't exist
     }
 
     // Arama filtresi
@@ -130,10 +141,10 @@ async function fetchProductsArray(options: ProductQueryOptions): Promise<Product
 export async function getProductBySlug(slug: string): Promise<Product | null> {
     const supabase = await createClient()
     const { data, error } = await supabase
-        .from("v_store_products")
+        .from("products")
         .select(DETAIL_FIELDS)
         .eq("slug", slug)
-        .eq("store_slug", siteConfig.storeSlug)
+        // .eq("store_slug", siteConfig.storeSlug)
         .single()
 
     if (error || !data) {
@@ -164,8 +175,8 @@ export async function getRelatedProducts(productId: string, limit = 4): Promise<
     // Use internal query for ID
     const supabase = await createClient()
     const { data: currentProduct } = await supabase
-        .from("v_store_products")
-        .select("category")
+        .from("products")
+        .select("category:categories(slug)")
         .eq("id", productId)
         .single()
 
@@ -173,27 +184,30 @@ export async function getRelatedProducts(productId: string, limit = 4): Promise<
     const categorySlug = (currentProduct?.category as any)?.slug
 
     if (!categorySlug) {
-        return fetchProductsArray({ limit })
+        const { data } = await fetchProducts({ limit })
+        return data
     }
 
     // Fetch products by category, excluding current
     // We can't easily exclude ID in fetchProducts options yet.
     // So we fetch limit + 1 and filter.
-    const products = await fetchProductsArray({ categorySlug, limit: limit + 1 })
+    const { data: products } = await fetchProducts({ categorySlug, limit: limit + 1 })
     return products.filter(p => p.id !== productId).slice(0, limit)
 }
 
-/**
- * Arama için optimize edilmiş hafif ürün listesi döndürür
- * Sadece client-side search (fuse.js) için kullanılır
- */
-export async function getSearchIndex(): Promise<Partial<Product>[]> {
+export async function fetchCategories(options: { hide_empty?: boolean, per_page?: number } = {}) {
+    return []
+}
+
+// Re-export specific helpers if they were there
+// The original file had getSearchIndex
+export async function getSearchIndex(storeSlug: string = siteConfig.storeSlug): Promise<Partial<Product>[]> {
     const supabase = await createClient()
 
     const { data, error } = await supabase
-        .from("v_store_products")
-        .select("id, name, slug, image_url, price, category, brand")
-        .eq("store_slug", siteConfig.storeSlug)
+        .from("products")
+        .select("id, name, slug, image_url, price, category:categories(name, slug)")
+        // .eq("store_slug", storeSlug)
         .order("created_at", { ascending: false })
 
     if (error) {
