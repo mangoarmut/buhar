@@ -8,6 +8,7 @@ import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 import { Header } from '@/components/header'
 import { Footer } from '@/components/footer'
+import { useNotifications } from "@/lib/notification-context"
 import {
     Bell,
     Check,
@@ -38,14 +39,12 @@ const typeIcons: Record<string, any> = {
     success: CheckCircle,
 }
 
+
 export default function BildirimlerPage() {
     const router = useRouter()
-    const pathname = usePathname()
-    const [notifications, setNotifications] = useState<Notification[]>([])
-    const [loading, setLoading] = useState(true)
+    const { notifications, loading, markAsRead, markAllAsRead } = useNotifications()
     const [user, setUser] = useState<any>(null)
     const [orderCount, setOrderCount] = useState(0)
-    const [unreadNotifications, setUnreadNotifications] = useState(0)
     const [unreadMessages, setUnreadMessages] = useState(0)
     const [sidebarOpen, setSidebarOpen] = useState(false)
 
@@ -61,18 +60,6 @@ export default function BildirimlerPage() {
             }
 
             setUser(user)
-
-            // Fetch notifications for this user
-            const { data, error } = await supabase
-                .from('notifications')
-                .select('*')
-                .eq('user_id', user.id)
-                .order('created_at', { ascending: false })
-
-            if (!error && data) {
-                setNotifications(data)
-                setUnreadNotifications(data.filter((n: Notification) => !n.is_read).length)
-            }
 
             // Fetch order count
             const { count: orderCount } = await supabase
@@ -90,8 +77,6 @@ export default function BildirimlerPage() {
                 .eq('is_read_by_user', false)
 
             setUnreadMessages(msgCount || 0)
-
-            setLoading(false)
         }
 
         fetchData()
@@ -102,36 +87,7 @@ export default function BildirimlerPage() {
         router.push('/')
     }
 
-    const markAsRead = async (id: string) => {
-        const supabase = createClient()
-
-        await supabase
-            .from('notifications')
-            .update({ is_read: true })
-            .eq('id', id)
-
-        setNotifications(prev =>
-            prev.map(n => (n.id === id ? { ...n, is_read: true } : n))
-        )
-        setUnreadNotifications(prev => Math.max(0, prev - 1))
-    }
-
-    const markAllAsRead = async () => {
-        const supabase = createClient()
-
-        if (user) {
-            await supabase
-                .from('notifications')
-                .update({ is_read: true })
-                .eq('user_id', user.id)
-                .eq('is_read', false)
-
-            setNotifications(prev =>
-                prev.map(n => ({ ...n, is_read: true }))
-            )
-            setUnreadNotifications(0)
-        }
-    }
+    // markAsRead and markAllAsRead removed (using context methods)
 
     const formatDate = (dateString: string) => {
         const date = new Date(dateString)
@@ -189,7 +145,7 @@ export default function BildirimlerPage() {
                         <AccountSidebar
                             user={user}
                             orderCount={orderCount}
-                            unreadNotifications={unreadNotifications}
+                            unreadNotifications={notifications.filter(n => !n.is_read).length}
                             unreadMessages={unreadMessages}
                             sidebarOpen={sidebarOpen}
                             setSidebarOpen={setSidebarOpen}
@@ -201,8 +157,8 @@ export default function BildirimlerPage() {
                             <div className="bg-card rounded-lg border border-border p-6">
                                 <div className="flex items-center justify-between mb-6">
                                     <h1 className="text-2xl font-bold">Bildirimler</h1>
-                                    {unreadNotifications > 0 && (
-                                        <Button variant="outline" size="sm" onClick={markAllAsRead}>
+                                    {notifications.some(n => !n.is_read) && (
+                                        <Button variant="outline" size="sm" onClick={() => markAllAsRead()}>
                                             <Check className="h-4 w-4 mr-2" />
                                             Tümünü Okundu İşaretle
                                         </Button>

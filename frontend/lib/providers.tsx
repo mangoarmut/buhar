@@ -9,6 +9,7 @@ import { RecentlyViewedProvider } from "./recently-viewed-context"
 import { ToastProvider } from "./toast-context"
 import { SiteConfigProvider } from "./site-config-context"
 import { ToastContainer } from "@/components/toast-container"
+import { NotificationProvider } from "./notification-context"
 
 export function Providers({ children }: { children: ReactNode }) {
   return (
@@ -19,8 +20,10 @@ export function Providers({ children }: { children: ReactNode }) {
             <FavoritesProvider>
               <CompareProvider>
                 <RecentlyViewedProvider>
-                  {children}
-                  <ToastContainer />
+                  <NotificationProvider>
+                    {children}
+                    <ToastContainer />
+                  </NotificationProvider>
                 </RecentlyViewedProvider>
               </CompareProvider>
             </FavoritesProvider>

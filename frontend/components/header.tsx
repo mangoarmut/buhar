@@ -10,11 +10,12 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useCart } from "@/lib/cart-context"
 import { useFavorites } from "@/lib/favorites-context"
 import { useCompare } from "@/lib/compare-context"
+import { useNotifications } from "@/lib/notification-context"
 import { useSiteConfig } from "@/lib/site-config-context"
 import type { Product, Category } from "@/lib/data"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { createClient } from "@/lib/supabase/client"
-import type { User } from "@supabase/supabase-js"
+import type { User, AuthChangeEvent, Session } from "@supabase/supabase-js"
 
 import Fuse from "fuse.js"
 
@@ -27,12 +28,12 @@ export function Header() {
   const [searchIndex, setSearchIndex] = useState<Partial<Product>[]>([])
 
   const [user, setUser] = useState<User | null>(null)
-  const [unreadNotifications, setUnreadNotifications] = useState(0)
   const searchRef = useRef<HTMLDivElement>(null)
 
   const { totalItems } = useCart()
   const { favorites } = useFavorites()
   const { compareList } = useCompare()
+  const { unreadCount } = useNotifications()
   const siteConfig = useSiteConfig()
 
   // Initialize Fuse instance
@@ -103,33 +104,16 @@ export function Header() {
     const fetchUser = async () => {
       const { data: { user } } = await supabase.auth.getUser()
       setUser(user)
-
-      if (user) {
-        // Fetch unread notification count
-        const { count } = await supabase
-          .from('notifications')
-          .select('*', { count: 'exact', head: true })
-          .eq('user_id', user.id)
-          .eq('is_read', false)
-
-        setUnreadNotifications(count || 0)
-      }
     }
 
     fetchUser()
 
-    // Set up polling every 60 seconds for notifications
-    const pollingInterval = setInterval(() => {
-      fetchUser()
-    }, 60000)
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
       setUser(session?.user ?? null)
     })
 
     return () => {
       subscription.unsubscribe()
-      clearInterval(pollingInterval)
     }
   }, [])
 
@@ -271,9 +255,9 @@ export function Header() {
               <Button variant="ghost" size="icon" className="relative" asChild>
                 <Link href="/hesabim/bildirimler">
                   <Bell className="h-5 w-5" />
-                  {unreadNotifications > 0 && (
+                  {unreadCount > 0 && (
                     <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full p-0 text-xs flex items-center justify-center bg-red-500 text-white">
-                      {unreadNotifications}
+                      {unreadCount}
                     </Badge>
                   )}
                 </Link>
@@ -314,8 +298,8 @@ export function Header() {
                     <Link href="/hesabim/bildirimler" className="cursor-pointer">
                       <Bell className="mr-2 h-4 w-4" />
                       Bildirimler
-                      {unreadNotifications > 0 && (
-                        <Badge className="ml-auto bg-red-500 text-white">{unreadNotifications}</Badge>
+                      {unreadCount > 0 && (
+                        <Badge className="ml-auto bg-red-500 text-white">{unreadCount}</Badge>
                       )}
                     </Link>
                   </DropdownMenuItem>
