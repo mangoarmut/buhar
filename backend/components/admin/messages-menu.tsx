@@ -52,13 +52,30 @@ export function MessagesMenu() {
         setHasMounted(true)
         fetchMessages()
 
-        // Polling every 60 seconds (1 minute) as requested
-        const pollingInterval = setInterval(() => {
-            fetchMessages()
-        }, 60000)
+        // Subscribe to realtime changes
+        const channel = supabase
+            .channel('admin-messages')
+            .on(
+                'postgres_changes',
+                {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'contact_messages'
+                },
+                (payload: any) => {
+                    const newMessage = payload.new as Message
+                    if (newMessage.status === 'new') {
+                        setMessages(prev => [newMessage, ...prev])
+                        setUnreadCount(prev => prev + 1)
+                    }
+                }
+            )
+            .subscribe()
 
-        return () => clearInterval(pollingInterval)
-    }, [fetchMessages])
+        return () => {
+            supabase.removeChannel(channel)
+        }
+    }, [fetchMessages, supabase])
 
     // Format relative time
     const formatRelativeTime = (dateString: string) => {

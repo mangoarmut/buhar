@@ -47,11 +47,11 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
                 setUnreadCount(data.filter((n) => !n.is_read).length)
             }
         } catch (error) {
-            console.error("Error fetching notifications:", error)
+            // Error fetching notifications
         } finally {
             setLoading(false)
         }
-    }, [])
+    }, [supabase])
 
     // Initial fetch and user check
     useEffect(() => {
@@ -84,7 +84,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         return () => {
             subscription.unsubscribe()
         }
-    }, [fetchNotifications])
+    }, [fetchNotifications, supabase])
 
     // Polling every 30 seconds
     useEffect(() => {
@@ -113,10 +113,10 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
                 .eq("id", id)
                 .eq("user_id", userId)
         } catch (error) {
-            console.error("Error marking notification as read:", error)
+            // Error marking notification as read
             // Revert on error could be added here, but rare for this simple update
         }
-    }, [userId])
+    }, [userId, supabase])
 
     const markAllAsRead = useCallback(async () => {
         if (!userId) return
@@ -135,9 +135,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
                 .eq("user_id", userId)
                 .eq("is_read", false)
         } catch (error) {
-            console.error("Error marking all notifications as read:", error)
+            // Error marking all notifications as read
         }
-    }, [userId, unreadCount])
+    }, [userId, unreadCount, supabase])
 
     const refreshNotifications = useCallback(async () => {
         if (userId) {

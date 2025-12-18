@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 import Link from "next/link"
 
-interface Notification {
+export interface Notification {
   id: string
   title: string
   message: string | null
@@ -65,15 +65,33 @@ export function NotificationsMenu() {
     // Initial fetch
     fetchNotifications()
 
-    // Set up polling every 30 seconds instead of realtime (to save Supabase limits)
-    const pollingInterval = setInterval(() => {
-      fetchNotifications()
-    }, 60000)
+    // Subscribe to realtime changes
+    const channel = supabase
+      .channel('admin-notifications')
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'notifications'
+        },
+        (payload: { new: Notification }) => {
+          const newNotification = payload.new as Notification
+
+          // Play sound
+          playSound()
+
+          // Update state
+          setNotifications(prev => [newNotification, ...prev])
+          setUnreadCount(prev => prev + (newNotification.is_read ? 0 : 1))
+        }
+      )
+      .subscribe()
 
     return () => {
-      clearInterval(pollingInterval)
+      supabase.removeChannel(channel)
     }
-  }, [fetchNotifications])
+  }, [fetchNotifications, playSound, supabase])
 
   // Mark single notification as read
   const markAsRead = async (notification: Notification) => {
