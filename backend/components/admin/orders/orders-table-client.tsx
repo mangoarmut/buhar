@@ -211,6 +211,24 @@ export function OrdersTableClient({
         } else {
           console.log('[Notification Success] Sent to user:', order.user_id)
         }
+
+        // --- SEND WEB PUSH ---
+        try {
+          await fetch('/api/admin/push/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              userId: order.user_id,
+              title: notif.title,
+              message: notif.message,
+              url: `/hesabim/siparisler/${orderId}` // Deep link to order
+            })
+          })
+        } catch (pushError) {
+          console.error('[Push Error]', pushError)
+        }
+        // ---------------------
+
       } else {
         console.log('[Notification Debug] No user_id - notification not sent')
       }

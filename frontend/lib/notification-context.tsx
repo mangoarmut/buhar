@@ -19,6 +19,7 @@ interface NotificationContextType {
     loading: boolean
     markAsRead: (id: string) => Promise<void>
     markAllAsRead: () => Promise<void>
+    refreshNotifications: () => Promise<void>
     subscribeToPush: () => Promise<void>
 }
 
