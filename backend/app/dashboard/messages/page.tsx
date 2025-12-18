@@ -31,7 +31,9 @@ const statusLabels = {
     closed: { label: "Kapatıldı", className: "bg-gray-100 text-gray-800" },
 }
 
-export default function ContactMessagesPage() {
+import { Suspense } from "react"
+
+function ContactMessagesContent() {
     const [messages, setMessages] = useState<ContactMessage[]>([])
     const [loading, setLoading] = useState(true)
     const [selectedMessage, setSelectedMessage] = useState<ContactMessage | null>(null)
@@ -155,7 +157,7 @@ export default function ContactMessagesPage() {
             ) : (
                 <div className="grid gap-4">
                     {messages.map((message) => (
-                        <Card key={message.id} className={message.status === "new" ? "border-blue-300 bg-blue-50/50" : ""}>
+                        <Card key={message.id} className={message.status === "new" && "border-blue-300 bg-blue-50/50" || ""}>
                             <CardHeader className="pb-2">
                                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                                     <div className="flex items-center gap-2">
@@ -270,5 +272,17 @@ export default function ContactMessagesPage() {
                 </div>
             )}
         </div>
+    )
+}
+
+export default function ContactMessagesPage() {
+    return (
+        <Suspense fallback={
+            <div className="flex items-center justify-center h-64">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+        }>
+            <ContactMessagesContent />
+        </Suspense>
     )
 }
