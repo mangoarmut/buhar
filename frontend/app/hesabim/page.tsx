@@ -33,40 +33,45 @@ export default function HesabimPage() {
         const supabase = createClient()
 
         const getUser = async () => {
-            const { data: { user } } = await supabase.auth.getUser()
-            setUser(user)
-            setLoading(false)
+            try {
+                const { data: { user }, error } = await supabase.auth.getUser()
+                if (error) throw error
+                setUser(user)
 
-            if (!user) {
-                router.push('/giris')
-                return
+                if (user) {
+                    // Fetch order count
+                    const { count: orderCount } = await supabase
+                        .from('orders')
+                        .select('*', { count: 'exact', head: true })
+                        .eq('customer_email', user.email)
+
+                    setOrderCount(orderCount || 0)
+
+                    // Fetch unread notifications count
+                    const { count: notifCount } = await supabase
+                        .from('notifications')
+                        .select('*', { count: 'exact', head: true })
+                        .eq('user_id', user.id)
+                        .eq('is_read', false)
+
+                    setUnreadNotifications(notifCount || 0)
+
+                    // Fetch unread messages count
+                    const { count: msgCount } = await supabase
+                        .from('contact_messages')
+                        .select('*', { count: 'exact', head: true })
+                        .eq('user_id', user.id)
+                        .eq('is_read_by_user', false)
+
+                    setUnreadMessages(msgCount || 0)
+                }
+            } catch (error) {
+                console.error('Error fetching user:', error)
+                // If error, we might want to redirect to login or show error
+                // For now, setUser(null) is implicit, so it will redirect below
+            } finally {
+                setLoading(false)
             }
-
-            // Fetch order count
-            const { count: orderCount } = await supabase
-                .from('orders')
-                .select('*', { count: 'exact', head: true })
-                .eq('customer_email', user.email)
-
-            setOrderCount(orderCount || 0)
-
-            // Fetch unread notifications count
-            const { count: notifCount } = await supabase
-                .from('notifications')
-                .select('*', { count: 'exact', head: true })
-                .eq('user_id', user.id)
-                .eq('is_read', false)
-
-            setUnreadNotifications(notifCount || 0)
-
-            // Fetch unread messages count
-            const { count: msgCount } = await supabase
-                .from('contact_messages')
-                .select('*', { count: 'exact', head: true })
-                .eq('user_id', user.id)
-                .eq('is_read_by_user', false)
-
-            setUnreadMessages(msgCount || 0)
         }
 
         getUser()
@@ -93,7 +98,7 @@ export default function HesabimPage() {
             <div className="flex min-h-screen flex-col">
                 <Header />
                 <main className="flex-1 flex items-center justify-center">
-                    <div className="animate-pulse text-muted-foreground">Yükleniyor...</div>
+                    <div className="animate-pulse text-muted-foreground">Hesap bilgileri yükleniyor...</div>
                 </main>
                 <Footer />
             </div>
