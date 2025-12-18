@@ -66,9 +66,9 @@ export function InstallPrompt() {
                 animate={{ y: 0, opacity: 1 }}
                 exit={{ y: "100%", opacity: 0 }}
                 transition={{ type: "spring", damping: 25, stiffness: 500 }}
-                className="fixed bottom-4 left-4 right-4 z-[100] md:left-auto md:right-4 md:w-96"
+                className="fixed bottom-4 left-2 right-2 z-[100] md:left-auto md:right-4 md:w-96 mx-auto max-w-sm"
             >
-                <div className="relative overflow-hidden rounded-2xl bg-background/80 backdrop-blur-md border border-border shadow-2xl p-4 md:p-5">
+                <div className="relative overflow-hidden rounded-2xl bg-background/95 backdrop-blur-md border border-border shadow-2xl p-4">
                     <button
                         onClick={handleClose}
                         className="absolute right-3 top-3 rounded-full p-1 text-muted-foreground hover:bg-secondary/50 transition-colors"
