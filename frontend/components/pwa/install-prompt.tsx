@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { X, Download, Smartphone } from "lucide-react"
+import { X, Download, Smartphone, Share } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { motion, AnimatePresence } from "framer-motion"
 import { registerServiceWorker } from "@/lib/push-manager"
@@ -9,24 +9,43 @@ import { registerServiceWorker } from "@/lib/push-manager"
 export function InstallPrompt() {
     const [deferredPrompt, setDeferredPrompt] = useState<any>(null)
     const [showPrompt, setShowPrompt] = useState(false)
+    const [isIOS, setIsIOS] = useState(false)
 
     useEffect(() => {
         // Register Service Worker
         registerServiceWorker()
 
+        // Detect iOS
+        const isIosDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
+        setIsIOS(isIosDevice)
+
+        // Check standalone mode (installed)
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone
+
+        if (isStandalone) {
+            setShowPrompt(false)
+            return
+        }
+
+        // Check if user dismissed it recently
+        const dismissedAt = localStorage.getItem('pwa_dismissed_at')
+        if (dismissedAt) {
+            const diff = Date.now() - parseInt(dismissedAt, 10)
+            if (diff < 24 * 60 * 60 * 1000) { // 24 hours
+                return
+            }
+        }
+
+        // Handle iOS
+        if (isIosDevice) {
+            const timer = setTimeout(() => setShowPrompt(true), 2000) // Show after 2s
+            return () => clearTimeout(timer)
+        }
+
+        // Handle Android/Chrome
         const handler = (e: any) => {
             e.preventDefault()
             setDeferredPrompt(e)
-
-            // Check if user dismissed it recently (e.g., last 24 hours)
-            const dismissedAt = localStorage.getItem('pwa_dismissed_at')
-            if (dismissedAt) {
-                const diff = Date.now() - parseInt(dismissedAt, 10)
-                if (diff < 24 * 60 * 60 * 1000) { // 24 hours
-                    return
-                }
-            }
-
             setShowPrompt(true)
         }
 
@@ -47,15 +66,8 @@ export function InstallPrompt() {
 
     const handleClose = () => {
         setShowPrompt(false)
-        // Remember dismissal
         localStorage.setItem('pwa_dismissed_at', Date.now().toString())
     }
-
-    useEffect(() => {
-        if (window.matchMedia('(display-mode: standalone)').matches) {
-            setShowPrompt(false)
-        }
-    }, [])
 
     if (!showPrompt) return null
 
@@ -81,35 +93,44 @@ export function InstallPrompt() {
                             <Smartphone className="h-6 w-6 text-primary-foreground" />
                         </div>
                         <div className="flex-1 space-y-1">
-                            <h3 className="font-semibold tracking-tight text-foreground">Uygulamayı Yükle</h3>
+                            <h3 className="font-semibold tracking-tight text-foreground">
+                                {isIOS ? 'iPhone\'a Yükle' : 'Uygulamayı Yükle'}
+                            </h3>
                             <p className="text-sm text-muted-foreground leading-relaxed">
-                                Daha hızlı alışveriş ve size özel bildirimler için ana ekrana ekleyin.
+                                {isIOS
+                                    ? <span>Daha iyi bir deneyim için aşağıdaki <Share className="inline h-3 w-3 mx-1" /> butonuna basıp <span className="font-bold">"Ana Ekrana Ekle"</span> seçeneğini seçin.</span>
+                                    : "Daha hızlı alışveriş ve size özel bildirimler için ana ekrana ekleyin."
+                                }
                             </p>
 
-                            <div className="flex items-center gap-2 mt-2">
-                                <span className="inline-flex items-center text-[10px] font-bold uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded-full border border-primary/20">
-                                    %5 İndirim Kazan
-                                </span>
-                            </div>
+                            {!isIOS && (
+                                <div className="flex items-center gap-2 mt-2">
+                                    <span className="inline-flex items-center text-[10px] font-bold uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded-full border border-primary/20">
+                                        %5 İndirim Kazan
+                                    </span>
+                                </div>
+                            )}
 
-                            <div className="mt-4 flex gap-2">
-                                <Button
-                                    onClick={handleClose}
-                                    variant="ghost"
-                                    size="sm"
-                                    className="flex-1 text-muted-foreground"
-                                >
-                                    Belki Sonra
-                                </Button>
-                                <Button
-                                    onClick={handleInstallClick}
-                                    size="sm"
-                                    className="flex-1 shadow-md"
-                                >
-                                    <Download className="mr-2 h-3.5 w-3.5" />
-                                    Yükle
-                                </Button>
-                            </div>
+                            {!isIOS && (
+                                <div className="mt-4 flex gap-2">
+                                    <Button
+                                        onClick={handleClose}
+                                        variant="ghost"
+                                        size="sm"
+                                        className="flex-1 text-muted-foreground"
+                                    >
+                                        Belki Sonra
+                                    </Button>
+                                    <Button
+                                        onClick={handleInstallClick}
+                                        size="sm"
+                                        className="flex-1 shadow-md"
+                                    >
+                                        <Download className="mr-2 h-3.5 w-3.5" />
+                                        Yükle
+                                    </Button>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>
