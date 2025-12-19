@@ -33,11 +33,10 @@ async function getOrdersWithPagination(searchParams: SearchParams) {
   const from = (page - 1) * limit
   const to = from + limit - 1
 
-  // Build query - include order items and customer via foreign key
+  // Build query - include order items
   let dbQuery = supabase.from("orders").select(
     `
       *,
-      customer:customers(first_name, last_name, email),
       items:order_items!order_items_order_id_fkey(id, product_name, variant_name, quantity, unit_price, total_price)
     `,
     { count: "exact" },
@@ -48,20 +47,55 @@ async function getOrdersWithPagination(searchParams: SearchParams) {
     dbQuery = dbQuery.eq("status", status)
   }
 
-  // Apply search filter (order_number only - customer search requires join)
+  // Apply search filter
   if (query) {
     dbQuery = dbQuery.ilike("order_number", `%${query}%`)
   }
 
   // Apply pagination and ordering
-  const { data, error, count } = await dbQuery.order(sortColumn, { ascending }).range(from, to)
+  const { data: ordersData, error, count } = await dbQuery.order(sortColumn, { ascending }).range(from, to)
 
   if (error) {
     console.error("Error fetching orders:", error)
     return { orders: [], totalCount: 0 }
   }
 
-  return { orders: data || [], totalCount: count || 0 }
+  if (!ordersData || ordersData.length === 0) {
+    return { orders: [], totalCount: 0 }
+  }
+
+  // Manually enrich with customer data to avoid join errors
+  // Collect all potential user IDs (checking both user_id and customer_id fields just in case)
+  const userIds = Array.from(new Set(ordersData.map(o => o.user_id || o.customer_id).filter(Boolean)))
+
+  let customersMap: Record<string, any> = {}
+
+  if (userIds.length > 0) {
+    const { data: customers } = await supabase
+      .from('customers')
+      .select('id, first_name, last_name, email, phone')
+      .in('id', userIds)
+
+    if (customers) {
+      customers.forEach(c => {
+        customersMap[c.id] = c
+      })
+    }
+  }
+
+  // Attach customer to orders
+  const enrichedOrders = ordersData.map(order => {
+    const userId = order.user_id || order.customer_id
+    const customer = customersMap[userId] || null
+    return {
+      ...order,
+      customer: customer,
+      // Ensure user_id is set for the Test Push button if it was missing
+      user_id: userId
+    }
+  })
+
+  return { orders: enrichedOrders, totalCount: count || 0 }
 }
 
 export default async function OrdersPage({
