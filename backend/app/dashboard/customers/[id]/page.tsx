@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ArrowLeft, Mail, Phone, MapPin, Building2, Package, CreditCard } from "lucide-react"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import Link from "next/link"
 
 async function getCustomer(id: string) {
@@ -14,13 +15,23 @@ async function getCustomer(id: string) {
 
   if (error || !customer) return null
 
-  const { data: orders } = await supabase
+  // Fetch orders using customer_id OR user_id (if available)
+  // Since 'or' query on foreign keys can be tricky, we'll try a simpler approach if user_id matches
+  let query = supabase
     .from("orders")
     .select(`
       *,
       order_items(*)
     `)
-    .eq("customer_id", id)
+
+  if (customer.id) {
+    // Check both columns: customer_id is the foreign key, but id is also the user_id in our new setup
+    query = query.or(`customer_id.eq.${id},user_id.eq.${id}`)
+  } else {
+    query = query.eq("customer_id", id)
+  }
+
+  const { data: orders } = await query
     .order("created_at", { ascending: false })
     .limit(10)
 
@@ -74,11 +85,20 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
             <ArrowLeft className="h-4 w-4" />
           </Link>
         </Button>
-        <div className="flex-1">
-          <h2 className="text-xl font-bold tracking-tight lg:text-2xl">
-            {customer.first_name} {customer.last_name}
-          </h2>
-          <p className="text-sm text-muted-foreground">Müşteri Profili</p>
+        <div className="flex items-center gap-4 flex-1">
+          <Avatar className="h-16 w-16 border-2 border-border">
+            <AvatarImage src={customer.avatar_url || ""} alt={`${customer.first_name} ${customer.last_name}`} />
+            <AvatarFallback className="text-xl">
+              {customer.first_name?.[0]}
+              {customer.last_name?.[0]}
+            </AvatarFallback>
+          </Avatar>
+          <div>
+            <h2 className="text-xl font-bold tracking-tight lg:text-2xl">
+              {customer.first_name} {customer.last_name}
+            </h2>
+            <p className="text-sm text-muted-foreground">Müşteri Profili</p>
+          </div>
         </div>
         <Badge
           variant={customer.is_active ? "default" : "secondary"}

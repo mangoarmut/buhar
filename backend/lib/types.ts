@@ -57,6 +57,7 @@ export interface Customer {
   first_name: string | null
   last_name: string | null
   phone: string | null
+  avatar_url?: string | null
   company: string | null
   billing_address: Address | null
   shipping_address: Address | null

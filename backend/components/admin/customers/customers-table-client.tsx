@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { MoreHorizontal, Eye, Search, Users, Mail, Phone, ChevronLeft, ChevronRight, ChevronUp, ChevronDown } from "lucide-react"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import Link from "next/link"
 import { Card, CardContent } from "@/components/ui/card"
 
@@ -94,14 +95,14 @@ export function CustomersTableClient({
   }
 
   const SortHeader = ({ column, label, className = "" }: { column: string; label: string; className?: string }) => (
-    <TableHead 
+    <TableHead
       className={`cursor-pointer hover:text-primary transition-colors ${className}`}
       onClick={() => handleSort(column)}
     >
       <div className="flex items-center gap-1">
         <span>{label}</span>
         {currentSort === column && (
-          currentOrder === "asc" 
+          currentOrder === "asc"
             ? <ChevronUp className="h-3 w-3 text-primary" />
             : <ChevronDown className="h-3 w-3 text-primary" />
         )}
@@ -225,10 +226,13 @@ export function CustomersTableClient({
               <div key={customer.id} className="rounded-lg border border-border p-4 space-y-3">
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted shrink-0">
-                    <span className="text-sm font-medium">
-                      {customer.first_name?.[0]}
-                      {customer.last_name?.[0]}
-                    </span>
+                    <Avatar className="h-10 w-10">
+                      <AvatarImage src={customer.avatar_url || ""} alt={`${customer.first_name} ${customer.last_name}`} />
+                      <AvatarFallback>
+                        {customer.first_name?.[0]}
+                        {customer.last_name?.[0]}
+                      </AvatarFallback>
+                    </Avatar>
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="font-medium truncate">
@@ -288,10 +292,13 @@ export function CustomersTableClient({
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted">
-                          <span className="text-sm font-medium">
-                            {customer.first_name?.[0]}
-                            {customer.last_name?.[0]}
-                          </span>
+                          <Avatar className="h-10 w-10">
+                            <AvatarImage src={customer.avatar_url || ""} alt={`${customer.first_name} ${customer.last_name}`} />
+                            <AvatarFallback>
+                              {customer.first_name?.[0]}
+                              {customer.last_name?.[0]}
+                            </AvatarFallback>
+                          </Avatar>
                         </div>
                         <div>
                           <p className="font-medium">
