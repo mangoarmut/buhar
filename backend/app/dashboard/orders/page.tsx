@@ -37,7 +37,7 @@ async function getOrdersWithPagination(searchParams: SearchParams) {
   let dbQuery = supabase.from("orders").select(
     `
       *,
-      customer:customers(first_name, last_name, email, phone),
+      customer:customers(first_name, last_name, email),
       items:order_items!order_items_order_id_fkey(id, product_name, variant_name, quantity, unit_price, total_price)
     `,
     { count: "exact" },
