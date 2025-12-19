@@ -23,3 +23,8 @@ create policy "Users can read their own subscriptions"
 create policy "Users can delete their own subscriptions"
   on public.push_subscriptions for delete
   using (auth.uid() = user_id);
+
+create policy "Users can update their own subscriptions"
+  on public.push_subscriptions for update
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
