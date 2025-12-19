@@ -176,7 +176,7 @@ export function OrdersTableClient({
             .from("shipments")
             .select("carrier, tracking_number")
             .eq("order_id", orderId)
-            .single()
+            .maybeSingle()
 
           if (shipment?.carrier && shipment?.tracking_number) {
             shippingInfo = ` ${shipment.carrier} ile gönderildi. Takip No: ${shipment.tracking_number}`
