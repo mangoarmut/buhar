@@ -49,9 +49,12 @@ export async function POST(request: Request) {
         // Simplest working solution:
         const { error: insertError } = await supabase
             .from('push_subscriptions')
-            .insert({
+            .upsert({
                 user_id: user.id,
-                subscription: subscription
+                subscription: subscription,
+                updated_at: new Date().toISOString()
+            }, {
+                onConflict: 'subscription'
             })
 
         if (insertError) {

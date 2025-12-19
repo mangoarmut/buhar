@@ -1,5 +1,6 @@
 self.addEventListener('push', function (event) {
     if (event.data) {
+        console.log('[SW] Push Received:', event.data.text())
         const data = event.data.json()
         const options = {
             body: data.body,
