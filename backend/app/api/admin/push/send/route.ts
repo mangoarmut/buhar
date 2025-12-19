@@ -1,10 +1,17 @@
-import { createClient } from "@/lib/supabase/server"
+import { createClient } from "@supabase/supabase-js"
+import { createClient as createServerClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 import webpush from "web-push"
 
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!
 const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY!
 const VAPID_SUBJECT = process.env.VAPID_SUBJECT || "mailto:info@hlwlikit.com"
+
+// Service Role Client for bypassing RLS
+const supabaseAdmin = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+)
 
 webpush.setVapidDetails(
     VAPID_SUBJECT,
@@ -13,7 +20,7 @@ webpush.setVapidDetails(
 )
 
 export async function POST(request: Request) {
-    const supabase = await createClient()
+    const supabase = await createServerClient()
 
     // 1. Check if requester is admin
     const { data: { user } } = await supabase.auth.getUser()
@@ -35,7 +42,8 @@ export async function POST(request: Request) {
 
     try {
         // 3. Get user's subscriptions
-        const { data: subscriptions, error } = await supabase
+        // Use supabaseAdmin to bypass RLS policies
+        const { data: subscriptions, error } = await supabaseAdmin
             .from("push_subscriptions")
             .select("subscription")
             .eq("user_id", userId)
