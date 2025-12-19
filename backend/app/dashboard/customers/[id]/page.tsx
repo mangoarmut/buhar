@@ -251,7 +251,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
                         </Badge>
                       </TableCell>
                       <TableCell>{order.order_items?.length || 0} ürün</TableCell>
-                      <TableCell className="text-right font-medium">{formatCurrency(order.total_amount)}</TableCell>
+                      <TableCell className="text-right font-medium">{formatCurrency(order.total_amount || (order as any).total || 0)}</TableCell>
                       <TableCell>
                         <Button variant="ghost" size="sm" asChild>
                           <Link href={`/dashboard/orders/${order.id}`}>Detay</Link>
