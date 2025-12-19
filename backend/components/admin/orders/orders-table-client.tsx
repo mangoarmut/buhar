@@ -340,7 +340,7 @@ export function OrdersTableClient({
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Müşteri:</span>
                     <span className="text-card-foreground font-medium truncate ml-2 text-right">
-                      {order.customer_name || "—"}
+                      {order.customer ? `${order.customer.first_name} ${order.customer.last_name}` : "Misafir"}
                     </span>
                   </div>
                   <div className="flex justify-between">
@@ -510,10 +510,10 @@ export function OrdersTableClient({
                       {/* Customer */}
                       <div className="flex flex-col">
                         <span className="text-sm font-medium text-card-foreground truncate">
-                          {order.customer_name || order.customer?.name || "—"}
+                          {order.customer ? `${order.customer.first_name} ${order.customer.last_name}` : "Misafir"}
                         </span>
                         <span className="text-xs text-muted-foreground truncate">
-                          {order.customer_email || order.customer?.email || "—"}
+                          {order.customer?.email || "—"}
                         </span>
                       </div>
 
@@ -622,9 +622,9 @@ export function OrdersTableClient({
                               Müşteri Bilgileri
                             </div>
                             <div className="space-y-1 text-sm">
-                              <p className="text-card-foreground font-medium">{order.customer_name || "—"}</p>
-                              <p className="text-muted-foreground">{order.customer_email || "—"}</p>
-                              <p className="text-muted-foreground">{order.customer_phone || "—"}</p>
+                              <p className="text-card-foreground font-medium">{order.customer ? `${order.customer.first_name} ${order.customer.last_name}` : "—"}</p>
+                              <p className="text-muted-foreground">{order.customer?.email || "—"}</p>
+                              <p className="text-muted-foreground">{order.customer?.phone || "—"}</p>
                             </div>
                           </div>
 
@@ -666,7 +666,7 @@ export function OrdersTableClient({
                               </div>
                               <div className="flex justify-between">
                                 <span className="text-muted-foreground">Kargo:</span>
-                                <span className="text-card-foreground">{formatCurrency(order.shipping_amount || order.shipping_cost || 0)}</span>
+                                <span className="text-card-foreground">{formatCurrency(order.shipping_amount || 0)}</span>
                               </div>
                               {(order.discount_amount || 0) > 0 && (
                                 <div className="flex justify-between">
