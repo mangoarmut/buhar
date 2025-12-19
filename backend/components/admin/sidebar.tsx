@@ -90,24 +90,19 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   useEffect(() => {
     const init = async () => {
       // 1. Get User Role
-      const { data: { user }, error: authError } = await supabase.auth.getUser()
-      console.log("Sidebar Debug: User:", user, "Auth Error:", authError)
+      const { data: { user } } = await supabase.auth.getUser()
 
       if (user) {
-        const { data: profile, error: profileError } = await supabase
+        const { data: profile } = await supabase
           .from("profiles")
           .select("role")
           .eq("id", user.id)
           .single()
 
-        console.log("Sidebar Debug: Profile:", profile, "Profile Error:", profileError)
-
         if (profile?.role) {
           setUserRole(profile.role)
         } else {
-          // Fallback or potentially missing profile
-          console.warn("Sidebar Debug: No role found in profile, defaulting to customer")
-          setUserRole("customer") // Or keep null?
+          setUserRole("customer")
         }
       }
 

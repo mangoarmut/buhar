@@ -1,0 +1,36 @@
+name: hlw_admin
+description: "HLW Likit Admin Management System"
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  
+  # Supabase
+  supabase_flutter: ^2.0.0
+  
+  # State Management
+  provider: ^6.1.1
+  
+  # Icons & UI
+  lucide_icons: ^0.301.0
+  google_fonts: ^6.1.0
+  
+  # Navigation & Routing
+  go_router: ^12.1.3
+  
+  # Networking
+  http: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
