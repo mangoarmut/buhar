@@ -371,7 +371,7 @@ export function OrdersTableClient({
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Müşteri:</span>
                     <span className="text-card-foreground font-medium truncate ml-2 text-right">
-                      {order.customer ? `${order.customer.first_name} ${order.customer.last_name}` : "Misafir"}
+                      {order.customer ? `${order.customer.first_name} ${order.customer.last_name}` : (order.customer_name || "Misafir")}
                     </span>
                   </div>
                   <div className="flex justify-between">
