@@ -1,18 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'src/screens/dashboard_screen.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:provider/provider.dart';
+import 'src/auth_gate.dart';
+import 'src/screens/fuse_dashboard.dart';
+import 'src/screens/login_screen.dart';
+import 'src/theme/theme_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  // These will be filled from the existing environment
+  // Load environment variables
+  await dotenv.load(fileName: ".env");
+  
+  // Initialize Supabase with env variables
   await Supabase.initialize(
-    url: 'YOUR_SUPABASE_URL',
-    anonKey: 'YOUR_SUPABASE_ANON_KEY',
+    url: dotenv.env['SUPABASE_URL']!,
+    anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
   );
 
-  runApp(const MyApp());
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => ThemeProvider(),
+      child: const MyApp(),
+    ),
+  );
 }
 
 class MyApp extends StatelessWidget {
@@ -20,49 +33,23 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const primaryColor = Color(0xFF007AFF); // Vibrant Blue from screenshots
+    final themeProvider = Provider.of<ThemeProvider>(context);
     
     return MaterialApp(
       title: 'HLW Admin',
       debugShowCheckedModeBanner: false,
-      themeMode: ThemeMode.dark, // Default to dark as requested
-      // Light Theme
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.light,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: primaryColor,
-          primary: primaryColor,
-          surface: Colors.white,
-          background: const Color(0xFFF8FAFC),
-        ),
-        textTheme: GoogleFonts.interTextTheme(),
-        cardTheme: CardTheme(
-          elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          color: Colors.white,
-        ),
+      themeMode: themeProvider.themeMode,
+      theme: AppTheme.lightTheme.copyWith(
+        textTheme: GoogleFonts.interTextTheme(ThemeData.light().textTheme),
       ),
-      // Dark Theme (Screenshot Style)
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: primaryColor,
-          primary: primaryColor,
-          surface: const Color(0xFF1E293B), // Navy/Charcoal
-          background: const Color(0xFF0F172A), // Deep Navy
-        ),
+      darkTheme: AppTheme.darkTheme.copyWith(
         textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
-        cardTheme: CardTheme(
-          elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          color: const Color(0xFF1E293B),
-        ),
       ),
-      home: const DashboardScreen(),
+      home: const AuthGate(),
+      routes: {
+        '/login': (context) => const LoginScreen(),
+        '/dashboard': (context) => const FuseDashboard(),
+      },
     );
   }
 }
-
-

@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../repositories/repositories.dart';
+import '../models/models.dart';
+import 'orders_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -10,6 +14,64 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedIndex = 0;
+  
+  // Repositories
+  final _orderRepo = OrderRepository();
+  final _productRepo = ProductRepository();
+  final _customerRepo = CustomerRepository();
+  
+  // Stats
+  double _totalRevenue = 0;
+  int _activeOrders = 0;
+  int _lowStockCount = 0;
+  int _customerCount = 0;
+  List<Order> _recentOrders = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDashboardData();
+  }
+
+  Future<void> _loadDashboardData() async {
+    try {
+      final revenue = await _orderRepo.getTotalRevenue();
+      final activeOrders = await _orderRepo.getActiveCount();
+      final lowStock = await _productRepo.getLowStock();
+      final customerCount = await _customerRepo.getCount();
+      final recentOrders = await _orderRepo.getRecent(limit: 5);
+
+      if (mounted) {
+        setState(() {
+          _totalRevenue = revenue;
+          _activeOrders = activeOrders;
+          _lowStockCount = lowStock.length;
+          _customerCount = customerCount;
+          _recentOrders = recentOrders;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _handleLogout() async {
+    await Supabase.instance.client.auth.signOut();
+    if (mounted) {
+      Navigator.of(context).pushReplacementNamed('/login');
+    }
+  }
+
+  String _formatCurrency(double value) {
+    return '₺${value.toStringAsFixed(0).replaceAllMapped(
+      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]}.',
+    )}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -19,6 +81,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
           // Sidebar
           NavigationRail(
             extended: MediaQuery.of(context).size.width > 900,
+            leading: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Icon(LucideIcons.store, color: Colors.blue, size: 32),
+            ),
+            trailing: Expanded(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: IconButton(
+                    icon: const Icon(LucideIcons.logOut, color: Colors.red),
+                    tooltip: 'Çıkış Yap',
+                    onPressed: _handleLogout,
+                  ),
+                ),
+              ),
+            ),
             destinations: const [
               NavigationRailDestination(
                 icon: Icon(LucideIcons.layoutDashboard),
@@ -51,9 +130,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const VerticalDivider(thickness: 1, width: 1),
           // Main Content
           Expanded(
-            child: Container(
+            child: _selectedIndex == 2
+                ? const OrdersScreen()
+                : Container(
               color: Theme.of(context).colorScheme.background,
-              child: CustomScrollView(
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : RefreshIndicator(
+                      onRefresh: _loadDashboardData,
+                      child: CustomScrollView(
                 slivers: [
                   SliverAppBar(
                     floating: true,
@@ -68,7 +153,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ],
                     ),
                     actions: [
-                      _buildHeaderButton(LucideIcons.search),
+                      _buildHeaderButton(LucideIcons.refreshCw, onPressed: _loadDashboardData),
                       _buildHeaderButton(LucideIcons.bell),
                       const SizedBox(width: 8),
                       const CircleAvatar(
@@ -92,10 +177,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         childAspectRatio: 2.2,
                       ),
                       delegate: SliverChildListDelegate([
-                        _buildStatCard('TOPLAM SATIŞ', '₺24,500', LucideIcons.trendingUp, Colors.blue, '+12%'),
-                        _buildStatCard('AKTİF SİPARİŞLER', '15', LucideIcons.shoppingBag, Colors.orange, 'Canlı'),
-                        _buildStatCard('KRİTİK STOK', '12', LucideIcons.package, Colors.red, 'Dikkat'),
-                        _buildStatCard('MÜŞTERİ', '1,248', LucideIcons.users, Colors.green, '+82'),
+                        _buildStatCard('TOPLAM SATIŞ', _formatCurrency(_totalRevenue), LucideIcons.trendingUp, Colors.blue, 'Toplam'),
+                        _buildStatCard('AKTİF SİPARİŞLER', '$_activeOrders', LucideIcons.shoppingBag, Colors.orange, 'Canlı'),
+                        _buildStatCard('KRİTİK STOK', '$_lowStockCount', LucideIcons.package, Colors.red, _lowStockCount > 0 ? 'Dikkat' : 'OK'),
+                        _buildStatCard('MÜŞTERİ', '$_customerCount', LucideIcons.users, Colors.green, 'Toplam'),
                       ]),
                     ),
                   ),
@@ -114,9 +199,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ],
                           ),
                           const SizedBox(height: 16),
-                          _buildOrderListItem('Ahmet Yılmaz', '#1023', '2 dk önce', '₺450.00', 'Hazırlanıyor', Colors.orange),
-                          _buildOrderListItem('Elif Demir', '#1022', '15 dk önce', '₺1,290.00', 'Kargoda', Colors.blue),
-                          _buildOrderListItem('Can Yıldız', '#1021', '1 saat önce', '₺89.90', 'Tamamlandı', Colors.green),
+                          ..._recentOrders.map((order) => _buildOrderListItem(
+                            order.customerName,
+                            '#${order.orderNumber}',
+                            _formatTimeAgo(order.createdAt),
+                            _formatCurrency(order.total),
+                            order.statusLabel,
+                            _getStatusColor(order.status),
+                          )),
+                          if (_recentOrders.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.all(16),
+                              child: Text('Henüz sipariş yok', style: TextStyle(color: Colors.grey)),
+                            ),
                         ],
                       ),
                     ),
@@ -125,12 +220,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
           ),
+        ),
         ],
       ),
     );
   }
 
-  Widget _buildHeaderButton(IconData icon) {
+  Color _getStatusColor(String status) {
+    switch (status) {
+      case 'pending': return Colors.amber;
+      case 'confirmed': return Colors.blue;
+      case 'processing': return Colors.orange;
+      case 'shipped': return Colors.indigo;
+      case 'delivered': return Colors.teal;
+      case 'completed': return Colors.green;
+      case 'cancelled': return Colors.red;
+      default: return Colors.grey;
+    }
+  }
+
+  String _formatTimeAgo(DateTime? dateTime) {
+    if (dateTime == null) return '';
+    final diff = DateTime.now().difference(dateTime);
+    if (diff.inMinutes < 1) return 'Az önce';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} dk önce';
+    if (diff.inHours < 24) return '${diff.inHours} saat önce';
+    return '${diff.inDays} gün önce';
+  }
+
+  Widget _buildHeaderButton(IconData icon, {VoidCallback? onPressed}) {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: IconButton(
@@ -139,7 +257,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           backgroundColor: Theme.of(context).colorScheme.surface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
-        onPressed: () {},
+        onPressed: onPressed ?? () {},
       ),
     );
   }
@@ -164,7 +282,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   child: Icon(icon, color: color, size: 20),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, py: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
                     color: color.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(20),
@@ -217,7 +335,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Text(price, style: const TextStyle(fontWeight: FontWeight.bold)),
               Container(
                 margin: const EdgeInsets.only(top: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 8, py: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   color: statusColor.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(4),
