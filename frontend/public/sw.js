@@ -3,9 +3,12 @@ self.addEventListener('push', function (event) {
         const data = event.data.json()
         const options = {
             body: data.body,
-            icon: data.icon || '/icon-192x192.png',
-            badge: '/badge-72x72.png',
-            vibrate: [100, 50, 100],
+            icon: data.icon || '/android-chrome-192x192.png',
+            badge: '/android-chrome-192x192.png', // Use branding icon for badge
+            vibrate: [100, 50, 100, 50, 100],
+            requireInteraction: true, // Wait for user interaction
+            tag: 'order-update', // Group similar notifications
+            renotify: true, // Vibrate/Sound even if replacing old notification
             data: {
                 dateOfArrival: Date.now(),
                 primaryKey: '2',
