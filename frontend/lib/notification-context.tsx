@@ -45,7 +45,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
             if (!error && data) {
                 setNotifications(data)
-                setUnreadCount(data.filter((n) => !n.is_read).length)
+                setUnreadCount(data.filter((n: Notification) => !n.is_read).length)
             }
         } catch (error) {
             // Error fetching notifications
@@ -71,7 +71,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
         checkUser()
 
-        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: string, session: any) => {
             if (session?.user) {
                 setUserId(session.user.id)
                 fetchNotifications(session.user.id)
@@ -146,17 +146,6 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         }
     }, [userId, fetchNotifications])
 
-    // Auto-subscribe if permission is already granted
-    useEffect(() => {
-        if (!userId) return
-
-        if (typeof window !== 'undefined' && 'Notification' in window) {
-            if (Notification.permission === 'granted') {
-                subscribeToPush()
-            }
-        }
-    }, [userId, subscribeToPush])
-
     const subscribeToPush = useCallback(async () => {
         if (!userId) return
 
@@ -180,6 +169,19 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
             console.error('Failed to subscribe to push:', error)
         }
     }, [userId])
+
+    // Auto-subscribe if permission is already granted
+    useEffect(() => {
+        if (!userId) return
+
+        if (typeof window !== 'undefined' && 'Notification' in window) {
+            if (Notification.permission === 'granted') {
+                subscribeToPush()
+            }
+        }
+    }, [userId, subscribeToPush])
+
+
 
     return (
         <NotificationContext.Provider
