@@ -29,7 +29,7 @@ import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 
-interface OrderWithCustomer extends Order {
+interface OrderWithCustomer extends Omit<Order, 'customer'> {
   customer?: Customer | null
 }
 
