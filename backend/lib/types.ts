@@ -80,6 +80,7 @@ export interface Order {
   id: string
   order_number: string
   customer_id: string | null
+  user_id?: string | null
   status: "pending" | "processing" | "shipped" | "delivered" | "cancelled" | "refunded"
   payment_status: "pending" | "paid" | "failed" | "refunded"
   payment_method: string | null
