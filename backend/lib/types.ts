@@ -97,6 +97,10 @@ export interface Order {
   created_at: string
   updated_at: string
   customer?: Customer
+  // Denormalized fields for guest orders or history
+  customer_name?: string | null
+  customer_email?: string | null
+  customer_phone?: string | null
   items?: OrderItem[]
 }
 

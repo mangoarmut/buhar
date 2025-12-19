@@ -550,10 +550,10 @@ export function OrdersTableClient({
                       {/* Customer */}
                       <div className="flex flex-col">
                         <span className="text-sm font-medium text-card-foreground truncate">
-                          {order.customer ? `${order.customer.first_name} ${order.customer.last_name}` : "Misafir"}
+                          {order.customer ? `${order.customer.first_name} ${order.customer.last_name}` : (order.customer_name || "Misafir")}
                         </span>
                         <span className="text-xs text-muted-foreground truncate">
-                          {order.customer?.email || "—"}
+                          {order.customer?.email || order.customer_email || "—"}
                         </span>
                       </div>
 
@@ -674,9 +674,9 @@ export function OrdersTableClient({
                               Müşteri Bilgileri
                             </div>
                             <div className="space-y-1 text-sm">
-                              <p className="text-card-foreground font-medium">{order.customer ? `${order.customer.first_name} ${order.customer.last_name}` : "—"}</p>
-                              <p className="text-muted-foreground">{order.customer?.email || "—"}</p>
-                              <p className="text-muted-foreground">{order.customer?.phone || "—"}</p>
+                              <p className="text-card-foreground font-medium">{order.customer ? `${order.customer.first_name} ${order.customer.last_name}` : (order.customer_name || "—")}</p>
+                              <p className="text-muted-foreground">{order.customer?.email || order.customer_email || "—"}</p>
+                              <p className="text-muted-foreground">{order.customer?.phone || order.customer_phone || "—"}</p>
                             </div>
                           </div>
 
