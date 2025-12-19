@@ -37,7 +37,7 @@ export function NotificationsMenu() {
 
     if (!error && data) {
       setNotifications(data)
-      setUnreadCount(data.filter((n) => !n.is_read).length)
+      setUnreadCount(data.filter((n: Notification) => !n.is_read).length)
     }
     setIsLoading(false)
   }, [supabase])
