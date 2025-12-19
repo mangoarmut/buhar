@@ -33,10 +33,11 @@ async function getOrdersWithPagination(searchParams: SearchParams) {
   const from = (page - 1) * limit
   const to = from + limit - 1
 
-  // Build query - include order items via foreign key
+  // Build query - include order items and customer via foreign key
   let dbQuery = supabase.from("orders").select(
     `
       *,
+      customer:customers(first_name, last_name, email, phone),
       items:order_items!order_items_order_id_fkey(id, product_name, variant_name, quantity, unit_price, total_price)
     `,
     { count: "exact" },
