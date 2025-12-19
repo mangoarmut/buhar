@@ -21,10 +21,15 @@ export async function subscribeUserToPush() {
     const registration = await navigator.serviceWorker.ready
 
     try {
-        const subscription = await registration.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-        })
+        // First check if already subscribed
+        let subscription = await registration.pushManager.getSubscription()
+
+        if (!subscription) {
+            subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+            })
+        }
 
         console.log('Push Subscription:', JSON.stringify(subscription))
         return subscription
