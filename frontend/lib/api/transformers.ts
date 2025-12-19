@@ -26,7 +26,7 @@ export function transformProduct(dbProduct: DbProduct): Product {
         originalPrice: dbProduct.compare_price || undefined,
         category: dbProduct.category?.slug || "uncategorized",
         image: dbProduct.image_url || "/placeholder.jpg",
-        brand: "", // Supabase'de brand field yok, boş bırakıyoruz
+        brand: undefined, // Supabase'de brand field yok, boş bırakıyoruz
         inStock: (dbProduct.stock_quantity || 0) > 0,
         rating: 0, // Review sistemi sonra eklenebilir
         reviewCount: 0,

@@ -76,7 +76,7 @@ export default function HesabimPage() {
 
         getUser()
 
-        const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((event: any, session: any) => {
             setUser(session?.user ?? null)
             if (!session?.user) {
                 router.push('/giris')

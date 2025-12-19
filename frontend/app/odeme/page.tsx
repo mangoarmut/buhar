@@ -45,7 +45,7 @@ export default function CheckoutPage() {
   // Get current user for notifications and auto-fill email
   useEffect(() => {
     const supabase = createClient()
-    supabase.auth.getUser().then(({ data: { user } }) => {
+    supabase.auth.getUser().then(({ data: { user } }: { data: { user: any } }) => {
       if (user) {
         setUserId(user.id)
         setUserEmail(user.email || null)
