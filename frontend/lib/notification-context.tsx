@@ -146,6 +146,17 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         }
     }, [userId, fetchNotifications])
 
+    // Auto-subscribe if permission is already granted
+    useEffect(() => {
+        if (!userId) return
+
+        if (typeof window !== 'undefined' && 'Notification' in window) {
+            if (Notification.permission === 'granted') {
+                subscribeToPush()
+            }
+        }
+    }, [userId, subscribeToPush])
+
     const subscribeToPush = useCallback(async () => {
         if (!userId) return
 
