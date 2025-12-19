@@ -1,4 +1,4 @@
-name: Deploy Flutter Admin to Cloudflare Pages
+name: Deploy Flutter Admin to Firebase Hosting
 
 on:
   push:
@@ -36,9 +36,11 @@ jobs:
         working-directory: admin_flutter
         run: flutter build web --release --web-renderer canvaskit
 
-      - name: Deploy to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
+      - name: Deploy to Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy admin_flutter/build/web --project-name=hlw-admin --commit-dirty=true
+          repoToken: '${{ secrets.GITHUB_TOKEN }}'
+          firebaseServiceAccount: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}'
+          channelId: live
+          projectId: hlwlikit-admin
+          entryPoint: admin_flutter
