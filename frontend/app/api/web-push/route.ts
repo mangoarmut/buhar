@@ -12,6 +12,8 @@ export async function POST(request: Request) {
 
     try {
         const subscription = await request.json()
+        console.log("[Push Registration API] Received registration for user:", user.id)
+        console.log("[Push Registration API] Subscription body:", JSON.stringify(subscription))
 
         // Save to database
         // We assume a 'push_subscriptions' table exists
@@ -62,6 +64,7 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: insertError.message }, { status: 500 })
         }
 
+        console.log("[Push Registration API] Successfully saved/updated subscription")
         return NextResponse.json({ success: true })
     } catch (error) {
         console.error("Error processing subscription:", error)

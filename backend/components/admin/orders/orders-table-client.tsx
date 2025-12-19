@@ -21,7 +21,8 @@ import {
   User,
   MapPin,
   CreditCard,
-  Calendar
+  Calendar,
+  Send
 } from "lucide-react"
 import { CreateShipmentDialog } from "@/components/admin/orders/create-shipment-dialog"
 import Link from "next/link"
@@ -248,6 +249,36 @@ export function OrdersTableClient({
     }
   }
 
+  const handleTestPush = async (order: OrderWithCustomer) => {
+    if (!order.user_id) {
+      toast.error("Bağlı kullanıcı yok")
+      return
+    }
+
+    try {
+      const res = await fetch('/api/admin/push/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: order.user_id,
+          title: "Test Bildirimi",
+          message: "Bu bir manuel test bildirimidir.",
+          url: `/hesabim/siparisler/${order.id}`
+        })
+      })
+      const data = await res.json()
+      console.log('[Test Push Result]', data)
+      if (data.success) {
+        toast.success(`Test bildirimi gönderildi: ${data.sent} başarılı`)
+      } else {
+        toast.error(`Hata: ${data.message || 'Gönderilemedi'}`)
+      }
+    } catch (err) {
+      console.error('[Test Push Error]', err)
+      toast.error("Test bildirimi gönderilirken hata oluştu")
+    }
+  }
+
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("tr-TR", {
       style: "currency",
@@ -381,6 +412,15 @@ export function OrdersTableClient({
                       <Eye className="h-4 w-4 mr-1" />
                       Görüntüle
                     </Link>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex-none px-2"
+                    onClick={() => handleTestPush(order)}
+                    title="Test Bildirimi Gönder"
+                  >
+                    <Send className="h-4 w-4" />
                   </Button>
                 </div>
 
@@ -555,6 +595,18 @@ export function OrdersTableClient({
                           <Link href={`/dashboard/orders/${order.id}`}>
                             <Eye className="h-4 w-4 text-muted-foreground hover:text-foreground" />
                           </Link>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 hover:bg-muted"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleTestPush(order)
+                          }}
+                          title="Test Bildirimi Gönder"
+                        >
+                          <Send className="h-4 w-4 text-muted-foreground hover:text-primary" />
                         </Button>
                         <Button
                           variant="ghost"
