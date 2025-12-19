@@ -206,7 +206,7 @@ export function Header() {
                         <span className="font-medium text-foreground">{product.name}</span>
                         <span className="text-xs text-muted-foreground">
                           {product.brand?.name ? `${product.brand.name} • ` : ''}
-                          {typeof product.category === 'string' ? product.category : product.category?.name}
+                          {product.category}
                         </span>
                       </div>
                       <span className="text-sm font-bold text-primary">₺{product.price}</span>
