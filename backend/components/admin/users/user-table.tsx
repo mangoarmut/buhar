@@ -15,6 +15,7 @@ import { Edit2, Shield, Store } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { EditUserDialog } from "./edit-user-dialog"
 import { NewUserDialog } from "./new-user-dialog"
+import { useRouter } from "next/navigation"
 
 interface UserTableProps {
     users: ProfileData[]
