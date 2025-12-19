@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Edit2, Shield, Store } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { EditUserDialog } from "./edit-user-dialog"
-import { useRouter } from "next/navigation"
+import { NewUserDialog } from "./new-user-dialog"
 
 interface UserTableProps {
     users: ProfileData[]
@@ -48,6 +48,10 @@ export function UserTable({ users, stores }: UserTableProps) {
 
     return (
         <div>
+            <div className="flex justify-end mb-4">
+                <NewUserDialog stores={stores} onSuccess={() => router.refresh()} />
+            </div>
+
             <div className="rounded-md border">
                 <Table>
                     <TableHeader>

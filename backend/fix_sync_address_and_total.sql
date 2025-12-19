@@ -1,4 +1,4 @@
--- 1. Update Sync Trigger to include Address
+-- 1. Update Sync Trigger to include Address (Future Orders)
 CREATE OR REPLACE FUNCTION public.sync_order_to_customer()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -16,7 +16,7 @@ BEGIN
           END, ''), last_name),
       -- Sync Shipping Address
       shipping_address = COALESCE(NEW.shipping_address, shipping_address),
-      -- Attempt to sync Billing Address (if it's same as shipping or just use shipping for now as fallback)
+      -- Attempt to sync Billing Address
       billing_address = COALESCE(billing_address, NEW.shipping_address)
     WHERE id = NEW.customer_id;
   END IF;
@@ -24,18 +24,25 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
--- 2. Data Repair: Fix Total Amount (NaN issue source)
--- If total_amount is 0 or NULL, but 'total' (if exists in json or column) has value, try to fix it.
--- Since we are not sure if 'total' column exists, we can try to rely on 'subtotal' + 'shipping_cost' etc if needed.
--- But the simplest fix for display is in Frontend.
--- However, let's try to ensure total_amount is populated for consistency if 'total' exists.
+-- 2. Backfill Addresses for Existing Customers (Past Orders)
+-- This takes the address from the customer's LATEST order and saves it to their profile if they have none.
+UPDATE public.customers c
+SET
+  shipping_address = COALESCE(c.shipping_address, o.shipping_address),
+  billing_address = COALESCE(c.billing_address, o.shipping_address)
+FROM (
+  SELECT DISTINCT ON (customer_id) customer_id, shipping_address
+  FROM public.orders
+  WHERE customer_id IS NOT NULL 
+    AND shipping_address IS NOT NULL
+  ORDER BY customer_id, created_at DESC
+) o
+WHERE c.id = o.customer_id
+  AND (c.shipping_address IS NULL OR c.billing_address IS NULL);
 
-DO $$
-BEGIN
-  -- Check if 'total' column exists (it seemed to be used in frontend inserts)
-  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='orders' AND column_name='total') THEN
-    UPDATE public.orders
-    SET total_amount = total
-    WHERE (total_amount IS NULL OR total_amount = 0) AND total IS NOT NULL;
-  END IF;
-END $$;
+-- 3. Trigger Refresh
+DROP TRIGGER IF EXISTS trigger_sync_order_to_customer ON public.orders;
+CREATE TRIGGER trigger_sync_order_to_customer
+  AFTER INSERT ON public.orders
+  FOR EACH ROW
+  EXECUTE FUNCTION public.sync_order_to_customer();

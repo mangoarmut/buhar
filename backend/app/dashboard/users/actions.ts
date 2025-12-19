@@ -79,3 +79,69 @@ export async function updateProfile(userId: string, updates: { role: string; ass
     revalidatePath("/dashboard/users")
     return { success: true }
 }
+
+export async function createUser(data: any) {
+    const supabase = await createClient()
+
+    // Verify Super Admin
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { success: false, error: "Unauthorized" }
+
+    const { data: currentUserProfile } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .single()
+
+    if (currentUserProfile?.role !== "super_admin") {
+        return { success: false, error: "Permission denied" }
+    }
+
+    // We need SERVICE_ROLE client to create users without email verification
+    const { createClient: createServiceClient } = require("@supabase/supabase-js")
+    const supabaseAdmin = createServiceClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_ROLE_KEY!,
+        {
+            auth: {
+                autoRefreshToken: false,
+                persistSession: false
+            }
+        }
+    )
+
+    // 1. Create User in Auth
+    const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
+        email: data.email,
+        password: data.password,
+        email_confirm: true,
+        user_metadata: {
+            first_name: data.first_name,
+            last_name: data.last_name
+        }
+    })
+
+    if (createError) return { success: false, error: createError.message }
+    if (!newUser.user) return { success: false, error: "User creation failed" }
+
+    // 2. Create Profile (with Role)
+    // Note: The trigger 'handle_new_user' might run automatically, 
+    // but we need to ensure the ROLE is set correctly.
+    // So we'll update it explicitly.
+
+    const { error: profileError } = await supabaseAdmin
+        .from("profiles")
+        .upsert({
+            id: newUser.user.id,
+            email: data.email,
+            first_name: data.first_name,
+            last_name: data.last_name,
+            role: data.role,
+            assigned_store_id: data.assigned_store_id === "global" ? null : data.assigned_store_id
+        })
+
+    if (profileError) return { success: false, error: profileError.message }
+
+    revalidatePath("/dashboard/users")
+    return { success: true }
+}

@@ -90,14 +90,25 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   useEffect(() => {
     const init = async () => {
       // 1. Get User Role
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user }, error: authError } = await supabase.auth.getUser()
+      console.log("Sidebar Debug: User:", user, "Auth Error:", authError)
+
       if (user) {
-        const { data: profile } = await supabase
+        const { data: profile, error: profileError } = await supabase
           .from("profiles")
           .select("role")
           .eq("id", user.id)
           .single()
-        setUserRole(profile?.role || "customer")
+
+        console.log("Sidebar Debug: Profile:", profile, "Profile Error:", profileError)
+
+        if (profile?.role) {
+          setUserRole(profile.role)
+        } else {
+          // Fallback or potentially missing profile
+          console.warn("Sidebar Debug: No role found in profile, defaulting to customer")
+          setUserRole("customer") // Or keep null?
+        }
       }
 
       // 2. Get Site Name
@@ -210,6 +221,12 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           {/* Navigation */}
           {/* Navigation */}
           <nav className="flex-1 space-y-1 overflow-y-auto p-4">
+            {filteredMenuItems.length === 0 && userRole && (
+              <div className="p-4 text-sm text-yellow-600 bg-yellow-50 dark:bg-yellow-900/20 rounded-md border border-yellow-200 dark:border-yellow-900">
+                <p className="font-semibold mb-1">Yetki Kısıtlı</p>
+                <p>Menüye erişim izniniz bulunmuyor (Rol: {userRole}). Lütfen yönetici ile iletişime geçin.</p>
+              </div>
+            )}
             {filteredMenuItems.map((item) => (
               <div key={item.href} className="mb-2">
                 {item.children ? (
