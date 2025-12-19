@@ -156,14 +156,19 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
             if (subscription) {
                 // Save to server
-                await fetch('/api/web-push/route', { // Note: path matches file location
+                const response = await fetch('/api/web-push/route', { // Note: path matches file location
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                     },
                     body: JSON.stringify(subscription),
                 })
-                console.log('Push subscription saved to server')
+
+                if (response.ok) {
+                    console.log('Push subscription saved to server')
+                } else {
+                    console.error('Failed to save subscription to server:', await response.text())
+                }
             }
         } catch (error) {
             console.error('Failed to subscribe to push:', error)
