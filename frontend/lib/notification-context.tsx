@@ -156,7 +156,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
             if (subscription) {
                 // Save to server
-                const response = await fetch('/api/web-push/route', { // Note: path matches file location
+                const response = await fetch('/api/web-push', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
