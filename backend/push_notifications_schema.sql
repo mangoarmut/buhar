@@ -4,6 +4,7 @@ create table if not exists public.push_subscriptions (
   user_id uuid not null references auth.users(id) on delete cascade,
   subscription jsonb not null,
   created_at timestamp with time zone not null default now(),
+  updated_at timestamp with time zone default now(),
   constraint push_subscriptions_pkey primary key (id),
   constraint push_subscriptions_subscription_key unique (subscription)
 );
