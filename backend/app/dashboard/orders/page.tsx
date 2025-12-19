@@ -77,9 +77,12 @@ async function getOrdersWithPagination(searchParams: SearchParams) {
       .in('id', userIds)
 
     if (customers) {
+      console.log(`[Orders Page] Fetched ${customers.length} customers successfully.`)
       customers.forEach(c => {
         customersMap[c.id] = c
       })
+    } else {
+      console.log(`[Orders Page] No customers found for the provided IDs.`)
     }
   }
 
