@@ -506,11 +506,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: Colors.grey.shade200),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    runSpacing: 12,
                     children: [
                       // Status Dropdown
                       Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           const Text('Durumu Güncelle: ', style: TextStyle(fontWeight: FontWeight.w500)),
                           const SizedBox(width: 12),
@@ -544,6 +547,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       
                       // Actions
                       Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           if (order.status != 'cancelled' && order.status != 'completed')
                           ElevatedButton.icon(

@@ -1,18 +1,4 @@
 #!/bin/bash
-
-# Check if .env file exists
-if [ ! -f .env ]; then
-    echo "❌ .env file not found!"
-    exit 1
-fi
-
-echo "🚀 Başlatılıyor: Flutter Admin (Local)"
-echo "🔧 .env dosyası okunuyor..."
-
-# Read .env file and export variables
-export $(grep -v '^#' .env | xargs)
-
-# Run flutter with dart-define
 flutter run -d chrome \
-  --dart-define=SUPABASE_URL=$SUPABASE_URL \
-  --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
+  --dart-define=SUPABASE_URL=http://127.0.0.1:54321 \
+  --dart-define=SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0

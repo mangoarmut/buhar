@@ -38,3 +38,7 @@ coverage/
 *.tsbuildinfo
 .vercel
 .env*.local
+
+# Local Development
+supabase_data/
+prod_dump.sql
