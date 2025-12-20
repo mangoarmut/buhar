@@ -19,10 +19,20 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { ArrowLeft, Truck, Shield, Lock, CheckCircle2, Building2, Wallet, Loader2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 
+interface PaymentMethod {
+  id: string
+  title: string
+  description: string
+  additional_fee: number
+  details: any
+}
+
 export default function CheckoutPage() {
   const router = useRouter()
   const { items, totalPrice, clearCart } = useCart()
-  const [paymentMethod, setPaymentMethod] = useState("bank-transfer")
+  const [paymentMethod, setPaymentMethod] = useState("")
+  const [availableMethods, setAvailableMethods] = useState<PaymentMethod[]>([])
+  const [isLoadingMethods, setIsLoadingMethods] = useState(true)
   const [isProcessing, setIsProcessing] = useState(false)
   const [isComplete, setIsComplete] = useState(false)
   const [orderNumber, setOrderNumber] = useState("")
@@ -42,15 +52,16 @@ export default function CheckoutPage() {
     customerNote: "",
   })
 
-  // Get current user for notifications and auto-fill email
+  // Fetch payment methods and user data
   useEffect(() => {
     const supabase = createClient()
+
+    // Fetch user
     supabase.auth.getUser().then(({ data: { user } }: { data: { user: any } }) => {
       if (user) {
         setUserId(user.id)
         setUserEmail(user.email || null)
 
-        // Auto-fill form with user data
         const fullName = user.user_metadata?.full_name || user.user_metadata?.name || ""
         const nameParts = fullName.split(" ")
         const firstName = nameParts[0] || ""
@@ -64,6 +75,33 @@ export default function CheckoutPage() {
         }))
       }
     })
+
+    // Fetch Payment Methods
+    const fetchMethods = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('payment_methods')
+          .select('*')
+          .eq('is_active', true)
+          .order('id') // cod, eft (alphabetical or add sort_order later)
+
+        if (error) throw error
+        if (data) {
+          setAvailableMethods(data)
+          // Select first method by default if available
+          if (data.length > 0) {
+            setPaymentMethod(data[0].id)
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching payment methods:', err)
+        // Fallback? Or just show empty
+      } finally {
+        setIsLoadingMethods(false)
+      }
+    }
+
+    fetchMethods()
   }, [])
 
   // Scroll to top when order is complete
@@ -73,8 +111,9 @@ export default function CheckoutPage() {
     }
   }, [isComplete])
 
+  const selectedMethodObj = availableMethods.find(m => m.id === paymentMethod)
   const shippingCost = totalPrice >= 500 ? 0 : 29.9
-  const codFee = paymentMethod === "cash-on-delivery" ? 10 : 0
+  const codFee = selectedMethodObj?.additional_fee || 0
   const grandTotal = totalPrice + shippingCost + codFee
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -88,6 +127,12 @@ export default function CheckoutPage() {
     e.preventDefault()
     setIsProcessing(true)
     setError("")
+
+    if (!paymentMethod) {
+      setError("Lütfen bir ödeme yöntemi seçin.")
+      setIsProcessing(false)
+      return
+    }
 
     try {
       const response = await fetch("/api/orders", {
@@ -112,7 +157,6 @@ export default function CheckoutPage() {
         throw new Error(data.error || "Sipariş oluşturulurken bir hata oluştu")
       }
 
-      // Note: Order notifications are handled via Supabase notifications table, not email
       setOrderNumber(data.orderNumber || data.orderId)
       setIsComplete(true)
       clearCart()
@@ -151,6 +195,9 @@ export default function CheckoutPage() {
   }
 
   if (isComplete) {
+    const isBankTransfer = paymentMethod === 'eft';
+    const bankDetails = selectedMethodObj?.details || {};
+
     return (
       <div className="flex min-h-screen flex-col">
         <Header />
@@ -168,19 +215,21 @@ export default function CheckoutPage() {
                 <p className="text-sm text-muted-foreground">Sipariş Numarası</p>
                 <p className="text-2xl font-bold text-primary">#{orderNumber}</p>
               </div>
-              {paymentMethod === "bank-transfer" && (
+
+              {isBankTransfer && (
                 <div className="bg-secondary rounded-lg p-4 mb-6 text-left">
                   <p className="font-medium text-foreground mb-2">Havale Bilgileri</p>
                   <div className="text-sm text-muted-foreground space-y-1">
-                    <p>Banka: Hallowen Bank</p>
-                    <p>IBAN: TR00 0000 0000 0000 0000 0000 00</p>
-                    <p>Hesap Sahibi: Hallowen Ltd. Şti.</p>
+                    <p>Banka: {bankDetails.bank_name || 'Hallowen Bank'}</p>
+                    <p>IBAN: {bankDetails.iban || 'TR00 ...'}</p>
+                    <p>Hesap Sahibi: {bankDetails.account_holder || 'Hallowen Ltd. Şti.'}</p>
                     <p className="text-primary font-medium mt-2">
                       Açıklama kısmına sipariş numaranızı yazmayı unutmayın!
                     </p>
                   </div>
                 </div>
               )}
+
               <p className="text-sm text-muted-foreground mb-6">Sipariş detayları e-posta adresinize gönderildi.</p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Button asChild variant="outline">
@@ -343,40 +392,47 @@ export default function CheckoutPage() {
                     <Building2 className="h-5 w-5 text-primary" />
                     Ödeme Yöntemi
                   </h2>
-                  <RadioGroup value={paymentMethod} onValueChange={setPaymentMethod} className="space-y-3">
-                    <div
-                      className={`flex items-center gap-3 p-4 rounded-lg border ${paymentMethod === "bank-transfer" ? "border-primary bg-primary/5" : "border-border"}`}
-                    >
-                      <RadioGroupItem value="bank-transfer" id="bank-transfer" />
-                      <Label htmlFor="bank-transfer" className="flex-1 flex items-center gap-3 cursor-pointer">
-                        <Building2 className="h-5 w-5" />
-                        <div>
-                          <p className="font-medium">Havale / EFT</p>
-                          <p className="text-xs text-muted-foreground">Banka havalesi ile ödeme</p>
-                        </div>
-                      </Label>
-                    </div>
-                    <div
-                      className={`flex items-center gap-3 p-4 rounded-lg border ${paymentMethod === "cash-on-delivery" ? "border-primary bg-primary/5" : "border-border"}`}
-                    >
-                      <RadioGroupItem value="cash-on-delivery" id="cash-on-delivery" />
-                      <Label htmlFor="cash-on-delivery" className="flex-1 flex items-center gap-3 cursor-pointer">
-                        <Wallet className="h-5 w-5" />
-                        <div>
-                          <p className="font-medium">Kapıda Ödeme</p>
-                          <p className="text-xs text-muted-foreground">+10 TL hizmet bedeli</p>
-                        </div>
-                      </Label>
-                    </div>
-                  </RadioGroup>
 
-                  {paymentMethod === "bank-transfer" && (
+                  {isLoadingMethods ? (
+                    <div className="text-center py-8">
+                      <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
+                      <p className="text-sm text-muted-foreground mt-2">Ödeme yöntemleri yükleniyor...</p>
+                    </div>
+                  ) : (
+                    <RadioGroup value={paymentMethod} onValueChange={setPaymentMethod} className="space-y-3">
+                      {availableMethods.map((method) => (
+                        <div
+                          key={method.id}
+                          className={`flex items-center gap-3 p-4 rounded-lg border ${paymentMethod === method.id ? "border-primary bg-primary/5" : "border-border"}`}
+                        >
+                          <RadioGroupItem value={method.id} id={method.id} />
+                          <Label htmlFor={method.id} className="flex-1 flex items-center gap-3 cursor-pointer">
+                            {method.id === 'cod' ? <Wallet className="h-5 w-5" /> : <Building2 className="h-5 w-5" />}
+                            <div>
+                              <p className="font-medium">{method.title}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {method.description || (method.additional_fee > 0 ? `+${method.additional_fee} TL hizmet bedeli` : "")}
+                              </p>
+                            </div>
+                            {method.additional_fee > 0 && (
+                              <div className="text-xs font-semibold bg-accent px-2 py-1 rounded">
+                                +{method.additional_fee} TL
+                              </div>
+                            )}
+                          </Label>
+                        </div>
+                      ))}
+                    </RadioGroup>
+                  )}
+
+                  {/* Show Bank Details if EFT select AND fetched */}
+                  {paymentMethod === "eft" && selectedMethodObj?.details && (
                     <div className="mt-6 p-4 rounded-lg bg-secondary">
                       <p className="font-medium text-foreground mb-2">Banka Hesap Bilgileri</p>
                       <div className="text-sm text-muted-foreground space-y-1">
-                        <p>Banka: Hallowen Bank</p>
-                        <p>IBAN: TR00 0000 0000 0000 0000 0000 00</p>
-                        <p>Hesap Sahibi: Hallowen Ltd. Şti.</p>
+                        <p>Banka: {selectedMethodObj.details.bank_name || 'Belirtilmemiş'}</p>
+                        <p>IBAN: {selectedMethodObj.details.iban || 'TR...'}</p>
+                        <p>Hesap Sahibi: {selectedMethodObj.details.account_holder || 'Firma'}</p>
                       </div>
                     </div>
                   )}
@@ -433,10 +489,10 @@ export default function CheckoutPage() {
                         {shippingCost === 0 ? "Ücretsiz" : `${shippingCost.toFixed(2)} TL`}
                       </span>
                     </div>
-                    {paymentMethod === "cash-on-delivery" && (
+                    {codFee > 0 && (
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">Kapıda Ödeme</span>
-                        <span className="text-foreground">10.00 TL</span>
+                        <span className="text-foreground">{codFee.toFixed(2)} TL</span>
                       </div>
                     )}
                   </div>
@@ -452,7 +508,7 @@ export default function CheckoutPage() {
                     type="submit"
                     className="w-full mt-6 bg-primary text-primary-foreground hover:bg-primary/90"
                     size="lg"
-                    disabled={isProcessing}
+                    disabled={isProcessing || isLoadingMethods || !paymentMethod}
                   >
                     {isProcessing ? (
                       <>

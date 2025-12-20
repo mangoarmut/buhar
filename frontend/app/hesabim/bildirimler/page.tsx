@@ -21,6 +21,7 @@ import {
     X
 } from 'lucide-react'
 import { AccountSidebar } from '@/components/account-sidebar'
+import { PushToggle } from '@/components/pwa/push-toggle'
 
 interface Notification {
     id: string
@@ -157,12 +158,15 @@ export default function BildirimlerPage() {
                             <div className="bg-card rounded-lg border border-border p-6">
                                 <div className="flex items-center justify-between mb-6">
                                     <h1 className="text-2xl font-bold">Bildirimler</h1>
-                                    {notifications.some(n => !n.is_read) && (
-                                        <Button variant="outline" size="sm" onClick={() => markAllAsRead()}>
-                                            <Check className="h-4 w-4 mr-2" />
-                                            Tümünü Okundu İşaretle
-                                        </Button>
-                                    )}
+                                    <div className="flex items-center gap-4">
+                                        <PushToggle />
+                                        {notifications.some(n => !n.is_read) && (
+                                            <Button variant="outline" size="sm" onClick={() => markAllAsRead()}>
+                                                <Check className="h-4 w-4 mr-2" />
+                                                Tümünü Okundu İşaretle
+                                            </Button>
+                                        )}
+                                    </div>
                                 </div>
 
                                 {notifications.length === 0 ? (

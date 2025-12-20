@@ -7,7 +7,7 @@ class CustomerRepository {
   /// Get paginated customers
   Future<List<Customer>> getCustomers({
     int page = 1,
-    int limit = 20,
+    int limit = 10,
     String? search,
     String orderBy = 'created_at',
     bool ascending = false,

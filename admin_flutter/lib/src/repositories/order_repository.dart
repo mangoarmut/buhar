@@ -7,7 +7,7 @@ class OrderRepository {
   /// Get paginated orders with items
   Future<List<Order>> getOrders({
     int page = 1,
-    int limit = 20,
+    int limit = 10,
     String? status,
     String? search,
     String orderBy = 'created_at',
@@ -93,6 +93,24 @@ class OrderRepository {
     }).eq('id', id);
   }
 
+  /// Update order notes
+  Future<void> updateNotes(String id, String? notes) async {
+    await _client.from('orders').update({
+      'notes': notes,
+      'updated_at': DateTime.now().toIso8601String(),
+    }).eq('id', id);
+  }
+
+  /// Update shipping details
+  Future<void> updateShipping(String id, String? company, String? trackingNumber) async {
+    await _client.from('orders').update({
+      'shipping_company': company,
+      'tracking_number': trackingNumber,
+      'status': 'shipped', // Automatically mark as shipped if tracking is entered
+      'updated_at': DateTime.now().toIso8601String(),
+    }).eq('id', id);
+  }
+
   /// Get total revenue
   Future<double> getTotalRevenue() async {
     final response = await _client
@@ -106,5 +124,78 @@ class OrderRepository {
       total += (row['total'] as num).toDouble();
     }
     return total;
+  }
+  /// Get daily sales for the last [days] days
+  Future<List<Map<String, dynamic>>> getDailySales({int days = 7}) async {
+    final startDate = DateTime.now().subtract(Duration(days: days));
+    
+    final response = await _client
+        .from('orders')
+        .select('total, created_at')
+        .gte('created_at', startDate.toIso8601String())
+        .neq('status', 'cancelled')
+        .neq('status', 'refunded')
+        .order('created_at');
+
+    // Group by date
+    final Map<String, double> dailyTotals = {};
+    
+    // Initialize with 0 for all days
+    for (int i = 0; i < days; i++) {
+      final date = DateTime.now().subtract(Duration(days: i));
+      final dateKey = "${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}";
+      dailyTotals[dateKey] = 0.0;
+    }
+
+    for (final row in response as List) {
+      final createdAt = DateTime.parse(row['created_at']);
+      final dateKey = "${createdAt.year}-${createdAt.month.toString().padLeft(2, '0')}-${createdAt.day.toString().padLeft(2, '0')}";
+      final total = (row['total'] as num).toDouble();
+      
+      if (dailyTotals.containsKey(dateKey)) {
+        dailyTotals[dateKey] = (dailyTotals[dateKey] ?? 0) + total;
+      }
+    }
+
+    // Convert to list for chart
+    return dailyTotals.entries.map((e) => {
+      'date': e.key,
+      'total': e.value,
+    }).toList()
+      ..sort((a, b) => (a['date'] as String).compareTo(b['date'] as String));
+  }
+
+  /// Get top selling products (calculated from last 100 orders)
+  Future<List<Map<String, dynamic>>> getTopSellingProducts({int limit = 5}) async {
+    // Fetch last 100 orders with items
+    final response = await _client
+        .from('orders')
+        .select('order_items(product_name, quantity, total_price)')
+        .order('created_at', ascending: false)
+        .limit(100);
+
+    final Map<String, int> productSales = {};
+    final Map<String, double> productRevenue = {};
+
+    for (final order in response as List) {
+      final items = order['order_items'] as List;
+      for (final item in items) {
+        final name = item['product_name'] as String;
+        final qty = item['quantity'] as int;
+        final rev = (item['total_price'] as num).toDouble();
+
+        productSales[name] = (productSales[name] ?? 0) + qty;
+        productRevenue[name] = (productRevenue[name] ?? 0) + rev;
+      }
+    }
+
+    final sorted = productSales.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+
+    return sorted.take(limit).map((e) => {
+      'name': e.key,
+      'quantity': e.value,
+      'revenue': productRevenue[e.key] ?? 0,
+    }).toList();
   }
 }

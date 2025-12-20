@@ -12,18 +12,22 @@ create table if not exists public.push_subscriptions (
 -- RLS Policies
 alter table public.push_subscriptions enable row level security;
 
+drop policy if exists "Users can insert their own subscriptions" on public.push_subscriptions;
 create policy "Users can insert their own subscriptions"
   on public.push_subscriptions for insert
   with check (auth.uid() = user_id);
 
+drop policy if exists "Users can read their own subscriptions" on public.push_subscriptions;
 create policy "Users can read their own subscriptions"
   on public.push_subscriptions for select
   using (auth.uid() = user_id);
 
+drop policy if exists "Users can delete their own subscriptions" on public.push_subscriptions;
 create policy "Users can delete their own subscriptions"
   on public.push_subscriptions for delete
   using (auth.uid() = user_id);
 
+drop policy if exists "Users can update their own subscriptions" on public.push_subscriptions;
 create policy "Users can update their own subscriptions"
   on public.push_subscriptions for update
   using (auth.uid() = user_id)

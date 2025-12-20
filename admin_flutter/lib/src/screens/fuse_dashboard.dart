@@ -4,12 +4,19 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../widgets/widgets.dart';
 import '../repositories/repositories.dart';
 import '../models/models.dart';
+import '../theme/theme_provider.dart';
 import 'orders_screen.dart';
 import 'products_screen.dart';
 import 'customers_screen.dart';
 import 'users_screen.dart';
 import 'stock_screen.dart';
 import 'settings_screen.dart';
+import 'analytics_screen.dart';
+import 'messages_screen.dart';
+import 'notifications_screen.dart';
+import 'brands_screen.dart';
+import 'categories_screen.dart';
+import 'payment_settings_screen.dart';
 
 class FuseDashboard extends StatefulWidget {
   const FuseDashboard({super.key});
@@ -84,43 +91,91 @@ class _FuseDashboardState extends State<FuseDashboard> {
     final user = Supabase.instance.client.auth.currentUser;
     final userName = user?.userMetadata?['first_name'] ?? 'Admin';
 
-    return Scaffold(
-      body: Row(
-        children: [
-          // Fuse Sidebar
-          FuseSidebar(
-            selectedIndex: _selectedIndex,
-            onItemSelected: (index) => setState(() => _selectedIndex = index),
-            onLogout: _handleLogout,
-          ),
-          
-          // Main Content
-          Expanded(
-            child: Container(
-              color: const Color(0xFFF8FAFC), // Light gray background
-              child: _buildContent(userName),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isDesktop = constraints.maxWidth >= 900;
+
+        if (isDesktop) {
+          // Desktop Layout: Permanent Sidebar
+          return Scaffold(
+            body: Row(
+              children: [
+                FuseSidebar(
+                  selectedIndex: _selectedIndex,
+                  onItemSelected: (index) => setState(() => _selectedIndex = index),
+                  onLogout: _handleLogout,
+                ),
+                Expanded(
+                  child: Container(
+                    child: SelectionArea(child: _buildContent(userName)),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
+          );
+        } else {
+          // Mobile Layout: Drawer + AppBar
+          return Scaffold(
+            appBar: AppBar(
+              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+              elevation: 0,
+              iconTheme: IconThemeData(color: AppColors.primary),
+              title: Text(
+                'HLW Admin',
+                style: TextStyle(
+                  color: Theme.of(context).textTheme.bodyLarge?.color,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
+              ),
+              centerTitle: true,
+            ),
+            drawer: Drawer(
+              width: 280,
+              backgroundColor: AppColors.darkSidebar,
+              child: FuseSidebar(
+                selectedIndex: _selectedIndex,
+                onItemSelected: (index) {
+                  setState(() => _selectedIndex = index);
+                  Navigator.pop(context); // Close drawer on selection
+                },
+                onLogout: _handleLogout,
+              ),
+            ),
+            body: SelectionArea(child: _buildContent(userName)),
+          );
+        }
+      },
     );
   }
 
   Widget _buildContent(String userName) {
     // Route based on selected index
     switch (_selectedIndex) {
+      case 1: // Analitik
+        return const AnalyticsScreen();
       case 2: // Siparişler
         return const OrdersScreen();
       case 3: // Ürünler
         return const ProductsScreen();
+      case 10: // Markalar
+        return const BrandsScreen();
+      case 11: // Kategoriler
+        return const CategoriesScreen();
       case 4: // Müşteriler
         return const CustomersScreen();
       case 5: // Stok
         return const StockScreen();
       case 6: // Mağaza Ayarları
         return const SettingsScreen();
+      case 12: // Ödeme Ayarları
+        return const PaymentSettingsScreen();
       case 7: // Kullanıcılar
         return const UsersScreen();
+      case 8: // Bildirimler
+        return const NotificationsScreen();
+      case 9: // Mesajlar
+        return const MessagesScreen();
       case 0: // Dashboard
       default:
         return _buildDashboardContent(userName);
@@ -146,21 +201,32 @@ class _FuseDashboardState extends State<FuseDashboard> {
                   const SizedBox(height: 32),
 
                   // Quick Actions & Recent Orders
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Quick Actions
-                      Expanded(
-                        flex: 1,
-                        child: _buildQuickActions(),
-                      ),
-                      const SizedBox(width: 24),
-                      // Recent Orders
-                      Expanded(
-                        flex: 2,
-                        child: _buildRecentOrdersCard(),
-                      ),
-                    ],
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      if (constraints.maxWidth < 900) {
+                        return Column(
+                          children: [
+                            _buildQuickActions(),
+                            const SizedBox(height: 24),
+                            _buildRecentOrdersCard(),
+                          ],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 1,
+                            child: _buildQuickActions(),
+                          ),
+                          const SizedBox(width: 24),
+                          Expanded(
+                            flex: 2,
+                            child: _buildRecentOrdersCard(),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ],
               ),
@@ -169,44 +235,92 @@ class _FuseDashboardState extends State<FuseDashboard> {
   }
 
   Widget _buildWelcomeHeader(String userName) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Column(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isSmallScreen = constraints.maxWidth < 800;
+        
+        return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Hoşgeldin, $userName! 👋',
-              style: const TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1E293B),
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Hoşgeldin, $userName! 👋',
+                        style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF1E293B),
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '${_activeOrders} aktif sipariş ve ${_recentOrders.length} yeni güncelleme var',
+                        style: TextStyle(
+                          color: Colors.grey.shade600,
+                          fontSize: 15,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 24),
+                      // Restore Buttons
+                      Row(
+                        children: [
+                          _buildHeaderButton(
+                            'Mesajlar', 
+                            LucideIcons.messageSquare, 
+                            Colors.blue,
+                            () => setState(() => _selectedIndex = 9),
+                          ),
+                          const SizedBox(width: 12),
+                          _buildHeaderButton(
+                            'Ayarlar', 
+                            LucideIcons.settings, 
+                            Colors.green,
+                            () => setState(() => _selectedIndex = 6),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (!isSmallScreen) ...[
+                  const SizedBox(width: 16),
+                  // Keep RealTimeHeader for badges, maybe align it top right
+                  Column(
+                    children: [
+                       RealTimeHeader(
+                        onMessageTap: () => setState(() => _selectedIndex = 9),
+                        onNotificationTap: () => setState(() => _selectedIndex = 8),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              '${_activeOrders} aktif sipariş ve ${_recentOrders.length} yeni güncelleme var',
-              style: TextStyle(
-                color: Colors.grey.shade600,
-                fontSize: 15,
+            if (isSmallScreen) ...[
+              const SizedBox(height: 24),
+              Center(
+                child: RealTimeHeader(
+                  onMessageTap: () => setState(() => _selectedIndex = 9),
+                  onNotificationTap: () => setState(() => _selectedIndex = 8),
+                ),
               ),
-            ),
+            ],
           ],
-        ),
-        Row(
-          children: [
-            _buildHeaderButton('Mesajlar', LucideIcons.mail, Colors.blue),
-            const SizedBox(width: 12),
-            _buildHeaderButton('Ayarlar', LucideIcons.settings, Colors.green),
-          ],
-        ),
-      ],
+        );
+      },
     );
   }
 
-  Widget _buildHeaderButton(String label, IconData icon, Color color) {
+  Widget _buildHeaderButton(String label, IconData icon, Color color, VoidCallback onTap) {
     return ElevatedButton.icon(
-      onPressed: () {},
+      onPressed: onTap,
       icon: Icon(icon, size: 18),
       label: Text(label),
       style: ElevatedButton.styleFrom(
@@ -219,23 +333,38 @@ class _FuseDashboardState extends State<FuseDashboard> {
     );
   }
 
+
+
   Widget _buildStatCardsGrid() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final cardWidth = (constraints.maxWidth - 72) / 4; // 4 columns with gaps
+        // Responsive grid logic
+        int crossAxisCount;
+        if (constraints.maxWidth < 600) {
+          crossAxisCount = 1; // Mobile
+        } else if (constraints.maxWidth < 1200) {
+          crossAxisCount = 2; // Tablet
+        } else {
+          crossAxisCount = 4; // Desktop
+        }
+
+        final gap = 24.0;
+        final totalGap = gap * (crossAxisCount - 1);
+        final cardWidth = (constraints.maxWidth - totalGap) / crossAxisCount;
+
         return Wrap(
-          spacing: 24,
-          runSpacing: 24,
+          spacing: gap,
+          runSpacing: gap,
           children: [
             SizedBox(
               width: cardWidth,
-              height: 180,
+              height: 160,
               child: FuseStatCard(
                 title: 'Toplam Satış',
                 value: _formatCurrency(_totalRevenue),
                 subtitle: 'Tüm zamanlar',
                 icon: LucideIcons.trendingUp,
-                color: Colors.blue,
+                color: AppColors.primary, // Use Primary
                 menuItems: [
                   const PopupMenuItem(value: 'export', child: Text('Dışa Aktar')),
                   const PopupMenuItem(value: 'details', child: Text('Detaylar')),
@@ -244,30 +373,30 @@ class _FuseDashboardState extends State<FuseDashboard> {
             ),
             SizedBox(
               width: cardWidth,
-              height: 180,
+              height: 160,
               child: FuseStatCard(
                 title: 'Aktif Siparişler',
                 value: '$_activeOrders',
                 subtitle: 'İşlem bekliyor',
                 icon: LucideIcons.shoppingCart,
-                color: Colors.orange,
+                color: Colors.blue, // Keep distinct colors for identification
                 onTap: () => setState(() => _selectedIndex = 2),
               ),
             ),
             SizedBox(
               width: cardWidth,
-              height: 180,
+              height: 160,
               child: FuseStatCard(
                 title: 'Kritik Stok',
                 value: '$_lowStockCount',
                 subtitle: _lowStockCount > 0 ? 'Dikkat gerekiyor' : 'Stok yeterli',
                 icon: LucideIcons.alertTriangle,
-                color: _lowStockCount > 0 ? Colors.red : Colors.green,
+                color: _lowStockCount > 0 ? AppColors.error : AppColors.success,
               ),
             ),
             SizedBox(
               width: cardWidth,
-              height: 180,
+              height: 160,
               child: FuseStatCard(
                 title: 'Müşteriler',
                 value: '$_customerCount',

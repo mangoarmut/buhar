@@ -1,0 +1,786 @@
+import 'package:flutter/material.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+import 'package:image_picker/image_picker.dart';
+import '../models/models.dart';
+import '../repositories/repositories.dart';
+import '../services/image_upload_service.dart';
+import '../theme/theme_provider.dart';
+
+class ProductDetailScreen extends StatefulWidget {
+  final Product? product;
+
+  const ProductDetailScreen({super.key, this.product});
+
+  @override
+  State<ProductDetailScreen> createState() => _ProductDetailScreenState();
+}
+
+class _ProductDetailScreenState extends State<ProductDetailScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _productRepo = ProductRepository();
+  final _brandRepo = BrandRepository();
+  final _categoryRepo = CategoryRepository();
+  final _uploadService = ImageUploadService();
+
+  late TextEditingController _nameController;
+  late TextEditingController _slugController;
+  late TextEditingController _skuController;
+  late TextEditingController _descriptionController;
+  late TextEditingController _priceController;
+  late TextEditingController _comparePriceController;
+  late TextEditingController _stockController;
+  
+  String? _selectedBrandId;
+  String? _selectedCategoryId;
+  String? _imageUrl;
+  bool _isActive = true;
+  bool _isFeatured = false;
+  
+  List<Brand> _brands = [];
+  List<Category> _categories = [];
+  List<String> _galleryUrls = [];
+  List<ProductVariant> _variants = [];
+  bool _isLoadingData = true;
+  bool _isSaving = false;
+  bool _isUploading = false;
+  bool _isUploadingGallery = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeControllers();
+    _loadData();
+  }
+
+  void _initializeControllers() {
+    final p = widget.product;
+    _nameController = TextEditingController(text: p?.name);
+    _slugController = TextEditingController(text: p?.slug);
+    _skuController = TextEditingController(text: p?.sku);
+    _descriptionController = TextEditingController(text: p?.description);
+    _priceController = TextEditingController(text: p?.price.toString());
+    _comparePriceController = TextEditingController(text: p?.comparePrice?.toString());
+    _stockController = TextEditingController(text: p?.stockQuantity.toString() ?? '0');
+    
+    _selectedBrandId = p?.brandId;
+    _selectedCategoryId = p?.categoryId;
+    _imageUrl = p?.imageUrl;
+    _galleryUrls = List.from(p?.galleryUrls ?? []);
+    _variants = List.from(p?.variants ?? []);
+    _isActive = p?.isActive ?? true;
+    _isFeatured = p?.isFeatured ?? false;
+
+    // Auto-generate slug listener
+    // Auto-generate slug and SKU listener
+    _nameController.addListener(() {
+      if (widget.product == null) { // Only auto-generate for new products
+        final raw = _nameController.text;
+        final slug = _slugify(raw);
+        _slugController.text = slug;
+        _skuController.text = slug.toUpperCase().replaceAll('-', '_');
+      }
+    });
+  }
+
+  String _slugify(String text) {
+    var str = text.toLowerCase();
+    
+    // Turkish character map
+    final map = {
+      'ç': 'c', 'ğ': 'g', 'ı': 'i', 'ö': 'o', 'ş': 's', 'ü': 'u',
+      'Ç': 'c', 'Ğ': 'g', 'İ': 'i', 'Ö': 'o', 'Ş': 's', 'Ü': 'u',
+    };
+    
+    map.forEach((key, value) {
+      str = str.replaceAll(key, value);
+    });
+
+    return str
+        .replaceAll(RegExp(r'[^a-z0-9\s-]'), '') // Remove special chars
+        .replaceAll(RegExp(r'\s+'), '-') // Space to dash
+        .trim();
+  }
+
+
+  Future<void> _loadData() async {
+    try {
+      final brands = await _brandRepo.getBrands();
+      final categories = await _categoryRepo.getCategories();
+      
+      if (mounted) {
+        setState(() {
+          _brands = brands;
+          _categories = categories;
+          _isLoadingData = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Veri yüklenemedi: $e'), backgroundColor: Colors.red),
+        );
+        setState(() => _isLoadingData = false);
+      }
+    }
+  }
+
+  Future<void> _saveProduct() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isSaving = true);
+
+    try {
+      final data = {
+        'name': _nameController.text,
+        'slug': _slugController.text,
+        'sku': _skuController.text,
+        'description': _descriptionController.text,
+        'price': double.tryParse(_priceController.text) ?? 0.0,
+        'compare_price': double.tryParse(_comparePriceController.text),
+        'stock_quantity': int.tryParse(_stockController.text) ?? 0,
+        'brand_id': _selectedBrandId,
+        'category_id': _selectedCategoryId,
+        'image_url': _imageUrl,
+        'gallery_urls': _galleryUrls,
+        'is_active': _isActive,
+        'is_featured': _isFeatured,
+      };
+
+      // Auto update stock status
+      final stock = data['stock_quantity'] as int;
+      data['stock_status'] = stock <= 0 ? 'out_of_stock' : stock <= 10 ? 'low_stock' : 'in_stock';
+
+      if (widget.product == null) {
+        await _productRepo.create(data);
+      } else {
+        await _productRepo.update(widget.product!.id, data);
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ürün başarıyla kaydedildi'), backgroundColor: Colors.green),
+        );
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _pickAndUploadImage() async {
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+
+    if (pickedFile != null) {
+      setState(() => _isUploading = true);
+      try {
+        final bytes = await pickedFile.readAsBytes();
+        final url = await _uploadService.uploadImage(bytes, pickedFile.name);
+        if (url != null) {
+          setState(() => _imageUrl = url);
+        } else {
+          throw Exception('Upload failed');
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Resim yüklenemedi'), backgroundColor: Colors.red),
+          );
+        }
+      } finally {
+        setState(() => _isUploading = false);
+      }
+    }
+  }
+
+  Future<void> _pickAndUploadGalleryImage() async {
+    final picker = ImagePicker();
+    final List<XFile> pickedFiles = await picker.pickMultiImage();
+
+    if (pickedFiles.isNotEmpty) {
+      setState(() => _isUploadingGallery = true);
+      try {
+        for (final file in pickedFiles) {
+          final bytes = await file.readAsBytes();
+          final url = await _uploadService.uploadImage(bytes, file.name);
+          if (url != null) {
+            setState(() => _galleryUrls.add(url));
+          }
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Galeri yüklemesi başarısız'), backgroundColor: Colors.red),
+          );
+        }
+      } finally {
+        setState(() => _isUploadingGallery = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoadingData) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.product == null ? 'Yeni Ürün' : 'Ürünü Düzenle'),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(LucideIcons.arrowLeft, color: AppColors.primary),
+          onPressed: () => Navigator.pop(context),
+        ),
+        titleTextStyle: TextStyle(
+          color: Theme.of(context).textTheme.bodyLarge?.color,
+          fontSize: 18,
+          fontWeight: FontWeight.bold,
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: ElevatedButton.icon(
+              onPressed: _isSaving ? null : _saveProduct,
+              icon: _isSaving 
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Icon(LucideIcons.save, size: 18),
+              label: Text(_isSaving ? 'Kaydediliyor...' : 'Kaydet'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Form(
+          key: _formKey,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isDesktop = constraints.maxWidth > 900;
+              
+              if (isDesktop) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 2, child: _buildGeneralSection()),
+                    const SizedBox(width: 24),
+                    Expanded(flex: 1, child: _buildSideSection()),
+                  ],
+                );
+              } else {
+                return Column(
+                  children: [
+                    _buildGeneralSection(),
+                    const SizedBox(height: 24),
+                    _buildSideSection(),
+                  ],
+                );
+              }
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGeneralSection() {
+    return Column(
+      children: [
+        _buildSectionCard(
+          title: 'Genel Bilgiler',
+          children: [
+            _buildTextField(
+              controller: _nameController,
+              label: 'Ürün Adı',
+              required: true,
+            ),
+            const SizedBox(height: 16),
+            _buildTextField(
+              controller: _slugController,
+              label: 'Slug (URL)',
+              helperText: 'Otomatik oluşturulur',
+            ),
+            const SizedBox(height: 16),
+            _buildTextField(
+              controller: _descriptionController,
+              label: 'Açıklama',
+              maxLines: 6,
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        _buildSectionCard(
+          title: 'Medya',
+          children: [
+            GestureDetector(
+              onTap: _isUploading ? null : _pickAndUploadImage,
+              child: Container(
+                height: 200,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.lightBorder, style: BorderStyle.solid),
+                ),
+                child: _imageUrl != null
+                    ? Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.network(_imageUrl!, fit: BoxFit.cover),
+                          ),
+                          Positioned(
+                            top: 8,
+                            right: 8,
+                            child: IconButton(
+                              onPressed: () => setState(() => _imageUrl = null),
+                              icon: const Icon(LucideIcons.trash2, color: Colors.red),
+                              style: IconButton.styleFrom(backgroundColor: Colors.white),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          _isUploading
+                              ? const CircularProgressIndicator()
+                              : const Icon(LucideIcons.imagePlus, size: 48, color: Colors.grey),
+                          const SizedBox(height: 12),
+                          const Text('Resim Yüklemek İçin Tıklayın', style: TextStyle(color: Colors.grey)),
+                        ],
+                      ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        _buildSectionCard(
+          title: 'Galeri (${_galleryUrls.length})',
+          children: [
+            if (_galleryUrls.isEmpty)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(16.0),
+                  child: Text('Galeriye henüz resim eklenmemiş.', style: TextStyle(color: Colors.grey)),
+                ),
+              )
+            else
+              Container(
+                height: 120,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _galleryUrls.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 12),
+                  itemBuilder: (context, index) {
+                    return Stack(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            width: 120,
+                            height: 120,
+                            decoration: BoxDecoration(
+                              border: Border.all(color: Colors.grey.shade300),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Image.network(_galleryUrls[index], fit: BoxFit.cover),
+                          ),
+                        ),
+                        Positioned(
+                          top: 4,
+                          right: 4,
+                          child: InkWell(
+                            onTap: () => setState(() => _galleryUrls.removeAt(index)),
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                              child: const Icon(LucideIcons.trash2, size: 14, color: Colors.red),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: _isUploadingGallery ? null : _pickAndUploadGalleryImage,
+              icon: _isUploadingGallery 
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(LucideIcons.plus, size: 16),
+              label: Text(_isUploadingGallery ? 'Yükleniyor...' : 'Galeriye Ekle'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        _buildSectionCard(
+          title: 'Fiyatlandırma',
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: _buildTextField(
+                    controller: _priceController,
+                    label: 'Fiyat (₺)',
+                    isNumber: true,
+                    required: true,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: _buildTextField(
+                    controller: _comparePriceController,
+                    label: 'Karşılaştırma Fiyatı (₺)',
+                    isNumber: true,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 24),
+        _buildVariantsSection(),
+      ],
+    );
+  }
+
+  Widget _buildVariantsSection() {
+    if (widget.product == null) {
+      return _buildSectionCard(
+        title: 'Varyantlar',
+        children: [
+          const Text('Varyant eklemek için önce ürünü kaydedin.', style: TextStyle(color: Colors.grey)),
+        ],
+      );
+    }
+
+    return _buildSectionCard(
+      title: 'Varyantlar',
+      children: [
+        if (_variants.isEmpty)
+          const Center(child: Text('Henüz varyant eklenmemiş.', style: TextStyle(color: Colors.grey)))
+        else
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _variants.length,
+            separatorBuilder: (context, index) => const Divider(),
+            itemBuilder: (context, index) {
+              final variant = _variants[index];
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(variant.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: Text('SKU: ${variant.sku} | Stok: ${variant.stockQuantity} | Fiyat: ${_formatCurrency(variant.price ?? 0)}'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(LucideIcons.edit, size: 18),
+                      onPressed: () => _showVariantDialog(variant),
+                    ),
+                    IconButton(
+                      icon: const Icon(LucideIcons.trash2, size: 18, color: Colors.red),
+                      onPressed: () => _deleteVariant(variant.id),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: () => _showVariantDialog(),
+          icon: const Icon(LucideIcons.plus, size: 16),
+          label: const Text('Varyant Ekle'),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _showVariantDialog([ProductVariant? variant]) async {
+    final formKey = GlobalKey<FormState>();
+    final nameCtrl = TextEditingController(text: variant?.name);
+    final skuCtrl = TextEditingController(text: variant?.sku);
+    final priceCtrl = TextEditingController(text: variant?.price?.toString());
+    final stockCtrl = TextEditingController(text: variant?.stockQuantity.toString() ?? '0');
+    bool isActive = variant?.isActive ?? true;
+
+    await showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setStateUi) => AlertDialog(
+          title: Text(variant == null ? 'Yeni Varyant' : 'Varyantı Düzenle'),
+          content: Container(
+            width: 400,
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                   TextFormField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: 'Varyant Adı (Örn: Small, Kırmızı)'),
+                    validator: (v) => v?.isEmpty == true ? 'Zorunlu' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: skuCtrl,
+                    decoration: const InputDecoration(labelText: 'SKU'),
+                    validator: (v) => v?.isEmpty == true ? 'Zorunlu' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: priceCtrl,
+                          decoration: const InputDecoration(labelText: 'Fiyat (Opsiyonel)'),
+                          keyboardType: TextInputType.number,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextFormField(
+                          controller: stockCtrl,
+                          decoration: const InputDecoration(labelText: 'Stok'),
+                          keyboardType: TextInputType.number,
+                          validator: (v) => v?.isEmpty == true ? 'Zorunlu' : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SwitchListTile(
+                    title: const Text('Aktif'),
+                    value: isActive,
+                    onChanged: (v) => setStateUi(() => isActive = v),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('İptal'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                if (formKey.currentState!.validate()) {
+                  try {
+                    final data = {
+                      'product_id': widget.product!.id,
+                      'name': nameCtrl.text,
+                      'sku': skuCtrl.text,
+                      'price': double.tryParse(priceCtrl.text),
+                      'stock_quantity': int.parse(stockCtrl.text),
+                      'stock_status': int.parse(stockCtrl.text) > 0 ? 'in_stock' : 'out_of_stock',
+                      'is_active': isActive,
+                      'updated_at': DateTime.now().toIso8601String(),
+                    };
+
+                    if (variant == null) {
+                      await _productRepo.createVariant(data);
+                    } else {
+                      await _productRepo.updateVariant(variant.id, data);
+                    }
+
+                    Navigator.pop(context);
+                    _refreshProduct(); // Reload product to get variants
+                  } catch (e) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e')));
+                  }
+                }
+              },
+              child: Text(variant == null ? 'Ekle' : 'Güncelle'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteVariant(String id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Varyantı Sil'),
+        content: const Text('Bu varyantı silmek istediğinize emin misiniz?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('İptal')),
+          TextButton(
+             onPressed: () => Navigator.pop(context, true),
+             style: TextButton.styleFrom(foregroundColor: Colors.red),
+             child: const Text('Sil'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await _productRepo.deleteVariant(id);
+      _refreshProduct();
+    }
+  }
+
+  Future<void> _refreshProduct() async {
+    if (widget.product == null) return;
+    
+    final updatedProduct = await _productRepo.getById(widget.product!.id);
+    if (updatedProduct != null && mounted) {
+      setState(() {
+         // Update variants list
+         _variants = updatedProduct.variants ?? [];
+      });
+    }
+  }
+
+  String _formatCurrency(double value) {
+    return '₺${value.toStringAsFixed(2)}';
+  }
+
+  Widget _buildSideSection() {
+    return Column(
+      children: [
+        _buildSectionCard(
+          title: 'Durum',
+          children: [
+            SwitchListTile(
+              title: const Text('Aktif'),
+              subtitle: const Text('Mağazada görünür'),
+              value: _isActive,
+              onChanged: (v) => setState(() => _isActive = v),
+              activeColor: AppColors.primary,
+              contentPadding: EdgeInsets.zero,
+            ),
+            const Divider(),
+            SwitchListTile(
+              title: const Text('Öne Çıkan'),
+              subtitle: const Text('Anasayfada göster'),
+              value: _isFeatured,
+              onChanged: (v) => setState(() => _isFeatured = v),
+              activeColor: AppColors.primary,
+              contentPadding: EdgeInsets.zero,
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        _buildSectionCard(
+          title: 'Organizasyon',
+          children: [
+            DropdownButtonFormField<String>(
+              value: _selectedCategoryId,
+              decoration: _inputDecoration('Kategori'),
+              items: _categories.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))).toList(),
+              onChanged: (v) => setState(() => _selectedCategoryId = v),
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              value: _selectedBrandId,
+              decoration: _inputDecoration('Marka'),
+              items: _brands.map((b) => DropdownMenuItem(value: b.id, child: Text(b.name))).toList(),
+              onChanged: (v) => setState(() => _selectedBrandId = v),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        _buildSectionCard(
+          title: 'Envanter',
+          children: [
+            _buildTextField(
+              controller: _skuController,
+              label: 'SKU (Stok Kodu)',
+              required: true,
+            ),
+            const SizedBox(height: 16),
+            _buildTextField(
+              controller: _stockController,
+              label: 'Stok Adedi',
+              isNumber: true,
+              required: true,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSectionCard({required String title, required List<Widget> children}) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.lightBorder),
+      ),
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 16),
+          ...children,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String label,
+    bool isNumber = false,
+    bool required = false,
+    int maxLines = 1,
+    String? helperText,
+  }) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: isNumber ? TextInputType.number : TextInputType.text,
+      maxLines: maxLines,
+      validator: required ? (v) => v?.isEmpty == true ? 'Gerekli alan' : null : null,
+      decoration: _inputDecoration(label).copyWith(helperText: helperText),
+    );
+  }
+
+  InputDecoration _inputDecoration(String label) {
+    return InputDecoration(
+      labelText: label,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: AppColors.lightBorder),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: AppColors.lightBorder),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: AppColors.primary, width: 2),
+      ),
+      filled: true,
+      fillColor: Theme.of(context).cardColor,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    );
+  }
+}

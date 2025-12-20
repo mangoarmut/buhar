@@ -36,7 +36,11 @@ import {
   Zap,
   BarChart3,
   Loader2,
+  User,
 } from "lucide-react"
+
+import { useStoreSettings } from "@/hooks/use-store-settings"
+import { createClient } from "@/lib/supabase/client"
 
 export default function ProductDetailPage() {
   const params = useParams()
@@ -48,6 +52,15 @@ export default function ProductDetailPage() {
   const { addToRecentlyViewed } = useRecentlyViewed()
   const { addToast } = useToast()
   const router = useRouter()
+  const { settings } = useStoreSettings()
+  const [user, setUser] = useState<any>(null)
+
+  useEffect(() => {
+    const supabase = createClient()
+    supabase.auth.getUser().then(({ data }: { data: { user: any } }) => {
+      setUser(data.user)
+    })
+  }, [])
   const [quantity, setQuantity] = useState(1)
   const [loading, setLoading] = useState(true)
   const [product, setProduct] = useState<Product | null>(null)
@@ -319,15 +332,28 @@ export default function ProductDetailPage() {
                   </Button>
                 </div>
 
-                <Button
-                  size="lg"
-                  onClick={handleAddToCart}
-                  disabled={!product.inStock}
-                  className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"
-                >
-                  <ShoppingCart className="mr-2 h-5 w-5" />
-                  {product.inStock ? "Sepete Ekle" : "Stokta Yok"}
-                </Button>
+                {settings.member_only_cart && !user ? (
+                  <Button
+                    size="lg"
+                    asChild
+                    className="flex-1 bg-secondary text-foreground hover:bg-secondary/80"
+                  >
+                    <Link href="/giris?redirect=/urunler">
+                      <User className="mr-2 h-5 w-5" />
+                      Giriş Yapmalısınız
+                    </Link>
+                  </Button>
+                ) : (
+                  <Button
+                    size="lg"
+                    onClick={handleAddToCart}
+                    disabled={!product.inStock}
+                    className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"
+                  >
+                    <ShoppingCart className="mr-2 h-5 w-5" />
+                    {product.inStock ? "Sepete Ekle" : "Stokta Yok"}
+                  </Button>
+                )}
 
                 <Button
                   variant="outline"

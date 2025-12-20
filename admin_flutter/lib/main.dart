@@ -1,24 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+
 import 'package:provider/provider.dart';
 import 'src/auth_gate.dart';
 import 'src/screens/fuse_dashboard.dart';
 import 'src/screens/login_screen.dart';
 import 'src/theme/theme_provider.dart';
 
+import 'dart:ui';
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Load environment variables from build-time constants (--dart-define)
+  const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  const supabaseKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+
+  if (supabaseUrl.isEmpty || supabaseKey.isEmpty) {
+    debugPrint('⚠️ Missing SUPABASE_URL. Please run with ./run_local.sh');
+    throw Exception('Missing SUPABASE_URL. Run with ./run_local.sh');
+  }
+
+  debugPrint('Initializing Supabase...');
   
-  // Load environment variables
-  await dotenv.load(fileName: ".env");
-  
-  // Initialize Supabase with env variables
   await Supabase.initialize(
-    url: dotenv.env['SUPABASE_URL']!,
-    anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
+    url: supabaseUrl,
+    anonKey: supabaseKey,
   );
+
+  // Catch Flutter framework errors
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+    debugPrint('Flutter Error: ${details.exception}');
+  };
+
+  // Catch asynchronous errors
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('Async Error: $error');
+    debugPrint(stack.toString());
+    return true;
+  };
 
   runApp(
     ChangeNotifierProvider(

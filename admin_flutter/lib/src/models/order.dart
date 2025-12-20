@@ -14,8 +14,10 @@ class Order {
   final double discountAmount;
   final String? couponCode;
   final double total;
-  final String status;
+  String status;
   final String? notes;
+  final String? shippingCompany;
+  final String? trackingNumber;
   final String? userId;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -37,6 +39,8 @@ class Order {
     required this.total,
     this.status = 'pending',
     this.notes,
+    this.shippingCompany,
+    this.trackingNumber,
     this.userId,
     this.createdAt,
     this.updatedAt,
@@ -60,6 +64,8 @@ class Order {
       total: (json['total'] as num).toDouble(),
       status: json['status'] as String? ?? 'pending',
       notes: json['notes'] as String?,
+      shippingCompany: json['shipping_company'] as String?,
+      trackingNumber: json['tracking_number'] as String?,
       userId: json['user_id'] as String?,
       createdAt: json['created_at'] != null ? DateTime.parse(json['created_at']) : null,
       updatedAt: json['updated_at'] != null ? DateTime.parse(json['updated_at']) : null,
@@ -86,6 +92,8 @@ class Order {
       'total': total,
       'status': status,
       'notes': notes,
+      'shipping_company': shippingCompany,
+      'tracking_number': trackingNumber,
       'user_id': userId,
     };
   }

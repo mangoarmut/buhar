@@ -1,3 +1,5 @@
+import 'product_variant.dart';
+
 class Product {
   final String id;
   final String name;
@@ -12,8 +14,10 @@ class Product {
   final String stockStatus;
   final int lowStockThreshold;
   final String? categoryId;
+  final String? brandId;
   final String? imageUrl;
   final List<String>? galleryUrls;
+  final List<ProductVariant>? variants;
   final double? weight;
   final Map<String, dynamic>? dimensions;
   final bool isActive;
@@ -35,8 +39,10 @@ class Product {
     this.stockStatus = 'in_stock',
     this.lowStockThreshold = 5,
     this.categoryId,
+    this.brandId,
     this.imageUrl,
     this.galleryUrls,
+    this.variants,
     this.weight,
     this.dimensions,
     this.isActive = true,
@@ -60,9 +66,13 @@ class Product {
       stockStatus: json['stock_status'] as String? ?? 'in_stock',
       lowStockThreshold: json['low_stock_threshold'] as int? ?? 5,
       categoryId: json['category_id'] as String?,
+      brandId: json['brand_id'] as String?,
       imageUrl: json['image_url'] as String?,
       galleryUrls: json['gallery_urls'] != null 
           ? List<String>.from(json['gallery_urls']) 
+          : null,
+      variants: json['variants'] != null
+          ? (json['variants'] as List).map((e) => ProductVariant.fromJson(e)).toList()
           : null,
       weight: json['weight'] != null ? (json['weight'] as num).toDouble() : null,
       dimensions: json['dimensions'] as Map<String, dynamic>?,
@@ -88,8 +98,12 @@ class Product {
       'stock_status': stockStatus,
       'low_stock_threshold': lowStockThreshold,
       'category_id': categoryId,
+      'brand_id': brandId,
       'image_url': imageUrl,
       'gallery_urls': galleryUrls,
+      // Variants not usually sent back in single product update, but good for completeness generally?
+      // Actually, we usually update variants separately. But let's include it if present.
+      'variants': variants?.map((e) => e.toJson()).toList(),
       'weight': weight,
       'dimensions': dimensions,
       'is_active': isActive,

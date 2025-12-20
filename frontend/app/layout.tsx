@@ -85,7 +85,7 @@ export const metadata: Metadata = {
       { rel: "mask-icon", url: "/android-chrome-512x512.png" },
     ],
   },
-  manifest: "/site.webmanifest",
+  manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",

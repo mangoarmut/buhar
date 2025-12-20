@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import '../theme/theme_provider.dart';
 
 class FuseStatCard extends StatelessWidget {
   final String title;
@@ -27,9 +28,13 @@ class FuseStatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: AppColors.lightBorder),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -50,10 +55,10 @@ class FuseStatCard extends StatelessWidget {
                   ),
                   if (menuItems != null)
                     PopupMenuButton<String>(
-                      icon: Icon(LucideIcons.moreVertical, size: 18, color: Colors.grey.shade400),
+                      icon: Icon(LucideIcons.moreVertical, size: 16, color: Colors.grey.shade400),
                       onSelected: onMenuSelected,
                       itemBuilder: (context) => menuItems!,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
                 ],
               ),
@@ -65,8 +70,9 @@ class FuseStatCard extends StatelessWidget {
                 value,
                 style: TextStyle(
                   color: color,
-                  fontSize: 48,
+                  fontSize: 36, // Slightly smaller for better fit
                   fontWeight: FontWeight.bold,
+                  letterSpacing: -1.0,
                   height: 1,
                 ),
               ),
@@ -78,10 +84,10 @@ class FuseStatCard extends StatelessWidget {
                 Row(
                   children: [
                     Container(
-                      width: 8,
-                      height: 8,
+                      width: 6,
+                      height: 6,
                       decoration: BoxDecoration(
-                        color: color.withOpacity(0.3),
+                        color: color.withOpacity(0.5),
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -90,7 +96,7 @@ class FuseStatCard extends StatelessWidget {
                       subtitle!,
                       style: TextStyle(
                         color: Colors.grey.shade500,
-                        fontSize: 13,
+                        fontSize: 12,
                       ),
                     ),
                   ],
@@ -124,37 +130,39 @@ class FuseQuickActionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: AppColors.lightBorder),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: color.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(10), // Squared off slightly
                   ),
-                  child: Icon(icon, color: color, size: 24),
+                  child: Icon(icon, color: color, size: 20),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                      Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                       Text(description, style: TextStyle(color: Colors.grey.shade500, fontSize: 13)),
                     ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            const Divider(),
-            const SizedBox(height: 12),
+            const SizedBox(height: 20),
             Wrap(
               spacing: 8,
               runSpacing: 8,

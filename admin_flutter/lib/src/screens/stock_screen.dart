@@ -15,6 +15,7 @@ class _StockScreenState extends State<StockScreen> {
   
   List<Product> _lowStockProducts = [];
   List<Product> _outOfStockProducts = [];
+  List<Product> _sufficientStockProducts = []; // New list for healthy stock
   bool _isLoading = true;
 
   @override
@@ -28,10 +29,12 @@ class _StockScreenState extends State<StockScreen> {
     try {
       final lowStock = await _productRepo.getLowStock(threshold: 10);
       final outOfStock = await _productRepo.getOutOfStock();
+      final sufficientStock = await _productRepo.getSufficientStock(threshold: 10);
       
       setState(() {
         _lowStockProducts = lowStock;
         _outOfStockProducts = outOfStock;
+        _sufficientStockProducts = sufficientStock;
         _isLoading = false;
       });
     } catch (e) {
@@ -112,6 +115,15 @@ class _StockScreenState extends State<StockScreen> {
                     Colors.orange,
                   ),
                 ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: _buildStatCard(
+                    'Yeterli Stok',
+                    '${_sufficientStockProducts.length}',
+                    LucideIcons.packageCheck,
+                    Colors.green,
+                  ),
+                ),
               ],
             ),
           ),
@@ -123,7 +135,7 @@ class _StockScreenState extends State<StockScreen> {
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : DefaultTabController(
-                    length: 2,
+                    length: 3, // Changed to 3
                     child: Column(
                       children: [
                         Padding(
@@ -143,6 +155,7 @@ class _StockScreenState extends State<StockScreen> {
                               tabs: [
                                 Tab(text: 'Stok Yok (${_outOfStockProducts.length})'),
                                 Tab(text: 'Kritik Stok (${_lowStockProducts.length})'),
+                                Tab(text: 'Yeterli (${_sufficientStockProducts.length})'),
                               ],
                             ),
                           ),
@@ -153,6 +166,7 @@ class _StockScreenState extends State<StockScreen> {
                             children: [
                               _buildProductList(_outOfStockProducts, Colors.red),
                               _buildProductList(_lowStockProducts, Colors.orange),
+                              _buildProductList(_sufficientStockProducts, Colors.green),
                             ],
                           ),
                         ),
@@ -166,31 +180,79 @@ class _StockScreenState extends State<StockScreen> {
   }
 
   Widget _buildStatCard(String title, String value, IconData icon, Color color) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: color.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: color, size: 24),
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: Colors.grey.shade200),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(12),
             ),
-            const SizedBox(width: 16),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: TextStyle(color: Colors.grey.shade500, fontSize: 13)),
-                Text(value, style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: color)),
-              ],
-            ),
-          ],
-        ),
+            child: Icon(icon, color: color, size: 24),
+          ),
+          const SizedBox(width: 16),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: TextStyle(color: Colors.grey.shade500, fontSize: 13, fontWeight: FontWeight.w500)),
+              Text(value, style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: color)), // Slightly smaller font
+            ],
+          ),
+        ],
       ),
     );
+  }
+
+  Future<void> _updateVariantStock(String variantId, int newStock) async {
+    // 1. Snapshot previous state for rollback
+    // We can't easily deep copy the lists efficiently here, so we'll rely on reloading data on error.
+    
+    // 2. Optimistic Update
+    setState(() {
+      for (var list in [_lowStockProducts, _outOfStockProducts, _sufficientStockProducts]) {
+        for (var product in list) {
+          if (product.variants != null) {
+            for (var variant in product.variants!) {
+              if (variant.id == variantId) {
+                variant.stockQuantity = newStock;
+              }
+            }
+          }
+        }
+      }
+    });
+
+    try {
+      // 3. Perform actual API call
+      await _productRepo.updateVariantStock(variantId, newStock);
+      
+      // We don't need to reload everything, but we might want to re-sort/move products between tabs 
+      // if the total stock changed significantly. For now, we'll just keep the optimistic value.
+      if (mounted) {
+         ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Stok güncellendi'), 
+            backgroundColor: Colors.green,
+            duration: Duration(milliseconds: 1000), // Short duration for quick feedback
+          ),
+        );
+      }
+    } catch (e) {
+      // 4. Revert on error (by reloading everything to be safe)
+      _loadStockData(); 
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hata: ${e.toString()}'), backgroundColor: Colors.red),
+        );
+      }
+    }
   }
 
   Widget _buildProductList(List<Product> products, Color accentColor) {
@@ -212,75 +274,169 @@ class _StockScreenState extends State<StockScreen> {
       itemCount: products.length,
       itemBuilder: (context, index) {
         final product = products[index];
+        final hasVariants = product.variants != null && product.variants!.isNotEmpty;
+
         return Card(
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            side: BorderSide(color: Colors.grey.shade200),
+            borderRadius: BorderRadius.circular(12)
+          ),
           margin: const EdgeInsets.only(bottom: 12),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                // Product Image
-                Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade200,
-                    borderRadius: BorderRadius.circular(10),
-                    image: product.imageUrl != null
-                        ? DecorationImage(
-                            image: NetworkImage(product.imageUrl!),
-                            fit: BoxFit.cover,
-                          )
+          child: Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: const EdgeInsets.all(16),
+              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              collapsedBackgroundColor: Colors.white,
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              // Hide expansion arrow if no variants, effectively making it a static tile if we wanted, 
+              // but here we might want to allow update for main product if no variants.
+              trailing: hasVariants ? null : const SizedBox.shrink(), 
+              title: Row(
+                children: [
+                  // Product Image
+                  Container(
+                    width: 50,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.grey.shade200),
+                      image: product.imageUrl != null
+                          ? DecorationImage(
+                              image: NetworkImage(product.imageUrl!),
+                              fit: BoxFit.cover,
+                            )
+                          : null,
+                    ),
+                    child: product.imageUrl == null
+                        ? Icon(LucideIcons.image, color: Colors.grey.shade300, size: 20)
                         : null,
                   ),
-                  child: product.imageUrl == null
-                      ? Icon(LucideIcons.image, color: Colors.grey.shade400)
-                      : null,
-                ),
-                const SizedBox(width: 16),
-                
-                // Product Info
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(product.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      Text('SKU: ${product.sku}', style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
-                    ],
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(product.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                        Text('SKU: ${product.sku}', style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                      ],
+                    ),
                   ),
-                ),
-
-                // Stock & Actions
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: accentColor.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '${product.stockQuantity}',
-                        style: TextStyle(color: accentColor, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    ElevatedButton.icon(
-                      onPressed: () => _showStockUpdateDialog(product),
-                      icon: const Icon(LucideIcons.plus, size: 16),
-                      label: const Text('Stok Ekle'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                ],
+              ),
+              subtitle: hasVariants 
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text('${product.variants!.length} varyasyon', style: TextStyle(color: Colors.blue.shade600, fontSize: 12, fontWeight: FontWeight.w500)),
+                    )
+                  : null,
+              children: hasVariants 
+                  ? [_buildVariantList(product)]
+                  : [
+                      // If no variants, allow editing main stock here essentially or just show details
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                         child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('Mevcut Stok: ${product.stockQuantity}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                             ElevatedButton.icon(
+                              onPressed: () => _showStockUpdateDialog(product),
+                              icon: const Icon(LucideIcons.edit, size: 14),
+                              label: const Text('Stoğu Düzenle'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: accentColor,
+                                foregroundColor: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    ],
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _buildVariantList(Product product) {
+    return Column(
+      children: [
+        const Divider(),
+        // Header
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              Expanded(flex: 2, child: Text('Varyasyon', style: TextStyle(color: Colors.grey.shade500, fontSize: 12))),
+              Expanded(flex: 1, child: Text('SKU', style: TextStyle(color: Colors.grey.shade500, fontSize: 12))),
+              Expanded(flex: 1, child: Text('Fiyat', style: TextStyle(color: Colors.grey.shade500, fontSize: 12))),
+              Expanded(flex: 2, child: Text('Stok', style: TextStyle(color: Colors.grey.shade500, fontSize: 12))),
+            ],
+          ),
+        ),
+        ...product.variants!.map((variant) => _buildVariantRow(variant)).toList(),
+      ],
+    );
+  }
+
+  Widget _buildVariantRow(ProductVariant variant) {
+    final TextEditingController stockController = TextEditingController(text: variant.stockQuantity.toString());
+    
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 2, 
+            child: Text(variant.name, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13))
+          ),
+          Expanded(
+            flex: 1, 
+            child: Text(variant.sku, style: TextStyle(color: Colors.grey.shade600, fontSize: 12))
+          ),
+          Expanded(
+            flex: 1, 
+            child: Text('₺${variant.price?.toStringAsFixed(2) ?? '-'}', style: const TextStyle(fontSize: 13))
+          ),
+          Expanded(
+            flex: 2, 
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 80,
+                  height: 36,
+                  child: TextField(
+                    controller: stockController,
+                    keyboardType: TextInputType.number,
+                    style: const TextStyle(fontSize: 13),
+                    decoration: InputDecoration(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Colors.blue)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton(
+                  onPressed: () {
+                    final newStock = int.tryParse(stockController.text);
+                    if (newStock != null) {
+                      _updateVariantStock(variant.id, newStock);
+                    }
+                  },
+                  icon: const Icon(LucideIcons.save, size: 18, color: Colors.green),
+                  tooltip: 'Kaydet',
+                )
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 

@@ -25,7 +25,7 @@ class FuseSidebar extends StatelessWidget {
 
     return Container(
       width: 280,
-      color: AppColors.darkSidebar, // Sidebar always dark (Fuse style)
+      color: AppColors.darkSidebar,
       child: Column(
         children: [
           // Profile Section
@@ -35,18 +35,16 @@ class FuseSidebar extends StatelessWidget {
               children: [
                 // Avatar
                 Container(
-                  width: 80,
-                  height: 80,
+                  width: 64, // Smaller avatar 
+                  height: 64,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: [Colors.blue.shade400, Colors.blue.shade700],
-                    ),
+                    color: AppColors.primary, // Flat primary color
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.blue.withOpacity(0.3),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
+                        color: AppColors.primary.withOpacity(0.2),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
                       ),
                     ],
                   ),
@@ -55,7 +53,7 @@ class FuseSidebar extends StatelessWidget {
                       name[0].toUpperCase(),
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 32,
+                        fontSize: 24,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -103,6 +101,8 @@ class FuseSidebar extends StatelessWidget {
                   _buildMenuGroup(context, 'E-TİCARET', [
                     _MenuItem(2, 'Siparişler', LucideIcons.shoppingCart),
                     _MenuItem(3, 'Ürünler', LucideIcons.package),
+                    _MenuItem(10, 'Markalar', LucideIcons.tag),
+                    _MenuItem(11, 'Kategoriler', LucideIcons.layers),
                     _MenuItem(4, 'Müşteriler', LucideIcons.users),
                     _MenuItem(5, 'Stok', LucideIcons.warehouse),
                   ]),
@@ -112,8 +112,16 @@ class FuseSidebar extends StatelessWidget {
                   // SETTINGS Group
                   _buildMenuGroup(context, 'AYARLAR', [
                     _MenuItem(6, 'Mağaza Ayarları', LucideIcons.store),
+                    _MenuItem(12, 'Ödeme Ayarları', LucideIcons.creditCard),
                     _MenuItem(7, 'Kullanıcılar', LucideIcons.userCog),
                     _MenuItem(8, 'Bildirimler', LucideIcons.bell),
+                  ]),
+                  
+                  const SizedBox(height: 24),
+
+                  // SUPPORT Group
+                  _buildMenuGroup(context, 'DESTEK', [
+                    _MenuItem(9, 'Mesajlar', LucideIcons.mail),
                   ]),
                 ],
               ),
@@ -202,39 +210,31 @@ class FuseSidebar extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       child: Material(
-        color: isSelected ? Colors.blue.withOpacity(0.15) : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
+        color: isSelected ? AppColors.primary.withOpacity(0.1) : Colors.transparent,
+        borderRadius: BorderRadius.circular(8), // Shadcn radius is usually smaller for items
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(8),
           onTap: () => onItemSelected(item.index),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), // Tighter padding
             child: Row(
               children: [
                 Icon(
                   item.icon,
-                  size: 20,
-                  color: isSelected ? Colors.blue : Colors.grey.shade400,
+                  size: 18, // Smaller icons
+                  color: isSelected ? AppColors.primary : Colors.grey.shade400,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     item.label,
                     style: TextStyle(
-                      color: isSelected ? Colors.white : Colors.grey.shade300,
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                      color: isSelected ? Colors.white : Colors.grey.shade400,
+                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                      fontSize: 14,
                     ),
                   ),
                 ),
-                if (isSelected)
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: const BoxDecoration(
-                      color: Colors.blue,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
               ],
             ),
           ),

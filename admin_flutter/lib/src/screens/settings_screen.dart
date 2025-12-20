@@ -2,14 +2,79 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import '../theme/theme_provider.dart';
+import '../repositories/repositories.dart';
+import '../models/models.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  final _settingsRepo = SettingsRepository();
+  bool _isLoading = true;
+  StoreSettings? _settings;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  Future<void> _loadSettings() async {
+    try {
+      final settings = await _settingsRepo.getSettings();
+      if (mounted) {
+        setState(() {
+          _settings = settings;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Ayarlar yüklenirken hata: $e')),
+        );
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _updateSetting(StoreSettings newSettings) async {
+    // Optimistic update
+    setState(() => _settings = newSettings);
+    
+    try {
+      await _settingsRepo.updateSettings(newSettings);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ayarlar güncellendi'), duration: Duration(seconds: 1)),
+        );
+      }
+    } catch (e) {
+        // Revert on error (could reload but simple for now)
+        _loadSettings();
+        if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+             SnackBar(content: Text('Güncelleme başarısız: $e')),
+            );
+        }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
     
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    // Default to false if null
+    final settings = _settings ?? StoreSettings(memberOnlyCart: false, memberOnlyCheckout: false);
+
     return Scaffold(
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -22,6 +87,39 @@ class SettingsScreen extends StatelessWidget {
             const Text('Ayarlar', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
             
             const SizedBox(height: 32),
+
+            // Feature Locking Section (New)
+            _buildSection(
+              context,
+              'Üye Kısıtlamaları',
+              LucideIcons.lock,
+              [
+                _buildSettingTile(
+                  context,
+                  'Sadece Üyeler Sepete Ekleyebilir',
+                  'Misafir kullanıcılar "Sepete Ekle" butonunu göremez',
+                  LucideIcons.userCheck,
+                  trailing: Switch(
+                    value: settings.memberOnlyCart,
+                    onChanged: (val) => _updateSetting(settings.copyWith(memberOnlyCart: val)),
+                    activeColor: AppColors.primary,
+                  ),
+                ),
+                _buildSettingTile(
+                  context,
+                  'Sadece Üyeler Satın Alabilir',
+                  'Misafir kullanıcılar sepete gidebilir ama ödeme yapamaz',
+                  LucideIcons.creditCard,
+                  trailing: Switch(
+                    value: settings.memberOnlyCheckout,
+                    onChanged: (val) => _updateSetting(settings.copyWith(memberOnlyCheckout: val)),
+                    activeColor: AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 24),
 
             // Appearance Section
             _buildSection(
@@ -56,33 +154,7 @@ class SettingsScreen extends StatelessWidget {
                 _buildSettingTile(context, 'Telefon', '+90 555 123 4567', LucideIcons.phone),
               ],
             ),
-
-            const SizedBox(height: 24),
-
-            // Notifications Section
-            _buildSection(
-              context,
-              'Bildirimler',
-              LucideIcons.bell,
-              [
-                _buildSettingTile(
-                  context,
-                  'Sipariş Bildirimleri',
-                  'Yeni siparişlerde bildirim al',
-                  LucideIcons.shoppingCart,
-                  trailing: Switch(value: true, onChanged: (_) {}),
-                ),
-                _buildSettingTile(
-                  context,
-                  'Stok Uyarıları',
-                  'Düşük stokta bildirim al',
-                  LucideIcons.alertTriangle,
-                  trailing: Switch(value: true, onChanged: (_) {}),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 24),
+             const SizedBox(height: 24),
 
             // About Section
             _buildSection(
@@ -101,23 +173,33 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Widget _buildSection(BuildContext context, String title, IconData icon, List<Widget> children) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, size: 20, color: Colors.blue),
-                const SizedBox(width: 12),
-                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              ],
-            ),
-            const Divider(height: 24),
-            ...children,
-          ],
-        ),
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        border: Border.all(color: Colors.grey.withOpacity(0.2)),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.blue.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, size: 20, color: Colors.blue),
+              ),
+              const SizedBox(width: 12),
+              Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            ],
+          ),
+          const SizedBox(height: 24),
+          ...children,
+        ],
       ),
     );
   }

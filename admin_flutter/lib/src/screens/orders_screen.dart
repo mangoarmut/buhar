@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../theme/theme_provider.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
 import 'order_detail_screen.dart';
@@ -21,13 +24,57 @@ class _OrdersScreenState extends State<OrdersScreen> {
   bool _isLoadingMore = false;
   bool _hasMore = true;
   int _currentPage = 1;
-  final int _pageSize = 20;
+  int _pageSize = 10;
+  String _searchQuery = '';
+  Timer? _debounce;
+
+  final _searchController = TextEditingController();
+  RealtimeChannel? _ordersSubscription;
 
   @override
   void initState() {
     super.initState();
     _loadOrders();
     _loadStatusCounts();
+    _loadShippingCompanies();
+    _subscribeToOrders();
+  }
+
+  @override
+  void dispose() {
+    _ordersSubscription?.unsubscribe();
+    _searchController.dispose();
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _subscribeToOrders() {
+    _ordersSubscription = Supabase.instance.client
+        .channel('public:orders')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'orders',
+          callback: (payload) {
+            if (!mounted) return;
+            
+            // Show notification based on event type
+            if (payload.eventType == PostgresChangeEvent.insert) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Yeni sipariş alındı!'),
+                  backgroundColor: Colors.green,
+                  duration: Duration(seconds: 2),
+                ),
+              );
+            }
+            
+            // Reload data
+            _loadOrders();
+            _loadStatusCounts();
+          },
+        )
+        .subscribe();
   }
 
   Future<void> _loadOrders({bool loadMore = false}) async {
@@ -46,6 +93,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         page: loadMore ? _currentPage + 1 : 1,
         limit: _pageSize,
         status: _selectedStatus,
+        search: _searchQuery.isNotEmpty ? _searchQuery : null,
       );
       
       setState(() {
@@ -78,23 +126,48 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 
   Future<void> _updateOrderStatus(String orderId, String newStatus) async {
+    // 1. Optimistic Update
+    final orderIndex = _orders.indexWhere((o) => o.id == orderId);
+    if (orderIndex == -1) return;
+    
+    final order = _orders[orderIndex];
+    final oldStatus = order.status;
+
+    // Skip if no change
+    if (oldStatus == newStatus) return;
+
+    setState(() {
+      // Update Order Status
+      order.status = newStatus;
+      
+      // Update Counts
+      if (_statusCounts.containsKey(oldStatus)) {
+        _statusCounts[oldStatus] = (_statusCounts[oldStatus]! - 1).clamp(0, 9999);
+      }
+      _statusCounts[newStatus] = (_statusCounts[newStatus] ?? 0) + 1;
+    });
+
     try {
+      // 2. Perform API Call
       await _orderRepo.updateStatus(orderId, newStatus);
-      _loadOrders();
-      _loadStatusCounts();
+      
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Sipariş durumu güncellendi: ${_getStatusLabel(newStatus)}'),
             backgroundColor: Colors.green,
+            duration: const Duration(milliseconds: 1000),
           ),
         );
       }
     } catch (e) {
+      // 3. Revert on Error
+      _loadOrders();
+      _loadStatusCounts();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Durum güncellenemedi: ${e.toString()}'),
+            content: Text('Hata: ${e.toString()}'),
             backgroundColor: Colors.red,
           ),
         );
@@ -148,7 +221,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         children: [
           // Header
           Padding(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(32),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -156,8 +229,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('SİPARİŞ YÖNETİMİ',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blue.shade400)),
-                    const Text('Siparişler', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 1.0)),
+                    const SizedBox(height: 4),
+                    const Text('Siparişler', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: -0.5)),
                   ],
                 ),
                 IconButton(
@@ -171,24 +245,84 @@ class _OrdersScreenState extends State<OrdersScreen> {
             ),
           ),
 
-          // Status Filter Chips
+          // Search & Page Size
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Row(
               children: [
-                _buildFilterChip('Tümü', null, _statusCounts.values.fold(0, (a, b) => a + b)),
-                _buildFilterChip('Beklemede', 'pending', _statusCounts['pending'] ?? 0),
-                _buildFilterChip('Hazırlanıyor', 'processing', _statusCounts['processing'] ?? 0),
-                _buildFilterChip('Kargoda', 'shipped', _statusCounts['shipped'] ?? 0),
-                _buildFilterChip('Tamamlandı', 'completed', _statusCounts['completed'] ?? 0),
-                _buildFilterChip('İptal', 'cancelled', _statusCounts['cancelled'] ?? 0),
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    decoration: const InputDecoration(
+                      hintText: 'Sipariş ara (No veya Müşteri)...',
+                      prefixIcon: Icon(LucideIcons.search, size: 20, color: Colors.grey),
+                    ),
+                    onChanged: (value) {
+                      if (_debounce?.isActive ?? false) _debounce!.cancel();
+                      _debounce = Timer(const Duration(milliseconds: 500), () {
+                        setState(() {
+                          _searchQuery = value;
+                          _currentPage = 1;
+                        });
+                        _loadOrders();
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Container(
+                  width: 100,
+                  child: DropdownButtonFormField<int>(
+                    value: _pageSize,
+                    decoration: const InputDecoration(
+                      labelText: 'Adet',
+                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 10, child: Text('10')),
+                      DropdownMenuItem(value: 20, child: Text('20')),
+                      DropdownMenuItem(value: 50, child: Text('50')),
+                      DropdownMenuItem(value: 100, child: Text('100')),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() {
+                          _pageSize = value;
+                          _currentPage = 1;
+                        });
+                        _loadOrders();
+                      }
+                    },
+                  ),
+                ),
               ],
             ),
           ),
 
           const SizedBox(height: 16),
+
+          // Status Filter Chips
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Row(
+              children: [
+                _buildFilterChip('Tümü', null, _statusCounts.values.fold(0, (a, b) => a + b)),
+                const SizedBox(width: 8),
+                _buildFilterChip('Beklemede', 'pending', _statusCounts['pending'] ?? 0),
+                const SizedBox(width: 8),
+                _buildFilterChip('Hazırlanıyor', 'processing', _statusCounts['processing'] ?? 0),
+                const SizedBox(width: 8),
+                _buildFilterChip('Kargoda', 'shipped', _statusCounts['shipped'] ?? 0),
+                const SizedBox(width: 8),
+                _buildFilterChip('Tamamlandı', 'completed', _statusCounts['completed'] ?? 0),
+                const SizedBox(width: 8),
+                _buildFilterChip('İptal', 'cancelled', _statusCounts['cancelled'] ?? 0),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 24),
 
           // Orders List
           Expanded(
@@ -199,7 +333,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(LucideIcons.inbox, size: 64, color: Colors.grey.shade400),
+                            Icon(LucideIcons.inbox, size: 64, color: Colors.grey.shade300),
                             const SizedBox(height: 16),
                             Text('Sipariş bulunamadı', style: TextStyle(color: Colors.grey.shade500)),
                           ],
@@ -207,11 +341,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       )
                     : RefreshIndicator(
                         onRefresh: () => _loadOrders(),
-                        child: ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: ListView.separated(
+                          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 8),
                           itemCount: _orders.length + (_hasMore ? 1 : 0),
+                          separatorBuilder: (context, index) => const SizedBox(height: 12),
                           itemBuilder: (context, index) {
-                            // Load More Button
                             if (index == _orders.length) {
                               return Padding(
                                 padding: const EdgeInsets.symmetric(vertical: 16),
@@ -220,14 +354,16 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                       ? const CircularProgressIndicator()
                                       : OutlinedButton.icon(
                                           onPressed: () => _loadOrders(loadMore: true),
-                                          icon: const Icon(LucideIcons.chevronsDown),
+                                          icon: const Icon(LucideIcons.chevronsDown, size: 16),
                                           label: const Text('Daha Fazla Yükle'),
+                                          style: OutlinedButton.styleFrom(
+                                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                                          ),
                                         ),
                                 ),
                               );
                             }
-                            final order = _orders[index];
-                            return _buildOrderCard(order);
+                            return _buildOrderCard(_orders[index]);
                           },
                         ),
                       ),
@@ -249,117 +385,441 @@ class _OrdersScreenState extends State<OrdersScreen> {
         });
         _loadOrders();
       },
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      selectedColor: Colors.blue.withOpacity(0.2),
-      checkmarkColor: Colors.blue,
+      backgroundColor: Colors.white,
+      selectedColor: AppColors.primary.withOpacity(0.1),
+      checkmarkColor: AppColors.primary,
+      labelStyle: TextStyle(
+        color: isSelected ? AppColors.primary : Colors.grey.shade600,
+        fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(
+          color: isSelected ? AppColors.primary.withOpacity(0.2) : Colors.grey.shade200,
+        ),
+      ),
+      elevation: 0,
+       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     );
   }
 
   Widget _buildOrderCard(Order order) {
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => OrderDetailScreen(
-                orderId: order.id,
-                onStatusUpdate: _updateOrderStatus,
-              ),
-            ),
-          );
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: AppColors.lightBorder),
+      ),
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+          childrenPadding: const EdgeInsets.all(20),
+          // Collapsed Header
+          title: Row(
             children: [
-              // Header Row
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
+              Expanded(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('#${order.orderNumber}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                    const SizedBox(height: 4),
+                    Text(order.customerName, style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+                  ],
+                ),
+              ),
+              Expanded(
+                flex: 1,
+                child: Text(_formatCurrency(order.total), style: const TextStyle(fontWeight: FontWeight.bold)),
+              ),
+              Expanded(
+                flex: 1,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: _getStatusColor(order.status).withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    _getStatusLabel(order.status),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: _getStatusColor(order.status), fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: 1,
+                child: Text(
+                  _formatDate(order.createdAt),
+                  style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                  textAlign: TextAlign.end,
+                ),
+              ),
+            ],
+          ),
+          // Expanded Content
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Divider(),
+                const SizedBox(height: 16),
+                
+                // 1. Order Items Table
+                const Text('Sipariş Ürünleri', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                _buildOrderItemsTable(order),
+                
+                const SizedBox(height: 24),
+                const Divider(),
+                const SizedBox(height: 24),
+                
+                // 2. Info Columns (Customer, Address, Summary)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Customer Info
+                    Expanded(child: _buildInfoColumn('Müşteri Bilgileri', [
+                      order.customerName,
+                      order.customerEmail,
+                      order.customerPhone,
+                    ])),
+                    // Shipping Address
+                    Expanded(child: _buildInfoColumn('Teslimat Adresi', [
+                      _formatAddress(order.shippingAddress),
+                    ])),
+                    // Order Summary
+                    Expanded(child: _buildSummaryColumn(order)),
+                  ],
+                ),
+                
+                const SizedBox(height: 24),
+                
+                // 3. Status Action Bar
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade50,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.grey.shade200),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: _getStatusColor(order.status).withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(LucideIcons.shoppingBag, color: _getStatusColor(order.status), size: 20),
-                      ),
-                      const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      // Status Dropdown
+                      Row(
                         children: [
-                          Text('#${order.orderNumber}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                          Text(order.customerName, style: TextStyle(color: Colors.grey.shade500, fontSize: 13)),
+                          const Text('Durumu Güncelle: ', style: TextStyle(fontWeight: FontWeight.w500)),
+                          const SizedBox(width: 12),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: Colors.grey.shade300),
+                            ),
+                            child: DropdownButton<String>(
+                              value: order.status,
+                              underline: const SizedBox(),
+                              items: const [
+                                DropdownMenuItem(value: 'pending', child: Text('Beklemede')),
+                                DropdownMenuItem(value: 'confirmed', child: Text('Onaylandı')),
+                                DropdownMenuItem(value: 'processing', child: Text('Hazırlanıyor')),
+                                DropdownMenuItem(value: 'shipped', child: Text('Kargoda')),
+                                DropdownMenuItem(value: 'delivered', child: Text('Teslim Edildi')),
+                                DropdownMenuItem(value: 'completed', child: Text('Tamamlandı')),
+                                DropdownMenuItem(value: 'cancelled', child: Text('İptal')),
+                                DropdownMenuItem(value: 'refunded', child: Text('İade')),
+                              ],
+                              onChanged: (val) {
+                                if (val != null) _updateOrderStatus(order.id, val);
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      
+                      // Actions
+                      Row(
+                        children: [
+                          if (order.status != 'cancelled' && order.status != 'completed')
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              _showShippingDialog(order);
+                            },
+                            icon: const Icon(LucideIcons.truck, size: 16),
+                            label: const Text('Kargo Gir'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.black87,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          OutlinedButton.icon(
+                            onPressed: () {
+                               Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (context) => OrderDetailScreen(
+                                    orderId: order.id,
+                                    onStatusUpdate: _updateOrderStatus,
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(LucideIcons.eye, size: 16),
+                            label: const Text('Detaylı Görüntüle'),
+                          ),
                         ],
                       ),
                     ],
                   ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(_formatCurrency(order.total), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                      Text(_formatDate(order.createdAt), style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              // Status & Actions Row
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: _getStatusColor(order.status).withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      _getStatusLabel(order.status),
-                      style: TextStyle(color: _getStatusColor(order.status), fontWeight: FontWeight.bold, fontSize: 12),
-                    ),
-                  ),
-                  // Quick Status Update Buttons
-                  if (order.isActive)
-                    Row(
-                      children: [
-                        if (order.status == 'pending')
-                          _buildQuickAction('Onayla', LucideIcons.check, Colors.blue, () => _updateOrderStatus(order.id, 'confirmed')),
-                        if (order.status == 'confirmed')
-                          _buildQuickAction('Hazırla', LucideIcons.package, Colors.orange, () => _updateOrderStatus(order.id, 'processing')),
-                        if (order.status == 'processing')
-                          _buildQuickAction('Kargoya Ver', LucideIcons.truck, Colors.indigo, () => _updateOrderStatus(order.id, 'shipped')),
-                        if (order.status == 'shipped')
-                          _buildQuickAction('Teslim Et', LucideIcons.checkCircle, Colors.green, () => _updateOrderStatus(order.id, 'delivered')),
-                      ],
-                    ),
-                ],
-              ),
-            ],
-          ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildQuickAction(String label, IconData icon, Color color, VoidCallback onTap) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 8),
-      child: TextButton.icon(
-        onPressed: onTap,
-        icon: Icon(icon, size: 16, color: color),
-        label: Text(label, style: TextStyle(color: color, fontSize: 12)),
-        style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          backgroundColor: color.withOpacity(0.1),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+  final _shippingRepo = ShippingRepository();
+  List<ShippingCompany> _shippingCompanies = [];
+
+  Future<void> _loadShippingCompanies() async {
+    try {
+      final companies = await _shippingRepo.getCompanies();
+      setState(() => _shippingCompanies = companies);
+    } catch (e) {
+      // Table might not exist yet if user hasn't run SQL
+      print('Could not load shipping companies: $e');
+    }
+  }
+
+  Future<void> _showShippingDialog(Order order) async {
+    final trackingController = TextEditingController(text: order.trackingNumber);
+    String selectedCompany = order.shippingCompany ?? (_shippingCompanies.isNotEmpty ? _shippingCompanies.first.name : '');
+
+    // Ensure selected company is in list logic could be added here, but Dropdown handles value updates usually
+    // If current company isn't in list (e.g. legacy or deleted), we might need to handle it or show as custom
+
+    await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Kargo Bilgisi Gir'),
+        content: StatefulBuilder(
+          builder: (context, setState) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+               if (_shippingCompanies.isNotEmpty)
+                 DropdownButtonFormField<String>(
+                   value: _shippingCompanies.any((c) => c.name == selectedCompany) ? selectedCompany : null,
+                   decoration: const InputDecoration(
+                     labelText: 'Kargo Firması',
+                     border: OutlineInputBorder(),
+                   ),
+                   items: _shippingCompanies.map((c) => DropdownMenuItem(
+                     value: c.name,
+                     child: Text(c.name),
+                   )).toList(),
+                   onChanged: (value) {
+                     if (value != null) {
+                       setState(() => selectedCompany = value);
+                     }
+                   },
+                 )
+               else
+                 TextField(
+                   controller: TextEditingController(text: selectedCompany),
+                   decoration: const InputDecoration(
+                      labelText: 'Kargo Firması (Manuel)',
+                      hintText: 'Kargo firmaları ayarlanmamış',
+                      border: OutlineInputBorder(),
+                   ),
+                   onChanged: (val) => selectedCompany = val,
+                 ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: trackingController,
+                decoration: const InputDecoration(
+                  labelText: 'Takip Numarası',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('İptal'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              if (trackingController.text.isNotEmpty) {
+                Navigator.pop(context);
+                try {
+                  await _orderRepo.updateShipping(
+                    order.id, 
+                    selectedCompany, 
+                    trackingController.text
+                  );
+                  _showSuccess('Kargo bilgisi kaydedildi ve sipariş kargolandı olarak işaretlendi.');
+                  _updateOrderStatus(order.id, 'shipped');
+                } catch (e) {
+                  _showError('Kargo bilgisi kaydedilemedi: $e');
+                }
+              }
+            },
+            child: const Text('Kaydet ve Kargola'),
+          ),
+        ],
       ),
     );
+  }
+
+  void _showSuccess(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.green),
+    );
+  }
+  
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
+    );
+  }
+
+  Widget _buildOrderItemsTable(Order order) {
+    if (order.items == null || order.items!.isEmpty) {
+      return const Text('Ürün bulunamadı', style: TextStyle(fontStyle: FontStyle.italic));
+    }
+    
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Table(
+        columnWidths: const {
+          0: FlexColumnWidth(3), // Product
+          1: FlexColumnWidth(1), // Quantity
+          2: FlexColumnWidth(1), // Unit Price
+          3: FlexColumnWidth(1), // Total
+        },
+        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+        children: [
+          // Header
+          TableRow(
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Colors.grey.shade200))),
+            children: [
+              _buildTableHeader('ÜRÜN'),
+              _buildTableHeader('ADET', align: TextAlign.center),
+              _buildTableHeader('BİRİM FİYAT', align: TextAlign.right),
+              _buildTableHeader('TOPLAM', align: TextAlign.right),
+            ],
+          ),
+          // Rows
+          ...order.items!.map((item) => TableRow(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.productName, style: const TextStyle(fontWeight: FontWeight.w500)),
+                    if (item.variantName != null)
+                      Text(item.variantName!, style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text('${item.quantity}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold)),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(_formatCurrency(item.unitPrice), textAlign: TextAlign.right),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(_formatCurrency(item.totalPrice), textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ],
+          )).toList(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTableHeader(String text, {TextAlign align = TextAlign.left}) {
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Text(text, textAlign: align, style: TextStyle(color: Colors.grey.shade500, fontSize: 11, fontWeight: FontWeight.bold)),
+    );
+  }
+
+  Widget _buildInfoColumn(String title, List<String?> lines) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(LucideIcons.user, size: 14, color: Colors.grey.shade400),
+            const SizedBox(width: 8),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        ...lines.map((line) => line != null && line.isNotEmpty 
+            ? Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(line, style: TextStyle(color: Colors.grey.shade700, fontSize: 13))) 
+            : const SizedBox.shrink()),
+      ],
+    );
+  }
+
+  Widget _buildSummaryColumn(Order order) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+         Row(
+          children: [
+            Icon(LucideIcons.receipt, size: 14, color: Colors.grey.shade400),
+            const SizedBox(width: 8),
+            const Text('Sipariş Özeti', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _buildSummaryRow('Ara Toplam:', _formatCurrency(order.subtotal)),
+        if (order.shippingCost > 0) _buildSummaryRow('Kargo:', _formatCurrency(order.shippingCost)),
+        if (order.discountAmount > 0) _buildSummaryRow('İndirim:', '-${_formatCurrency(order.discountAmount)}', color: Colors.green),
+        const SizedBox(height: 8),
+        _buildSummaryRow('Toplam:', _formatCurrency(order.total), isBold: true),
+      ],
+    );
+  }
+
+  Widget _buildSummaryRow(String label, String value, {bool isBold = false, Color? color}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: TextStyle(color: Colors.grey.shade600, fontSize: 13, fontWeight: isBold ? FontWeight.bold : FontWeight.normal)),
+          Text(value, style: TextStyle(color: color ?? Colors.black87, fontSize: 13, fontWeight: isBold ? FontWeight.bold : FontWeight.normal)),
+        ],
+      ),
+    );
+  }
+
+  String _formatAddress(Map<String, dynamic> addr) {
+    final parts = <String>[];
+    if (addr['address_line'] != null) parts.add(addr['address_line']);
+    if (addr['district'] != null && addr['city'] != null) parts.add('${addr['district']} / ${addr['city']}');
+    return parts.join('\n');
   }
 }

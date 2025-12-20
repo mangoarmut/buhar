@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/models.dart';
@@ -18,8 +19,9 @@ class _CustomersScreenState extends State<CustomersScreen> {
   bool _isLoadingMore = false;
   bool _hasMore = true;
   int _currentPage = 1;
-  final int _pageSize = 20;
+  int _pageSize = 10;
   String _searchQuery = '';
+  Timer? _debounce;
   final _searchController = TextEditingController();
 
   @override
@@ -126,26 +128,69 @@ class _CustomersScreenState extends State<CustomersScreen> {
             ),
           ),
 
-          // Search
+          // Search & Page Size
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: 'Müşteri ara (isim, e-posta veya telefon)...',
-                prefixIcon: const Icon(LucideIcons.search, size: 20),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    decoration: InputDecoration(
+                      hintText: 'Müşteri ara (isim, e-posta)...',
+                      prefixIcon: const Icon(LucideIcons.search, size: 20),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      filled: true,
+                      fillColor: Theme.of(context).cardColor,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    ),
+                    onChanged: (value) {
+                      if (_debounce?.isActive ?? false) _debounce!.cancel();
+                      _debounce = Timer(const Duration(milliseconds: 500), () {
+                        setState(() {
+                          _searchQuery = value;
+                          _currentPage = 1;
+                        });
+                        _loadCustomers();
+                      });
+                    },
+                  ),
                 ),
-                filled: true,
-                fillColor: Theme.of(context).cardColor,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              ),
-              onSubmitted: (value) {
-                setState(() => _searchQuery = value);
-                _loadCustomers();
-              },
+                const SizedBox(width: 16),
+                Container(
+                  width: 100,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).cardColor,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: DropdownButtonFormField<int>(
+                    value: _pageSize,
+                    decoration: const InputDecoration(
+                      labelText: 'Adet',
+                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                      border: InputBorder.none,
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 10, child: Text('10')),
+                      DropdownMenuItem(value: 20, child: Text('20')),
+                      DropdownMenuItem(value: 50, child: Text('50')),
+                      DropdownMenuItem(value: 100, child: Text('100')),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() {
+                          _pageSize = value;
+                          _currentPage = 1;
+                        });
+                        _loadCustomers();
+                      }
+                    },
+                  ),
+                ),
+              ],
             ),
           ),
 
@@ -197,10 +242,15 @@ class _CustomersScreenState extends State<CustomersScreen> {
   }
 
   Widget _buildCustomerCard(Customer customer) {
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: Colors.grey.shade200),
+        borderRadius: BorderRadius.circular(12),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         onTap: () => _showCustomerDetail(customer),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -208,20 +258,19 @@ class _CustomersScreenState extends State<CustomersScreen> {
             children: [
               // Avatar
               Container(
-                width: 56,
-                height: 56,
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    colors: [Colors.purple.shade300, Colors.purple.shade600],
-                  ),
+                  color: Colors.purple.shade50,
+                  border: Border.all(color: Colors.purple.shade100),
                 ),
                 child: Center(
                   child: Text(
                     customer.initials,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
+                    style: TextStyle(
+                      color: Colors.purple.shade700,
+                      fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -236,12 +285,12 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   children: [
                     Text(
                       customer.fullName,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
                     ),
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        Icon(LucideIcons.mail, size: 14, color: Colors.grey.shade500),
+                        Icon(LucideIcons.mail, size: 14, color: Colors.grey.shade400),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
@@ -252,19 +301,6 @@ class _CustomersScreenState extends State<CustomersScreen> {
                         ),
                       ],
                     ),
-                    if (customer.phone != null) ...[
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Icon(LucideIcons.phone, size: 14, color: Colors.grey.shade500),
-                          const SizedBox(width: 6),
-                          Text(
-                            customer.phone!,
-                            style: TextStyle(color: Colors.grey.shade500, fontSize: 13),
-                          ),
-                        ],
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -273,32 +309,26 @@ class _CustomersScreenState extends State<CustomersScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.blue.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(LucideIcons.shoppingBag, size: 14, color: Colors.blue),
-                        const SizedBox(width: 6),
-                        Text(
-                          '${customer.totalOrders} sipariş',
-                          style: const TextStyle(
-                            color: Colors.blue,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
+                   Text(
                     _formatCurrency(customer.totalSpent),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
+                    child: Text(
+                      '${customer.totalOrders} Sipariş',
+                      style: TextStyle(
+                        color: Colors.grey.shade600,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ),
                 ],
               ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
@@ -19,22 +20,48 @@ class OrderDetailScreen extends StatefulWidget {
 
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
   final _orderRepo = OrderRepository();
+  final _customerRepo = CustomerRepository();
+  final _shippingRepo = ShippingRepository();
+  
   Order? _order;
+  Customer? _customer;
+  List<ShippingCompany> _shippingCompanies = [];
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
     _loadOrder();
+    _loadShippingCompanies();
   }
 
   Future<void> _loadOrder() async {
     setState(() => _isLoading = true);
     final order = await _orderRepo.getById(widget.orderId);
-    setState(() {
-      _order = order;
-      _isLoading = false;
-    });
+    
+    Customer? customer;
+    if (order != null && order.userId != null) {
+      try {
+        customer = await _customerRepo.getById(order.userId!);
+      } catch (_) {
+        // Silent fail if customer not found
+      }
+    }
+
+    if (mounted) {
+      setState(() {
+        _order = order;
+        _customer = customer;
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _loadShippingCompanies() async {
+    try {
+      final companies = await _shippingRepo.getCompanies();
+      setState(() => _shippingCompanies = companies);
+    } catch (_) {}
   }
 
   Future<void> _updateStatus(String newStatus) async {
@@ -43,9 +70,75 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     _loadOrder();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Durum güncellendi: ${_getStatusLabel(newStatus)}')),
+        SnackBar(content: Text('Durum güncellendi: ${_getStatusLabel(newStatus)}'), backgroundColor: Colors.green),
       );
     }
+  }
+
+  Future<void> _showShippingDialog() async {
+    if (_order == null) return;
+    
+    final trackingController = TextEditingController(text: _order!.trackingNumber);
+    String selectedCompany = _order!.shippingCompany ?? (_shippingCompanies.isNotEmpty ? _shippingCompanies.first.name : '');
+
+    await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Kargo Bilgisi Gir'),
+        content: StatefulBuilder(
+          builder: (context, setState) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+               if (_shippingCompanies.isNotEmpty)
+                 DropdownButtonFormField<String>(
+                   value: _shippingCompanies.any((c) => c.name == selectedCompany) ? selectedCompany : null,
+                   decoration: const InputDecoration(
+                     labelText: 'Kargo Firması',
+                     border: OutlineInputBorder(),
+                   ),
+                   items: _shippingCompanies.map((c) => DropdownMenuItem(
+                     value: c.name,
+                     child: Text(c.name),
+                   )).toList(),
+                   onChanged: (value) {
+                     if (value != null) setState(() => selectedCompany = value);
+                   },
+                 )
+               else
+                 TextField(
+                   controller: TextEditingController(text: selectedCompany),
+                   decoration: const InputDecoration(labelText: 'Kargo Firması (Manuel)', border: OutlineInputBorder()),
+                   onChanged: (val) => selectedCompany = val,
+                 ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: trackingController,
+                decoration: const InputDecoration(labelText: 'Takip Numarası', border: OutlineInputBorder()),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('İptal')),
+          ElevatedButton(
+            onPressed: () async {
+              if (trackingController.text.isNotEmpty) {
+                Navigator.pop(context);
+                try {
+                  await _orderRepo.updateShipping(widget.orderId, selectedCompany, trackingController.text);
+                  _loadOrder();
+                  widget.onStatusUpdate?.call(widget.orderId, 'shipped');
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kargo bilgisi kaydedildi.'), backgroundColor: Colors.green));
+                } catch (e) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red));
+                }
+              }
+            },
+            child: const Text('Kaydet'),
+          ),
+        ],
+      ),
+    );
   }
 
   String _getStatusLabel(String status) {
@@ -75,34 +168,42 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   String _formatCurrency(double value) {
-    return '₺${value.toStringAsFixed(2)}';
+    return '₺${value.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}';
+  }
+
+  String _formatDate(DateTime? date) {
+    if (date == null) return '-';
+    return '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.grey.shade50,
       appBar: AppBar(
         title: Text(_order != null ? '#${_order!.orderNumber}' : 'Sipariş Detay'),
+        backgroundColor: Colors.white,
+        elevation: 0,
         actions: [
-          if (_order != null && _order!.isActive)
+          if (_order != null) ...[
+              IconButton(
+                icon: const Icon(LucideIcons.printer),
+                onPressed: _printInvoice,
+                tooltip: 'Fatura Yazdır',
+              ),
             PopupMenuButton<String>(
               icon: const Icon(LucideIcons.moreVertical),
               onSelected: _updateStatus,
               itemBuilder: (context) => [
-                if (_order!.status == 'pending')
-                  const PopupMenuItem(value: 'confirmed', child: Text('✓ Onayla')),
-                if (_order!.status == 'confirmed')
-                  const PopupMenuItem(value: 'processing', child: Text('📦 Hazırla')),
-                if (_order!.status == 'processing')
-                  const PopupMenuItem(value: 'shipped', child: Text('🚚 Kargoya Ver')),
-                if (_order!.status == 'shipped')
-                  const PopupMenuItem(value: 'delivered', child: Text('✅ Teslim Edildi')),
-                if (_order!.status == 'delivered')
-                  const PopupMenuItem(value: 'completed', child: Text('🎉 Tamamla')),
+                const PopupMenuItem(value: 'processing', child: Text('📦 Hazırla')),
+                const PopupMenuItem(value: 'shipped', child: Text('🚚 Kargola')),
+                const PopupMenuItem(value: 'delivered', child: Text('✅ Teslim edildi')),
+                const PopupMenuItem(value: 'completed', child: Text('🎉 Tamamla')),
                 const PopupMenuDivider(),
-                const PopupMenuItem(value: 'cancelled', child: Text('❌ İptal Et')),
+                const PopupMenuItem(value: 'cancelled', child: Text('❌ İptal et')),
               ],
             ),
+          ]
         ],
       ),
       body: _isLoading
@@ -112,93 +213,416 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               : SingleChildScrollView(
                   padding: const EdgeInsets.all(24),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Status Card
-                      _buildStatusCard(),
+                      // Header Card (Status & Summary)
+                      _buildHeaderCard(),
                       const SizedBox(height: 24),
-
-                      // Customer Info
-                      _buildSection('Müşteri Bilgileri', [
-                        _buildInfoRow(LucideIcons.user, 'Ad Soyad', _order!.customerName),
-                        _buildInfoRow(LucideIcons.mail, 'E-posta', _order!.customerEmail),
-                        _buildInfoRow(LucideIcons.phone, 'Telefon', _order!.customerPhone),
-                      ]),
-                      const SizedBox(height: 24),
-
-                      // Shipping Address
-                      _buildSection('Teslimat Adresi', [
-                        _buildAddressCard(),
-                      ]),
-                      const SizedBox(height: 24),
-
-                      // Order Items
-                      _buildSection('Ürünler', [
-                        if (_order!.items != null)
-                          ..._order!.items!.map((item) => _buildOrderItemCard(item)),
-                      ]),
-                      const SizedBox(height: 24),
-
-                      // Payment Summary
-                      _buildSection('Ödeme Özeti', [
-                        _buildPriceRow('Ara Toplam', _order!.subtotal),
-                        if (_order!.shippingCost > 0)
-                          _buildPriceRow('Kargo', _order!.shippingCost),
-                        if (_order!.doorFee > 0)
-                          _buildPriceRow('Kapıda Ödeme', _order!.doorFee),
-                        if (_order!.discountAmount > 0)
-                          _buildPriceRow('İndirim', -_order!.discountAmount, isDiscount: true),
-                        const Divider(),
-                        _buildPriceRow('Toplam', _order!.total, isBold: true),
-                      ]),
+                      
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Left Column (Items & Shipping)
+                          Expanded(
+                            flex: 2,
+                            child: Column(
+                              children: [
+                                _buildProductsSection(),
+                                const SizedBox(height: 24),
+                                _buildShippingSection(),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 24),
+                          // Right Column (Customer & Notes)
+                          Expanded(
+                            flex: 1,
+                            child: Column(
+                              children: [
+                                _buildCustomerSection(),
+                                const SizedBox(height: 24),
+                                _buildNotesSection(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
     );
   }
 
-  Widget _buildStatusCard() {
+  Widget _buildHeaderCard() {
     return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade200)),
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(24),
         child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: _getStatusColor(_order!.status).withOpacity(0.1),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(
-                _getStatusIcon(_order!.status),
-                color: _getStatusColor(_order!.status),
-                size: 32,
-              ),
+             Column(
+               crossAxisAlignment: CrossAxisAlignment.start,
+               children: [
+                 Text('Sipariş #${_order!.orderNumber}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                 const SizedBox(height: 4),
+                 Text('Oluşturulma: ${_formatDate(_order!.createdAt)}', style: TextStyle(color: Colors.grey.shade500)),
+               ],
+             ),
+             const Spacer(),
+             Container(
+               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+               decoration: BoxDecoration(
+                 color: _getStatusColor(_order!.status).withOpacity(0.1),
+                 borderRadius: BorderRadius.circular(20),
+                 border: Border.all(color: _getStatusColor(_order!.status).withOpacity(0.2)),
+               ),
+               child: Row(
+                 children: [
+                   Icon(LucideIcons.activity, size: 16, color: _getStatusColor(_order!.status)),
+                   const SizedBox(width: 8),
+                   Text(_getStatusLabel(_order!.status), style: TextStyle(color: _getStatusColor(_order!.status), fontWeight: FontWeight.bold)),
+                 ],
+               ),
+             ),
+             const SizedBox(width: 24),
+             Column(
+               crossAxisAlignment: CrossAxisAlignment.end,
+               children: [
+                 const Text('Toplam Tutar', style: TextStyle(color: Colors.grey)),
+                 Text(_formatCurrency(_order!.total), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87)),
+               ],
+             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProductsSection() {
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade200)),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Sipariş İçeriği', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 16),
+            Table(
+              columnWidths: const {0: FlexColumnWidth(4), 1: FlexColumnWidth(1), 2: FlexColumnWidth(2), 3: FlexColumnWidth(2)},
+              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+              children: [
+                TableRow(
+                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Colors.grey.shade200))),
+                  children: [
+                    _buildTableHeader('ÜRÜN'),
+                    _buildTableHeader('ADET', align: TextAlign.center),
+                    _buildTableHeader('BİRİM', align: TextAlign.right),
+                    _buildTableHeader('TOPLAM', align: TextAlign.right),
+                  ],
+                ),
+                if (_order!.items != null)
+                  ..._order!.items!.map((item) => TableRow(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(item.productName, style: const TextStyle(fontWeight: FontWeight.w500)),
+                            if (item.variantName != null) Text(item.variantName!, style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                      Text('${item.quantity}', textAlign: TextAlign.center),
+                      Text(_formatCurrency(item.unitPrice), textAlign: TextAlign.right),
+                      Text(_formatCurrency(item.totalPrice), textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    ],
+                  )),
+              ],
             ),
-            const SizedBox(width: 20),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _getStatusLabel(_order!.status),
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: _getStatusColor(_order!.status),
-                    ),
+            const SizedBox(height: 16),
+            const Divider(),
+            const SizedBox(height: 16),
+            _buildSummaryRow('Ara Toplam', _order!.subtotal),
+            _buildSummaryRow('Kargo', _order!.shippingCost),
+            if (_order!.doorFee > 0) _buildSummaryRow('Kapıda Ödeme', _order!.doorFee),
+            if (_order!.discountAmount > 0) _buildSummaryRow('İndirim', -_order!.discountAmount, color: Colors.green),
+            const SizedBox(height: 12),
+            _buildSummaryRow('Genel Toplam', _order!.total, isBold: true, fontSize: 18),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTableHeader(String text, {TextAlign align = TextAlign.left}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Text(text, textAlign: align, style: TextStyle(color: Colors.grey.shade500, fontSize: 12, fontWeight: FontWeight.bold)),
+    );
+  }
+
+  Widget _buildSummaryRow(String label, double value, {bool isBold = false, Color? color, double fontSize = 14}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: TextStyle(fontWeight: isBold ? FontWeight.bold : FontWeight.normal, fontSize: fontSize)),
+          Text(_formatCurrency(value), style: TextStyle(fontWeight: isBold ? FontWeight.bold : FontWeight.normal, color: color, fontSize: fontSize)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildShippingSection() {
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade200)),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Teslimat & Kargo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                if (_order!.status != 'cancelled')
+                  TextButton.icon(
+                    onPressed: _showShippingDialog,
+                    icon: const Icon(LucideIcons.pencil, size: 14),
+                    label: const Text('Düzenle'),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Ödeme: ${_order!.paymentMethod == 'transfer' ? 'Havale/EFT' : 'Kapıda Ödeme'}',
-                    style: TextStyle(color: Colors.grey.shade500),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (_order!.shippingCompany != null) ...[
+              _buildInfoRow(LucideIcons.truck, 'Kargo Firması', _order!.shippingCompany!),
+              _buildInfoRow(LucideIcons.hash, 'Takip No', _order!.trackingNumber ?? '-'),
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: () {}, // TODO: Open Tracking URL
+                icon: const Icon(LucideIcons.externalLink, size: 16),
+                label: const Text('Kargo Takip'),
+              ),
+            ] else ...[
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(8)),
+                child: Row(
+                  children: [
+                    const Icon(LucideIcons.alertCircle, color: Colors.orange),
+                    const SizedBox(width: 12),
+                    const Expanded(child: Text('Kargo bilgisi henüz girilmemiş.', style: TextStyle(color: Colors.orange))),
+                    ElevatedButton(
+                      onPressed: _showShippingDialog,
+                      style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.white),
+                      child: const Text('Kargo Gir'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            const Divider(),
+            const SizedBox(height: 16),
+            const Text('Teslimat Adresi', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Text(_order!.customerName, style: const TextStyle(fontWeight: FontWeight.w500)),
+            Text('${_order!.shippingAddress['address_line'] ?? ''}', style: TextStyle(color: Colors.grey.shade600)),
+            Text('${_order!.shippingAddress['district']} / ${_order!.shippingAddress['city']}', style: TextStyle(color: Colors.grey.shade600)),
+            if (_order!.shippingAddress['postal_code'] != null) Text(_order!.shippingAddress['postal_code']!, style: TextStyle(color: Colors.grey.shade600)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCustomerSection() {
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade200)),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Müşteri', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 16),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: CircleAvatar(child: Text(_order!.customerName[0].toUpperCase())),
+              title: Text(_order!.customerName),
+              subtitle: Text(_customer != null ? 'Kayıtlı Müşteri' : 'Misafir', style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
+            ),
+            const Divider(),
+            _buildInfoRow(LucideIcons.mail, 'Email', _order!.customerEmail),
+            _buildInfoRow(LucideIcons.phone, 'Telefon', _order!.customerPhone),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _printInvoice() async {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        child: Container(
+          width: 500,
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Fatura Önizleme', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                  IconButton(
+                    icon: const Icon(LucideIcons.x),
+                    onPressed: () => Navigator.pop(context),
                   ),
                 ],
               ),
+              const Divider(),
+              const SizedBox(height: 16),
+              // Use SelectableText explicitly, though SelectionArea is global now.
+              Container(
+                padding: const EdgeInsets.all(16),
+                color: Colors.grey.shade50,
+                child: SelectableText(
+                  '''
+Fatura Tarihi: ${_formatDate(_order!.createdAt)}
+Sipariş No: BS-${_order!.orderNumber}
+
+Müşteri:
+${_order!.customerName}
+${_order!.shippingAddress}
+${_order!.customerPhone}
+${_order!.customerEmail}
+
+Ürünler:
+------------------------------------------------
+${(_order!.items ?? []).map((i) => "${i.productName} (${i.quantity} x ${_formatCurrency(i.unitPrice)}) ... ${_formatCurrency(i.totalPrice)}").join("\n")}
+------------------------------------------------
+
+Ara Toplam: ${_formatCurrency(_order!.subtotal)}
+Kargo: ${_formatCurrency(_order!.shippingCost)}
+İndirim: -${_formatCurrency(_order!.discountAmount)}
+GENEL TOPLAM: ${_formatCurrency(_order!.total)}
+                  ''',
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+                ),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      final text = '''
+Fatura Tarihi: ${_formatDate(_order!.createdAt)}
+Sipariş No: BS-${_order!.orderNumber}
+
+Müşteri:
+${_order!.customerName}
+${_order!.shippingAddress}
+${_order!.customerPhone}
+${_order!.customerEmail}
+
+Ürünler:
+------------------------------------------------
+${(_order!.items ?? []).map((i) => "${i.productName} (${i.quantity} x ${_formatCurrency(i.unitPrice)}) ... ${_formatCurrency(i.totalPrice)}").join("\n")}
+------------------------------------------------
+
+Ara Toplam: ${_formatCurrency(_order!.subtotal)}
+Kargo: ${_formatCurrency(_order!.shippingCost)}
+İndirim: -${_formatCurrency(_order!.discountAmount)}
+GENEL TOPLAM: ${_formatCurrency(_order!.total)}
+''';
+                      Clipboard.setData(ClipboardData(text: text));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Fatura metni kopyalandı')),
+                      );
+                    },
+                    icon: const Icon(LucideIcons.copy, size: 16),
+                    label: const Text('Metni Kopyala'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editNotes() async {
+    final controller = TextEditingController(text: _order!.notes);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Yönetici Notu'),
+        content: TextField(
+          controller: controller,
+          maxLines: 4,
+          decoration: const InputDecoration(
+            hintText: 'Sipariş ile ilgili notlar...',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('İptal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('Kaydet'),
+          ),
+        ],
+      ),
+    );
+
+    if (result != null) {
+      await _orderRepo.updateNotes(widget.orderId, result);
+      _loadOrder();
+    }
+  }
+
+  Widget _buildNotesSection() {
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade200)),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Notlar', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                IconButton(
+                  icon: const Icon(LucideIcons.edit2, size: 16), 
+                  onPressed: _editNotes,
+                  tooltip: 'Notu Düzenle',
+                ),
+              ],
             ),
-            Text(
-              _formatCurrency(_order!.total),
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Colors.yellow.shade50, borderRadius: BorderRadius.circular(8)),
+              child: Text(
+                _order!.notes ?? 'Not yok.',
+                style: TextStyle(color: Colors.orange.shade800, fontStyle: _order!.notes == null ? FontStyle.italic : FontStyle.normal),
+              ),
             ),
           ],
         ),
@@ -206,111 +630,21 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     );
   }
 
-  IconData _getStatusIcon(String status) {
-    switch (status) {
-      case 'pending': return LucideIcons.clock;
-      case 'confirmed': return LucideIcons.checkCircle;
-      case 'processing': return LucideIcons.package;
-      case 'shipped': return LucideIcons.truck;
-      case 'delivered': return LucideIcons.home;
-      case 'completed': return LucideIcons.checkCircle2;
-      case 'cancelled': return LucideIcons.xCircle;
-      default: return LucideIcons.helpCircle;
-    }
-  }
-
-  Widget _buildSection(String title, List<Widget> children) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(children: children),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildInfoRow(IconData icon, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: Colors.grey),
-          const SizedBox(width: 12),
-          Text('$label:', style: TextStyle(color: Colors.grey.shade500)),
+          Icon(icon, size: 16, color: Colors.grey),
           const SizedBox(width: 8),
-          Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w500))),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAddressCard() {
-    final addr = _order!.shippingAddress;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (addr['address_line'] != null)
-          Text(addr['address_line'], style: const TextStyle(fontWeight: FontWeight.w500)),
-        if (addr['district'] != null || addr['city'] != null)
-          Text('${addr['district'] ?? ''} / ${addr['city'] ?? ''}'),
-        if (addr['postal_code'] != null)
-          Text('Posta Kodu: ${addr['postal_code']}'),
-      ],
-    );
-  }
-
-  Widget _buildOrderItemCard(OrderItem item) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: Colors.grey.shade200,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(LucideIcons.package, color: Colors.grey),
-          ),
-          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(item.productName, style: const TextStyle(fontWeight: FontWeight.w500)),
-                if (item.variantName != null)
-                  Text(item.variantName!, style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                Text(value, style: const TextStyle(fontWeight: FontWeight.w500)),
               ],
-            ),
-          ),
-          Text('${item.quantity}x', style: TextStyle(color: Colors.grey.shade500)),
-          const SizedBox(width: 12),
-          Text(_formatCurrency(item.totalPrice), style: const TextStyle(fontWeight: FontWeight.bold)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPriceRow(String label, double amount, {bool isBold = false, bool isDiscount = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: TextStyle(fontWeight: isBold ? FontWeight.bold : FontWeight.normal)),
-          Text(
-            isDiscount ? '-${_formatCurrency(amount.abs())}' : _formatCurrency(amount),
-            style: TextStyle(
-              fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
-              color: isDiscount ? Colors.green : null,
-              fontSize: isBold ? 18 : 14,
             ),
           ),
         ],

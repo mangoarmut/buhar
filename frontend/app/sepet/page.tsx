@@ -1,5 +1,9 @@
 "use client"
 
+import { useState, useEffect } from "react"
+import { useStoreSettings } from "@/hooks/use-store-settings"
+import { createClient } from "@/lib/supabase/client"
+
 import Image from "next/image"
 import Link from "next/link"
 import { Header } from "@/components/header"
@@ -12,6 +16,15 @@ import { Minus, Plus, Trash2, ShoppingBag, ArrowLeft, CreditCard, Truck } from "
 
 export default function CartPage() {
   const { items, removeItem, updateQuantity, totalPrice, clearCart } = useCart()
+  const { settings } = useStoreSettings()
+  const [user, setUser] = useState<any>(null)
+
+  useEffect(() => {
+    const supabase = createClient()
+    supabase.auth.getUser().then(({ data }: { data: { user: any } }) => {
+      setUser(data.user)
+    })
+  }, [])
 
   if (items.length === 0) {
     return (
@@ -71,7 +84,9 @@ export default function CartPage() {
                       <div className="flex flex-1 flex-col">
                         <div className="flex justify-between">
                           <div>
-                            <p className="text-xs text-muted-foreground">{item.brand}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {typeof item.brand === 'object' ? item.brand?.name : item.brand}
+                            </p>
                             <Link href={`/urun/${item.id}`}>
                               <h3 className="font-semibold text-foreground hover:text-primary transition-colors">
                                 {item.name}
@@ -177,16 +192,33 @@ export default function CartPage() {
                   <span className="text-lg font-bold text-primary">{grandTotal.toFixed(2)} TL</span>
                 </div>
 
-                <Button
-                  asChild
-                  className="w-full mt-6 bg-primary text-primary-foreground hover:bg-primary/90"
-                  size="lg"
-                >
-                  <Link href="/odeme">
-                    <CreditCard className="mr-2 h-5 w-5" />
-                    Ödemeye Geç
-                  </Link>
-                </Button>
+                {settings.member_only_checkout && !user ? (
+                  <div className="space-y-3 mt-6">
+                    <div className="text-sm text-yellow-600 bg-yellow-50 p-3 rounded-md border border-yellow-200">
+                      Ödeme yapabilmek için üye girişi yapmanız gerekmektedir.
+                    </div>
+                    <Button
+                      asChild
+                      className="w-full bg-secondary text-foreground hover:bg-secondary/90"
+                      size="lg"
+                    >
+                      <Link href="/giris?redirect=/sepet">
+                        Giriş Yap / Üye Ol
+                      </Link>
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    asChild
+                    className="w-full mt-6 bg-primary text-primary-foreground hover:bg-primary/90"
+                    size="lg"
+                  >
+                    <Link href="/odeme">
+                      <CreditCard className="mr-2 h-5 w-5" />
+                      Ödemeye Geç
+                    </Link>
+                  </Button>
+                )}
 
                 {/* Trust Badges */}
                 <div className="mt-6 flex items-center justify-center gap-4 text-xs text-muted-foreground">

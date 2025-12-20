@@ -1,0 +1,573 @@
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/material.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+import 'dart:ui';
+import '../repositories/order_repository.dart';
+
+class AnalyticsScreen extends StatefulWidget {
+  const AnalyticsScreen({super.key});
+
+  @override
+  State<AnalyticsScreen> createState() => _AnalyticsScreenState();
+}
+
+class _AnalyticsScreenState extends State<AnalyticsScreen> {
+  final _orderRepo = OrderRepository();
+  bool _isLoading = true;
+  List<Map<String, dynamic>> _dailySales = [];
+  Map<String, int> _statusCounts = {};
+  List<Map<String, dynamic>> _topProducts = [];
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    try {
+      final dailySales = await _orderRepo.getDailySales(days: 7);
+      final statusCounts = await _orderRepo.getStatusCounts();
+      final topProducts = await _orderRepo.getTopSellingProducts();
+      
+      if (mounted) {
+        setState(() {
+          _dailySales = dailySales;
+          _statusCounts = statusCounts;
+          _topProducts = topProducts;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildHeader(),
+          const SizedBox(height: 32),
+          
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth > 1100) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 2, child: _buildRevenueChart()),
+                    const SizedBox(width: 24),
+                    Expanded(flex: 1, child: _buildStatusDistribution()),
+                  ],
+                );
+              } else {
+                return Column(
+                  children: [
+                    _buildRevenueChart(),
+                    const SizedBox(height: 24),
+                    _buildStatusDistribution(),
+                  ],
+                );
+              }
+            },
+          ),
+          
+          const SizedBox(height: 32),
+          _buildTopProducts(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Analitik',
+              style: TextStyle(
+                fontSize: 32,
+                fontWeight: FontWeight.w800,
+                color: Colors.blueGrey.shade900,
+                letterSpacing: -0.5,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Mağaza performansına genel bakış',
+              style: TextStyle(
+                fontSize: 16,
+                color: Colors.blueGrey.shade400,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+        ElevatedButton.icon(
+          onPressed: load,
+          icon: const Icon(LucideIcons.refreshCw, size: 18),
+          label: const Text('Yenile'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: Colors.blueGrey.shade700,
+            elevation: 0,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: Colors.grey.shade200),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCard({required Widget child, required String title, required IconData icon, Color? headerColor}) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.blue.withOpacity(0.04),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: (headerColor ?? Colors.blue).withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, color: headerColor ?? Colors.blue, size: 20),
+                ),
+                const SizedBox(width: 16),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: child,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRevenueChart() {
+    // Generate simple gradient data for the chart
+    final List<Color> gradientColors = [
+      Colors.blue.shade400,
+      Colors.blue.shade600,
+    ];
+
+    return _buildCard(
+      title: 'Son 7 Günlük Gelir',
+      icon: LucideIcons.trendingUp,
+      headerColor: Colors.blue,
+      child: SizedBox(
+        height: 350,
+        child: LineChart(
+          LineChartData(
+            gridData: FlGridData(
+              show: true,
+              drawVerticalLine: false,
+              horizontalInterval: 1000,
+              getDrawingHorizontalLine: (value) {
+                return FlLine(
+                  color: Colors.grey.withOpacity(0.1),
+                  strokeWidth: 1,
+                );
+              },
+            ),
+            titlesData: FlTitlesData(
+              show: true,
+              rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+              topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+              bottomTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: 30,
+                  interval: 1,
+                  getTitlesWidget: (value, meta) {
+                    if (value.toInt() >= 0 && value.toInt() < _dailySales.length) {
+                      final dateStr = _dailySales[value.toInt()]['date'] as String;
+                      final date = DateTime.parse(dateStr);
+                      // Only show every other date if too crowded, logic can be added here
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 8.0),
+                        child: Text(
+                          '${date.day}/${date.month}',
+                          style: TextStyle(
+                            color: Colors.blueGrey.shade400,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
+                        ),
+                      );
+                    }
+                    return const Text('');
+                  },
+                ),
+              ),
+              leftTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  interval: 2000, // Adjust based on data scale
+                  reservedSize: 42,
+                  getTitlesWidget: (value, meta) {
+                    if (value == 0) return const Text('');
+                    return Text(
+                      '${(value / 1000).toStringAsFixed(1)}k',
+                      style: TextStyle(
+                        color: Colors.blueGrey.shade300,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 11,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            borderData: FlBorderData(show: false),
+            minX: 0,
+            maxX: (_dailySales.length - 1).toDouble(),
+            minY: 0,
+            lineBarsData: [
+              LineChartBarData(
+                spots: _dailySales.asMap().entries.map((e) {
+                  return FlSpot(e.key.toDouble(), (e.value['total'] as double));
+                }).toList(),
+                isCurved: true,
+                gradient: LinearGradient(colors: gradientColors),
+                barWidth: 4,
+                isStrokeCapRound: true,
+                dotData: FlDotData(
+                  show: true,
+                  getDotPainter: (spot, percent, barData, index) {
+                    return FlDotCirclePainter(
+                      radius: 4,
+                      color: Colors.white,
+                      strokeWidth: 2,
+                      strokeColor: Colors.blue.shade600,
+                    );
+                  },
+                ),
+                belowBarData: BarAreaData(
+                  show: true,
+                  gradient: LinearGradient(
+                    colors: gradientColors
+                        .map((color) => color.withOpacity(0.15))
+                        .toList(),
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatusDistribution() {
+    return _buildCard(
+      title: 'Sipariş Durumu',
+      icon: LucideIcons.pieChart,
+      headerColor: Colors.purple,
+      child: Column(
+        children: [
+          SizedBox(
+            height: 220,
+            child: PieChart(
+              PieChartData(
+                sectionsSpace: 4,
+                centerSpaceRadius: 60,
+                startDegreeOffset: -90,
+                sections: _statusCounts.entries.map((e) {
+                  final color = _getStatusColor(e.key);
+                  return PieChartSectionData(
+                    color: color,
+                    value: e.value.toDouble(),
+                    title: '${e.value}',
+                    radius: 30, // Thicker ring
+                    titleStyle: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                    badgeWidget: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 4),
+                        ],
+                      ),
+                      child: Icon(
+                        _getStatusIcon(e.key),
+                        size: 14,
+                        color: color,
+                      ),
+                    ),
+                    badgePositionPercentageOffset: 1.4,
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 32),
+          Wrap(
+            spacing: 16,
+            runSpacing: 12,
+            alignment: WrapAlignment.center,
+            children: _statusCounts.entries.map((e) {
+              return _buildLegendItem(
+                label: _getStatusLabel(e.key),
+                count: e.value,
+                color: _getStatusColor(e.key),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLegendItem({required String label, required int count, required Color color}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: color.withOpacity(0.2)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: color.withOpacity(0.8),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              '$count',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopProducts() {
+    return _buildCard(
+      title: 'En Çok Satanlar',
+      icon: LucideIcons.trophy,
+      headerColor: Colors.amber,
+      child: _topProducts.isEmpty
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(32.0),
+                child: Text('Henüz veri yok'),
+              ),
+            )
+          : Column(
+              children: [
+                // Header Row
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 3, 
+                      child: Text('ÜRÜN', style: TextStyle(color: Colors.grey.shade400, fontSize: 12, fontWeight: FontWeight.bold))
+                    ),
+                    Expanded(
+                      flex: 1, 
+                      child: Text('ADET', style: TextStyle(color: Colors.grey.shade400, fontSize: 12, fontWeight: FontWeight.bold), textAlign: TextAlign.center)
+                    ),
+                    Expanded(
+                      flex: 1, 
+                      child: Text('GELİR', style: TextStyle(color: Colors.grey.shade400, fontSize: 12, fontWeight: FontWeight.bold), textAlign: TextAlign.right)
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: _topProducts.length,
+                  separatorBuilder: (c, i) => const Divider(height: 32, thickness: 0.5),
+                  itemBuilder: (context, index) {
+                    final p = _topProducts[index];
+                    return Row(
+                      children: [
+                        // Rank Badge
+                        Container(
+                          width: 28,
+                          height: 28,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: index < 3 ? Colors.amber.shade100 : Colors.grey.shade100,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            '${index + 1}',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: index < 3 ? Colors.amber.shade800 : Colors.grey.shade600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        // Product Name
+                        Expanded(
+                          flex: 3,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                p['name'],
+                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        // Quantity
+                        Expanded(
+                          flex: 1,
+                          child: Container(
+                            alignment: Alignment.center,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.blueGrey.shade50,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '${p['quantity']}',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.blueGrey.shade700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Revenue
+                        Expanded(
+                          flex: 1,
+                          child: Text(
+                            '₺${(p['revenue'] as double).toStringAsFixed(0)}',
+                            style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.green),
+                            textAlign: TextAlign.right,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
+    );
+  }
+
+  Color _getStatusColor(String status) {
+    switch (status) {
+      case 'pending': return Colors.amber;
+      case 'confirmed': return Colors.blue;
+      case 'processing': return Colors.indigo;
+      case 'shipped': return Colors.deepPurple;
+      case 'delivered': return Colors.teal;
+      case 'completed': return Colors.green;
+      case 'cancelled': return Colors.red;
+      case 'refunded': return Colors.pink;
+      default: return Colors.grey;
+    }
+  }
+
+  IconData _getStatusIcon(String status) {
+    switch (status) {
+      case 'pending': return LucideIcons.clock;
+      case 'confirmed': return LucideIcons.checkSquare;
+      case 'processing': return LucideIcons.loader;
+      case 'shipped': return LucideIcons.truck;
+      case 'delivered': return LucideIcons.packageCheck;
+      case 'completed': return LucideIcons.checkCircle;
+      case 'cancelled': return LucideIcons.xCircle;
+      default: return LucideIcons.helpCircle;
+    }
+  }
+
+  String _getStatusLabel(String status) {
+    switch (status) {
+      case 'pending': return 'Beklemede';
+      case 'confirmed': return 'Onaylandı';
+      case 'processing': return 'İşleniyor';
+      case 'shipped': return 'Kargoda';
+      case 'delivered': return 'Teslim Edildi';
+      case 'completed': return 'Tamamlandı';
+      case 'cancelled': return 'İptal';
+      case 'refunded': return 'İade';
+      default: return status;
+    }
+  }
+}

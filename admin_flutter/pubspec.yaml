@@ -18,6 +18,8 @@ dependencies:
   provider: ^6.1.1
   
   # Icons & UI
+  image_picker: ^1.0.7
+  fl_chart: ^0.66.2
   lucide_icons: ^0.257.0
   google_fonts: ^6.1.0
   
@@ -25,13 +27,12 @@ dependencies:
   go_router: ^12.1.3
   
   # Networking
-  http: ^1.1.0
   
   # Environment Variables
-  flutter_dotenv: ^5.1.0
   
   # Storage
   shared_preferences: ^2.2.2
+  flutter_image_compress: ^2.4.0
 
 dev_dependencies:
   flutter_test:
@@ -40,5 +41,4 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  assets:
-    - .env
+

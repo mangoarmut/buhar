@@ -21,7 +21,6 @@ export async function subscribeUserToPush() {
     const registration = await navigator.serviceWorker.ready
 
     try {
-        // First check if already subscribed
         let subscription = await registration.pushManager.getSubscription()
 
         if (!subscription) {
@@ -31,7 +30,16 @@ export async function subscribeUserToPush() {
             })
         }
 
-        console.log('Push Subscription:', JSON.stringify(subscription))
+        // Send subscription to backend
+        await fetch('/api/push/subscribe', {
+            method: 'POST',
+            body: JSON.stringify(subscription),
+            headers: {
+                'Content-Type': 'application/json',
+            },
+        })
+
+        console.log('Push Subscription saved:', subscription)
         return subscription
     } catch (error) {
         if (Notification.permission === 'denied') {
@@ -39,6 +47,27 @@ export async function subscribeUserToPush() {
         } else {
             console.error('Unable to subscribe to push', error)
         }
+        return null
+    }
+}
+
+export async function unsubscribeUserFromPush() {
+    if (!('serviceWorker' in navigator)) return
+
+    const registration = await navigator.serviceWorker.ready
+    const subscription = await registration.pushManager.getSubscription()
+
+    if (subscription) {
+        await subscription.unsubscribe()
+        // Notify backend
+        await fetch('/api/push/unsubscribe', {
+            method: 'POST',
+            body: JSON.stringify({ endpoint: subscription.endpoint }),
+            headers: {
+                'Content-Type': 'application/json',
+            },
+        })
+        console.log('Unsubscribed from push')
     }
 }
 
