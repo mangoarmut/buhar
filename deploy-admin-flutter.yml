@@ -19,6 +19,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Service Account ile Oturum Açma (En Güvenli Yöntem)
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}'
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.19.0'
@@ -38,4 +44,5 @@ jobs:
         run: npm install -g firebase-tools
 
       - name: Deploy to Firebase Hosting
-        run: firebase deploy --only hosting --project admin-59b98 --token "${{ secrets.FIREBASE_TOKEN }}"
+        # Artık Token yok, ortamda hazır olan yetkiyi kullanır
+        run: firebase deploy --only hosting --project admin-59b98
