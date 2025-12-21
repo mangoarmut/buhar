@@ -35,6 +35,7 @@ CREATE POLICY "Staff read assigned warehouses" ON warehouses
 -- Store Admin: Read/Write Access ONLY to their assigned store's inventory
 -- We replace the broad "Staff read access inventory" policy
 DROP POLICY IF EXISTS "Staff read access inventory" ON inventory;
+DROP POLICY IF EXISTS "Staff access assigned inventory" ON inventory;
 
 CREATE POLICY "Staff access assigned inventory" ON inventory
     FOR ALL -- Allow SELECT, INSERT, UPDATE. (Delete might be restricted? Let's allow ALL for now for managers)
@@ -51,6 +52,7 @@ CREATE POLICY "Staff access assigned inventory" ON inventory
 -- If we want HQ staff to see ALL, we need to adjust the policy.
 -- "HQ Staff" rule: If role is store_admin/editor AND assigned_store_id IS NULL -> See ALL.
 
+DROP POLICY IF EXISTS "HQ Staff full access inventory" ON inventory;
 CREATE POLICY "HQ Staff full access inventory" ON inventory
     FOR ALL
     USING (
@@ -62,6 +64,7 @@ CREATE POLICY "HQ Staff full access inventory" ON inventory
         )
     );
 
+DROP POLICY IF EXISTS "HQ Staff full access warehouses" ON warehouses;
 CREATE POLICY "HQ Staff full access warehouses" ON warehouses
     FOR SELECT
     USING (
