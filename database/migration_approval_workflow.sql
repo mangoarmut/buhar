@@ -34,7 +34,7 @@ USING (
   EXISTS (
     SELECT 1 FROM profiles 
     WHERE profiles.id = auth.uid() 
-    AND profiles.role IN ('super_admin', 'store_admin', 'hq_staff')
+    AND profiles.role IN ('super_admin', 'store_admin')
   )
 );
 
@@ -52,6 +52,6 @@ USING (
   EXISTS (
     SELECT 1 FROM profiles 
     WHERE profiles.id = auth.uid() 
-    AND profiles.role IN ('super_admin', 'store_admin', 'hq_staff')
+    AND profiles.role IN ('super_admin', 'store_admin')
   )
 );

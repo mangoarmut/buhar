@@ -20,6 +20,7 @@ class UserProvider extends ChangeNotifier {
 
   bool get isSuperAdmin => _role == 'super_admin';
   bool get isStoreAdmin => _role == 'store_admin';
+  bool get isEditor => _role == 'editor';
   
   // Checks if user is HQ Staff (Has role but NO specific store assigned = Sees All)
   bool get isHQStaff => (_role == 'store_admin' || _role == 'editor') && _assignedStoreId == null;
