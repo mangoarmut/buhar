@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../theme/theme_provider.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
+import '../services/receipt_service.dart';
 import 'order_detail_screen.dart';
 
 class OrdersScreen extends StatefulWidget {
@@ -30,6 +31,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   final _searchController = TextEditingController();
   RealtimeChannel? _ordersSubscription;
+  
+  // SPA State
+  String? _selectedOrderId;
+  
+  // Services
+  final _receiptService = ReceiptService();
+
+  // Bulk Selection State
+  final Set<String> _selectedIds = {};
 
   @override
   void initState() {
@@ -38,6 +48,111 @@ class _OrdersScreenState extends State<OrdersScreen> {
     _loadStatusCounts();
     _loadShippingCompanies();
     _subscribeToOrders();
+  }
+
+  void _toggleSelection(String id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+  }
+  
+  Future<void> _performBulkPrint() async {
+    try {
+      final selectedOrders = _orders.where((o) => _selectedIds.contains(o.id)).toList();
+      if (selectedOrders.isEmpty) return;
+      
+      await _receiptService.printBulkReceipts(selectedOrders);
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Yazdırma işlemi başlatıldı'), backgroundColor: Colors.green),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Yazdırma Hatası: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
+  void _selectAll() {
+    setState(() {
+      if (_selectedIds.length == _orders.length) {
+        _selectedIds.clear();
+      } else {
+        _selectedIds.addAll(_orders.map((o) => o.id));
+      }
+    });
+  }
+
+  Future<void> _performBulkStatusUpdate() async {
+    String? newStatus;
+    await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${_selectedIds.length} Sipariş Durumu Güncelle'),
+        content: StatefulBuilder(
+          builder: (context, setState) => DropdownButton<String>(
+            value: newStatus,
+            hint: const Text('Yeni Durum Seç'),
+            items: const [
+              DropdownMenuItem(value: 'pending', child: Text('Beklemede')),
+              DropdownMenuItem(value: 'confirmed', child: Text('Onaylandı')),
+              DropdownMenuItem(value: 'processing', child: Text('Hazırlanıyor')),
+              DropdownMenuItem(value: 'shipped', child: Text('Kargoda')),
+              DropdownMenuItem(value: 'delivered', child: Text('Teslim Edildi')),
+              DropdownMenuItem(value: 'completed', child: Text('Tamamlandı')),
+              DropdownMenuItem(value: 'cancelled', child: Text('İptal')),
+            ],
+            onChanged: (val) => setState(() => newStatus = val),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('İptal')),
+          ElevatedButton(
+            onPressed: () async {
+              if (newStatus != null) {
+                Navigator.pop(context);
+                await _bulkUpdateStatus(newStatus!);
+              }
+            },
+            child: const Text('Güncelle'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _bulkUpdateStatus(String status) async {
+    // Optimistic Update? Too risky for bulk. API First.
+    try {
+      // Loop update for now (Supabase RPC would be better but simple loop is OK for < 100 items)
+      // or "update orders set status = X where id in (...)"
+      
+      // Creating a simpler implementation:
+       await Future.wait(_selectedIds.map((id) => _orderRepo.updateStatus(id, status)));
+       
+       if (mounted) {
+         ScaffoldMessenger.of(context).showSnackBar(
+           SnackBar(content: Text('${_selectedIds.length} Sipariş güncellendi'), backgroundColor: Colors.green),
+         );
+       }
+       _selectedIds.clear();
+       _loadOrders();
+       _loadStatusCounts();
+    } catch (e) {
+       if (mounted) {
+         ScaffoldMessenger.of(context).showSnackBar(
+           SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red),
+         );
+       }
+    }
   }
 
   @override
@@ -215,41 +330,70 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_selectedOrderId != null) {
+      return OrderDetailScreen(
+        orderId: _selectedOrderId!,
+        onStatusUpdate: _updateOrderStatus,
+        onBack: () {
+          setState(() {
+            _selectedOrderId = null;
+            _loadOrders(); // Refresh list on return
+          });
+        },
+      );
+    }
+
     return Scaffold(
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Header
-          Padding(
-            padding: const EdgeInsets.all(32),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('SİPARİŞ YÖNETİMİ',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 1.0)),
-                    const SizedBox(height: 4),
-                    const Text('Siparişler', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: -0.5)),
-                  ],
-                ),
-                IconButton(
-                  icon: const Icon(LucideIcons.refreshCw),
-                  onPressed: () {
-                    _loadOrders();
-                    _loadStatusCounts();
-                  },
-                ),
-              ],
+
+
+          // Bulk Action Bar
+          if (_selectedIds.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
+              color: AppColors.primary.withOpacity(0.1),
+              child: Row(
+                children: [
+                   Text('${_selectedIds.length} sipariş seçildi', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                   const Spacer(),
+                   // Print Button 
+                   OutlinedButton.icon(
+                     onPressed: _performBulkPrint, 
+                     icon: const Icon(LucideIcons.printer, size: 16),
+                     label: const Text('Yazdır'),
+                     style: OutlinedButton.styleFrom(backgroundColor: Colors.white),
+                   ),
+                   const SizedBox(width: 8),
+                   ElevatedButton.icon(
+                     onPressed: _performBulkStatusUpdate,
+                     icon: const Icon(LucideIcons.refreshCw, size: 16),
+                     label: const Text('Durum Güncelle'),
+                     style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                   ),
+                   const SizedBox(width: 8),
+                   TextButton(onPressed: () => setState(() => _selectedIds.clear()), child: const Text('İptal')),
+                ],
+              ),
             ),
-          ),
 
           // Search & Page Size
+          if (_selectedIds.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
             child: Row(
               children: [
+                // Select All Checkbox
+                SizedBox(
+                   width: 40,
+                   child: Checkbox(
+                     value: _selectedIds.isNotEmpty && _selectedIds.length == _orders.length,
+                     onChanged: (_) => _selectAll(),
+                     activeColor: AppColors.primary,
+                   ),
+                ),
                 Expanded(
                   child: TextField(
                     controller: _searchController,
@@ -385,7 +529,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         });
         _loadOrders();
       },
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).cardTheme.color,
       selectedColor: AppColors.primary.withOpacity(0.1),
       checkmarkColor: AppColors.primary,
       labelStyle: TextStyle(
@@ -395,7 +539,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
         side: BorderSide(
-          color: isSelected ? AppColors.primary.withOpacity(0.2) : Colors.grey.shade200,
+          color: isSelected ? AppColors.primary.withOpacity(0.2) : Theme.of(context).dividerColor,
         ),
       ),
       elevation: 0,
@@ -407,10 +551,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
     return Card(
       elevation: 0,
       margin: EdgeInsets.zero,
-      color: Colors.white,
+      color: Theme.of(context).cardTheme.color,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.lightBorder),
+        side: BorderSide(color: Theme.of(context).dividerColor),
       ),
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -420,6 +564,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
           // Collapsed Header
           title: Row(
             children: [
+              Checkbox(
+                value: _selectedIds.contains(order.id),
+                onChanged: (val) => _toggleSelection(order.id),
+                activeColor: AppColors.primary,
+              ),
               Expanded(
                 flex: 2,
                 child: Column(
@@ -427,7 +576,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   children: [
                     Text('#${order.orderNumber}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                     const SizedBox(height: 4),
-                    Text(order.customerName, style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+                    Text(order.customerName, style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 13)),
                   ],
                 ),
               ),
@@ -502,9 +651,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade50,
+                    color: Theme.of(context).cardTheme.color,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.grey.shade200),
+                    border: Border.all(color: Theme.of(context).dividerColor),
                   ),
                   child: Wrap(
                     alignment: WrapAlignment.spaceBetween,
@@ -520,9 +669,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: Theme.of(context).cardTheme.color,
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.grey.shade300),
+                              border: Border.all(color: Theme.of(context).dividerColor),
                             ),
                             child: DropdownButton<String>(
                               value: order.status,
@@ -549,6 +698,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          // Print Button
+                          IconButton(
+                            onPressed: () => _receiptService.printOrderReceipt(order),
+                            icon: const Icon(LucideIcons.printer, size: 18),
+                            tooltip: 'Fiş Yazdır',
+                          ),
                           if (order.status != 'cancelled' && order.status != 'completed')
                           ElevatedButton.icon(
                             onPressed: () {
@@ -565,14 +720,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           const SizedBox(width: 12),
                           OutlinedButton.icon(
                             onPressed: () {
-                               Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (context) => OrderDetailScreen(
-                                    orderId: order.id,
-                                    onStatusUpdate: _updateOrderStatus,
-                                  ),
-                                ),
-                              );
+                              setState(() {
+                                _selectedOrderId = order.id;
+                              });
                             },
                             icon: const Icon(LucideIcons.eye, size: 16),
                             label: const Text('Detaylı Görüntüle'),
@@ -704,9 +854,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
     
     return Container(
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: Theme.of(context).cardTheme.color,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: Theme.of(context).dividerColor),
       ),
       child: Table(
         columnWidths: const {
@@ -719,7 +869,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         children: [
           // Header
           TableRow(
-            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Colors.grey.shade200))),
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor))),
             children: [
               _buildTableHeader('ÜRÜN'),
               _buildTableHeader('ADET', align: TextAlign.center),

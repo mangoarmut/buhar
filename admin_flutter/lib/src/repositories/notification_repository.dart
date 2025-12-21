@@ -1,40 +1,29 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/notification.dart';
 
 class NotificationRepository {
-  // Mock data since backend table is missing
+  final SupabaseClient _client = Supabase.instance.client;
+
   Future<List<NotificationItem>> getNotifications() async {
-    await Future.delayed(const Duration(seconds: 1)); // Simulate network
+    final response = await _client
+        .from('admin_notifications')
+        .select()
+        .order('created_at', ascending: false);
     
-    return [
-      NotificationItem(
-        id: '1',
-        title: 'Yeni Sipariş',
-        message: 'Ahmet Yılmaz #1023 nolu siparişi verdi.',
-        type: 'success',
-        isRead: false,
-        createdAt: DateTime.now().subtract(const Duration(minutes: 5)),
-      ),
-      NotificationItem(
-        id: '2',
-        title: 'Stok Uyarısı',
-        message: 'Nike Air Max stokları azalıyor (Son 3 adet).',
-        type: 'warning',
-        isRead: false,
-        createdAt: DateTime.now().subtract(const Duration(hours: 2)),
-      ),
-      NotificationItem(
-        id: '3',
-        title: 'Sistem Güncellemesi',
-        message: 'Bakım çalışması tamamlandı.',
-        type: 'info',
-        isRead: true,
-        createdAt: DateTime.now().subtract(const Duration(days: 1)),
-      ),
-    ];
+    return (response as List).map((e) => NotificationItem.fromJson(e)).toList();
+  }
+
+  Future<List<NotificationItem>> getUnread() async {
+    final response = await _client
+        .from('admin_notifications')
+        .select()
+        .eq('is_read', false)
+        .order('created_at', ascending: false);
+    
+    return (response as List).map((e) => NotificationItem.fromJson(e)).toList();
   }
 
   Future<void> markAsRead(String id) async {
-    // Mock implementation
-    await Future.delayed(const Duration(milliseconds: 500));
+    await _client.from('admin_notifications').update({'is_read': true}).eq('id', id);
   }
 }

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:provider/provider.dart';
+import '../providers/badge_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:provider/provider.dart';
 import '../theme/theme_provider.dart';
+
 
 class FuseSidebar extends StatelessWidget {
   final int selectedIndex;
@@ -21,7 +24,7 @@ class FuseSidebar extends StatelessWidget {
     final user = Supabase.instance.client.auth.currentUser;
     final email = user?.email ?? 'admin@hlwlikit.com';
     final name = user?.userMetadata?['first_name'] ?? email.split('@').first;
-    final themeProvider = Provider.of<ThemeProvider>(context);
+
 
     return Container(
       width: 280,
@@ -105,6 +108,9 @@ class FuseSidebar extends StatelessWidget {
                     _MenuItem(11, 'Kategoriler', LucideIcons.layers),
                     _MenuItem(4, 'Müşteriler', LucideIcons.users),
                     _MenuItem(5, 'Stok', LucideIcons.warehouse),
+                    _MenuItem(15, 'Değerlendirmeler', LucideIcons.star),
+                    _MenuItem(13, 'Kuponlar', LucideIcons.ticket),
+                    _MenuItem(16, 'Kampanyalar', LucideIcons.gift),
                   ]),
 
                   const SizedBox(height: 24),
@@ -113,6 +119,7 @@ class FuseSidebar extends StatelessWidget {
                   _buildMenuGroup(context, 'AYARLAR', [
                     _MenuItem(6, 'Mağaza Ayarları', LucideIcons.store),
                     _MenuItem(12, 'Ödeme Ayarları', LucideIcons.creditCard),
+                    _MenuItem(14, 'Kargo Ayarları', LucideIcons.truck),
                     _MenuItem(7, 'Kullanıcılar', LucideIcons.userCog),
                     _MenuItem(8, 'Bildirimler', LucideIcons.bell),
                   ]),
@@ -128,54 +135,22 @@ class FuseSidebar extends StatelessWidget {
             ),
           ),
 
-          // Theme Toggle & Logout
-          Container(
+          // Logout Section
+          Padding(
             padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                // Theme Toggle
-                Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF334155),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        themeProvider.isDarkMode ? LucideIcons.moon : LucideIcons.sun,
-                        color: Colors.white,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        themeProvider.isDarkMode ? 'Karanlık Mod' : 'Aydınlık Mod',
-                        style: const TextStyle(color: Colors.white, fontSize: 13),
-                      ),
-                      const Spacer(),
-                      Switch(
-                        value: themeProvider.isDarkMode,
-                        onChanged: (_) => themeProvider.toggleTheme(),
-                        activeColor: AppColors.primary,
-                      ),
-                    ],
-                  ),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: onLogout,
+                icon: const Icon(LucideIcons.logOut, size: 18),
+                label: const Text('Çıkış Yap'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.red.shade300,
+                  side: BorderSide(color: Colors.red.shade300.withOpacity(0.3)),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                // Logout Button
-                OutlinedButton.icon(
-                  onPressed: onLogout,
-                  icon: const Icon(LucideIcons.logOut, size: 18),
-                  label: const Text('Çıkış Yap'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red.shade300,
-                    side: BorderSide(color: Colors.red.shade300.withOpacity(0.3)),
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ],
@@ -207,21 +182,30 @@ class FuseSidebar extends StatelessWidget {
   Widget _buildMenuItem(BuildContext context, _MenuItem item) {
     final isSelected = selectedIndex == item.index;
     
+    // Get badge count based on index
+    int badgeCount = 0;
+    try {
+      final badges = Provider.of<BadgeProvider>(context);
+      if (item.index == 2) badgeCount = badges.pendingOrders; // Orders
+      if (item.index == 15) badgeCount = badges.pendingReviews; // Reviews
+      if (item.index == 9) badgeCount = badges.unreadMessages; // Messages (Index 9)
+    } catch (_) {}
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       child: Material(
         color: isSelected ? AppColors.primary.withOpacity(0.1) : Colors.transparent,
-        borderRadius: BorderRadius.circular(8), // Shadcn radius is usually smaller for items
+        borderRadius: BorderRadius.circular(8), 
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
           onTap: () => onItemSelected(item.index),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), // Tighter padding
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Row(
               children: [
                 Icon(
                   item.icon,
-                  size: 18, // Smaller icons
+                  size: 18, 
                   color: isSelected ? AppColors.primary : Colors.grey.shade400,
                 ),
                 const SizedBox(width: 12),
@@ -235,6 +219,22 @@ class FuseSidebar extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (badgeCount > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: isSelected ? AppColors.primary : Colors.red,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '$badgeCount',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

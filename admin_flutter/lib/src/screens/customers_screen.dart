@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import '../theme/theme_provider.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
+import '../widgets/widgets.dart';
 
 class CustomersScreen extends StatefulWidget {
   const CustomersScreen({super.key});
@@ -98,7 +100,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('MÜŞTERİ YÖNETİMİ',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.purple.shade400)),
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary)),
                     const Text('Müşteriler', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
                   ],
                 ),
@@ -116,7 +118,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                       icon: const Icon(LucideIcons.download, size: 18),
                       label: const Text('Dışa Aktar'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.purple,
+                        backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -245,8 +247,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: Colors.grey.shade200),
+        color: Theme.of(context).cardTheme.color,
+        border: Border.all(color: Theme.of(context).dividerColor),
         borderRadius: BorderRadius.circular(12),
       ),
       child: InkWell(
@@ -262,19 +264,21 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 height: 48,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.purple.shade50,
-                  border: Border.all(color: Colors.purple.shade100),
+                  color: Colors.orange.shade50,
+                  border: Border.all(color: Colors.orange.shade100),
                 ),
-                child: Center(
-                  child: Text(
-                    customer.initials,
-                    style: TextStyle(
-                      color: Colors.purple.shade700,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
+                child: customer.avatarUrl != null && customer.avatarUrl!.isNotEmpty
+                    ? ClipOval(child: NetworkImageWrapper(imageUrl: customer.avatarUrl, fit: BoxFit.cover, borderRadius: 0))
+                    : Center(
+                        child: Text(
+                          customer.initials,
+                          style: TextStyle(
+                            color: Colors.orange.shade900,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
               ),
               const SizedBox(width: 16),
               
@@ -378,16 +382,18 @@ class _CustomersScreenState extends State<CustomersScreen> {
                     height: 80,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        colors: [Colors.purple.shade300, Colors.purple.shade600],
-                      ),
+                      gradient: customer.avatarUrl == null ? LinearGradient(
+                        colors: [Colors.orange.shade300, Colors.orange.shade600],
+                      ) : null,
                     ),
-                    child: Center(
-                      child: Text(
-                        customer.initials,
-                        style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold),
-                      ),
-                    ),
+                    child: customer.avatarUrl != null && customer.avatarUrl!.isNotEmpty 
+                        ? ClipOval(child: NetworkImageWrapper(imageUrl: customer.avatarUrl, fit: BoxFit.cover, borderRadius: 0)) 
+                        : Center(
+                            child: Text(
+                              customer.initials,
+                              style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold),
+                            ),
+                          ),
                   ),
                   const SizedBox(width: 20),
                   Expanded(

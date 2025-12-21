@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
+import '../widgets/widgets.dart';
 
 class StockScreen extends StatefulWidget {
   const StockScreen({super.key});
@@ -183,8 +184,8 @@ class _StockScreenState extends State<StockScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: Colors.grey.shade200),
+        color: Theme.of(context).cardTheme.color,
+        border: Border.all(color: Theme.of(context).dividerColor),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -279,7 +280,7 @@ class _StockScreenState extends State<StockScreen> {
         return Card(
           elevation: 0,
           shape: RoundedRectangleBorder(
-            side: BorderSide(color: Colors.grey.shade200),
+            side: BorderSide(color: Theme.of(context).dividerColor),
             borderRadius: BorderRadius.circular(12)
           ),
           margin: const EdgeInsets.only(bottom: 12),
@@ -288,8 +289,8 @@ class _StockScreenState extends State<StockScreen> {
             child: ExpansionTile(
               tilePadding: const EdgeInsets.all(16),
               childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              collapsedBackgroundColor: Colors.white,
-              backgroundColor: Colors.white,
+              collapsedBackgroundColor: Theme.of(context).cardTheme.color,
+              backgroundColor: Theme.of(context).cardTheme.color,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               // Hide expansion arrow if no variants, effectively making it a static tile if we wanted, 
               // but here we might want to allow update for main product if no variants.
@@ -297,23 +298,12 @@ class _StockScreenState extends State<StockScreen> {
               title: Row(
                 children: [
                   // Product Image
-                  Container(
+                  // Product Image
+                  NetworkImageWrapper(
+                    imageUrl: product.imageUrl,
                     width: 50,
                     height: 50,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade50,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.grey.shade200),
-                      image: product.imageUrl != null
-                          ? DecorationImage(
-                              image: NetworkImage(product.imageUrl!),
-                              fit: BoxFit.cover,
-                            )
-                          : null,
-                    ),
-                    child: product.imageUrl == null
-                        ? Icon(LucideIcons.image, color: Colors.grey.shade300, size: 20)
-                        : null,
+                    borderRadius: 8,
                   ),
                   const SizedBox(width: 16),
                   Expanded(

@@ -176,4 +176,43 @@ class ProductRepository {
   Future<void> deleteVariant(String id) async {
     await _client.from('product_variants').delete().eq('id', id);
   }
+
+  Future<void> bulkUpdatePrice({
+    required List<String> ids,
+    required String type,
+    required double value,
+    required int rounding,
+  }) async {
+    await _client.rpc('bulk_update_prices', params: {
+      'p_product_ids': ids,
+      'p_update_type': type,
+      'p_value': value,
+      'p_rounding': rounding,
+    });
+  }
+
+  Future<void> bulkUpsert(List<Map<String, dynamic>> products) async {
+    // Supabase upsert: checks primary key (ID). If match, update. Else insert.
+    // For Excel import, we might want to also match by SKU if ID is missing?
+    // Standard upsert works on PK (id). 
+    // If we want SKU match, we need a custom function or handle ID mapping manually.
+    // For now, let's assume if ID is present -> Update, if ID is empty -> Insert.
+    
+    // Split into batches to avoid packet size limits
+    const batchSize = 100;
+    for (var i = 0; i < products.length; i += batchSize) {
+      var end = (i + batchSize < products.length) ? i + batchSize : products.length;
+      var batch = products.sublist(i, end);
+      
+      // Clean up batch: Remove empty IDs so Postgres generates new UUIDs
+      var cleanBatch = batch.map((p) {
+        if (p['id'] == null || p['id'].toString().isEmpty) {
+          p.remove('id');
+        }
+        return p;
+      }).toList();
+
+      await _client.from('products').upsert(cleanBatch);
+    }
+  }
 }

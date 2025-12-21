@@ -30,6 +30,8 @@ export async function POST(request: NextRequest) {
         const paymentMethodMap: Record<string, { method: 'bacs' | 'cod'; title: string }> = {
             'bank-transfer': { method: 'bacs', title: 'Havale / EFT' },
             'cash-on-delivery': { method: 'cod', title: 'Kapıda Ödeme' },
+            'eft': { method: 'bacs', title: 'Havale / EFT' },
+            'cod': { method: 'cod', title: 'Kapıda Ödeme' },
         }
 
         const payment = paymentMethodMap[paymentMethod]

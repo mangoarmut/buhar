@@ -5,6 +5,8 @@ class Message {
   final String subject;
   final String message;
   final bool? isReadByUser;
+  final bool isRead; // Admin read status
+  final String? adminReply;
   final DateTime createdAt;
   final String? userId;
 
@@ -15,6 +17,8 @@ class Message {
     required this.subject,
     required this.message,
     this.isReadByUser,
+    this.isRead = false,
+    this.adminReply,
     required this.createdAt,
     this.userId,
   });
@@ -27,6 +31,8 @@ class Message {
       subject: json['subject'] as String,
       message: json['message'] as String,
       isReadByUser: json['is_read_by_user'] as bool?,
+      isRead: json['is_read'] ?? false,
+      adminReply: json['admin_reply'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
       userId: json['user_id'] as String?,
     );
@@ -40,6 +46,8 @@ class Message {
       'subject': subject,
       'message': message,
       'is_read_by_user': isReadByUser,
+      'is_read': isRead,
+      'admin_reply': adminReply,
       'created_at': createdAt.toIso8601String(),
       'user_id': userId,
     };

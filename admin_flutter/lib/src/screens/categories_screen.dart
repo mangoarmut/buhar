@@ -2,8 +2,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/category.dart';
-import '../repositories/category_repository.dart';
+import '../repositories/repositories.dart';
+import '../widgets/widgets.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 import '../services/image_upload_service.dart';
 
 class CategoriesScreen extends StatefulWidget {
@@ -15,6 +17,7 @@ class CategoriesScreen extends StatefulWidget {
 
 class _CategoriesScreenState extends State<CategoriesScreen> {
   final _categoryRepo = CategoryRepository();
+  late ImageUploadService _imageService;
   
   List<Category> _categories = [];
   bool _isLoading = true;
@@ -24,6 +27,13 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   String _searchQuery = '';
   int _currentPage = 1;
   int _pageSize = 20;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final apiUrl = Provider.of<String>(context, listen: false);
+    _imageService = ImageUploadService(apiBaseUrl: apiUrl);
+  }
 
   @override
   void initState() {
@@ -75,9 +85,17 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final nameController = TextEditingController(text: category?.name);
     final descController = TextEditingController(text: category?.description);
     String? imageUrl = category?.imageUrl;
-    bool isUploading = false;
-    final imageService = ImageUploadService();
+    // Roles
+    List<String> selectedRoles = category?.allowedRoles ?? [];
+    final availableRoles = {
+      'store_admin': 'Mağaza Yöneticisi',
+      'dealer': 'Bayi',
+      'authenticated': 'Kayıtlı Üye',
+      'guest': 'Ziyaretçi',
+    };
     
+    bool isUploading = false;
+
     await showDialog(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -87,79 +105,107 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             width: 500,
             child: Form(
               key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Image Upload
-                  GestureDetector(
-                    onTap: () async {
-                      final picker = ImagePicker();
-                      final XFile? image = await picker.pickImage(source: ImageSource.gallery);
-                      
-                      if (image != null) {
-                        setDialogState(() => isUploading = true);
-                        try {
-                          final bytes = await image.readAsBytes();
-                          final url = await imageService.uploadImage(bytes, image.name);
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Image Upload
+                    Center(
+                      child: GestureDetector(
+                        onTap: () async {
+                          final picker = ImagePicker();
+                          final XFile? image = await picker.pickImage(source: ImageSource.gallery);
                           
-                          setDialogState(() {
-                            imageUrl = url;
-                            isUploading = false;
-                          });
-                        } catch (e) {
-                          setDialogState(() => isUploading = false);
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e')));
+                          if (image != null) {
+                            setDialogState(() => isUploading = true);
+                            try {
+                              final bytes = await image.readAsBytes();
+                              final url = await _imageService.uploadImage(bytes, image.name);
+                              
+                              setDialogState(() {
+                                imageUrl = url;
+                                isUploading = false;
+                              });
+                            } catch (e) {
+                              setDialogState(() => isUploading = false);
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e')));
+                              }
+                            }
                           }
-                        }
-                      }
-                    },
-                    child: Container(
-                      width: 100,
-                      height: 100,
-                      decoration: BoxDecoration(
-                        color: Colors.grey[100],
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey[300]!),
+                        },
+                        child: Container(
+                          width: 100,
+                          height: 100,
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).canvasColor,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Theme.of(context).dividerColor),
+                          ),
+                          child: isUploading
+                              ? const Center(child: CircularProgressIndicator())
+                              : imageUrl != null
+                                  ? ClipRRect(
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: NetworkImageWrapper(imageUrl: imageUrl, fit: BoxFit.cover, borderRadius: 8),
+                                    )
+                                  : const Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(LucideIcons.image, size: 32, color: Colors.grey),
+                                        SizedBox(height: 4),
+                                        Text('Görsel Seç', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                                      ],
+                                    ),
+                        ),
                       ),
-                      child: isUploading
-                          ? const Center(child: CircularProgressIndicator())
-                          : imageUrl != null
-                              ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Image.network(imageUrl!, fit: BoxFit.cover),
-                                )
-                              : const Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(LucideIcons.image, size: 32, color: Colors.grey),
-                                    SizedBox(height: 4),
-                                    Text('Görsel Seç', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                                  ],
-                                ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  
-                  TextFormField(
-                    controller: nameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Kategori Adı',
-                      hintText: 'Örn: Elektronik',
-                      border: OutlineInputBorder(),
+                    const SizedBox(height: 16),
+                    
+                    TextFormField(
+                      controller: nameController,
+                      decoration: const InputDecoration(
+                        labelText: 'Kategori Adı',
+                        hintText: 'Örn: Elektronik',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (value) => value?.isEmpty == true ? 'Zorunlu alan' : null,
                     ),
-                    validator: (value) => value?.isEmpty == true ? 'Zorunlu alan' : null,
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: descController,
-                    decoration: const InputDecoration(
-                      labelText: 'Açıklama',
-                      border: OutlineInputBorder(),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: descController,
+                      decoration: const InputDecoration(
+                        labelText: 'Açıklama',
+                        border: OutlineInputBorder(),
+                      ),
+                      maxLines: 3,
                     ),
-                    maxLines: 3,
-                  ),
-                ],
+                    const SizedBox(height: 16),
+                    
+                    const Text('Erişim Yetkisi (Boş = Herkes)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: availableRoles.entries.map((e) {
+                        final isSelected = selectedRoles.contains(e.key);
+                        return FilterChip(
+                          label: Text(e.value),
+                          selected: isSelected,
+                          onSelected: (val) {
+                            setDialogState(() {
+                              if (val) {
+                                selectedRoles.add(e.key);
+                              } else {
+                                selectedRoles.remove(e.key);
+                              }
+                            });
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -178,6 +224,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                       'description': descController.text,
                       'image_url': imageUrl,
                       'updated_at': DateTime.now().toIso8601String(),
+                      'allowed_roles': selectedRoles.isEmpty ? null : selectedRoles,
                     };
 
                     if (category == null) {
@@ -231,7 +278,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -265,9 +312,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: Theme.of(context).cardTheme.color,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade200),
+                border: Border.all(color: Theme.of(context).dividerColor),
               ),
               child: Row(
                 children: [
@@ -306,9 +353,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Theme.of(context).cardTheme.color,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade200),
+                  border: Border.all(color: Theme.of(context).dividerColor),
                 ),
                 child: _isLoading
                     ? const Center(child: CircularProgressIndicator())
@@ -354,7 +401,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                             child: category.imageUrl != null
                                                 ? ClipRRect(
                                                     borderRadius: BorderRadius.circular(6),
-                                                    child: Image.network(category.imageUrl!, fit: BoxFit.cover),
+                                                    child: NetworkImageWrapper(imageUrl: category.imageUrl, fit: BoxFit.cover, borderRadius: 8),
                                                   )
                                                 : Container(
                                                     decoration: BoxDecoration(
@@ -375,6 +422,20 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                               style: TextStyle(color: Colors.grey.shade600),
                                             ),
                                           ),
+                                          if (category.allowedRoles != null && category.allowedRoles!.isNotEmpty)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              margin: const EdgeInsets.symmetric(horizontal: 8),
+                                              decoration: BoxDecoration(
+                                                color: Colors.purple.shade50,
+                                                borderRadius: BorderRadius.circular(4),
+                                                border: Border.all(color: Colors.purple.shade200),
+                                              ),
+                                              child: Text(
+                                                'Kısıtlı: ${category.allowedRoles!.length} Rol',
+                                                style: TextStyle(fontSize: 10, color: Colors.purple.shade700),
+                                              ),
+                                            ),
                                           SizedBox(
                                             width: 100,
                                             child: Row(
@@ -427,7 +488,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey.shade300),
+                      border: Border.all(color: Theme.of(context).dividerColor),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text('Sayfa $_currentPage'),

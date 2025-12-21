@@ -9,6 +9,7 @@ class Category {
   final int sortOrder;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+  final List<String>? allowedRoles;
 
   Category({
     required this.id,
@@ -21,6 +22,7 @@ class Category {
     this.sortOrder = 0,
     this.createdAt,
     this.updatedAt,
+    this.allowedRoles,
   });
 
   factory Category.fromJson(Map<String, dynamic> json) {
@@ -35,6 +37,9 @@ class Category {
       sortOrder: json['sort_order'] as int? ?? 0,
       createdAt: json['created_at'] != null ? DateTime.parse(json['created_at']) : null,
       updatedAt: json['updated_at'] != null ? DateTime.parse(json['updated_at']) : null,
+      allowedRoles: json['allowed_roles'] != null 
+          ? List<String>.from(json['allowed_roles'])
+          : null,
     );
   }
 
@@ -48,6 +53,7 @@ class Category {
       'image_url': imageUrl,
       'is_active': isActive,
       'sort_order': sortOrder,
+      'allowed_roles': allowedRoles,
     };
   }
 }

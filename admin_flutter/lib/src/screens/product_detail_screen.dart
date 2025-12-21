@@ -3,13 +3,19 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
+import 'package:provider/provider.dart';
 import '../services/image_upload_service.dart';
 import '../theme/theme_provider.dart';
+import '../widgets/admin_layout.dart';
+import 'dashboard_screen.dart';
+import '../widgets/widgets.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   final Product? product;
 
-  const ProductDetailScreen({super.key, this.product});
+  final VoidCallback onBack;
+
+  const ProductDetailScreen({super.key, this.product, required this.onBack});
 
   @override
   State<ProductDetailScreen> createState() => _ProductDetailScreenState();
@@ -20,7 +26,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   final _productRepo = ProductRepository();
   final _brandRepo = BrandRepository();
   final _categoryRepo = CategoryRepository();
-  final _uploadService = ImageUploadService();
+  late ImageUploadService _uploadService;
 
   late TextEditingController _nameController;
   late TextEditingController _slugController;
@@ -44,6 +50,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   bool _isSaving = false;
   bool _isUploading = false;
   bool _isUploadingGallery = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final apiUrl = Provider.of<String>(context, listen: false);
+    _uploadService = ImageUploadService(apiBaseUrl: apiUrl);
+  }
 
   @override
   void initState() {
@@ -160,7 +173,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Ürün başarıyla kaydedildi'), backgroundColor: Colors.green),
         );
-        Navigator.pop(context, true);
+        widget.onBack();
       }
     } catch (e) {
       if (mounted) {
@@ -181,7 +194,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       setState(() => _isUploading = true);
       try {
         final bytes = await pickedFile.readAsBytes();
-        final url = await _uploadService.uploadImage(bytes, pickedFile.name);
+        final url = await _uploadService.uploadImage(
+          bytes, 
+          pickedFile.name, 
+          contentType: pickedFile.mimeType ?? 'image/jpeg',
+        );
         if (url != null) {
           setState(() => _imageUrl = url);
         } else {
@@ -208,7 +225,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       try {
         for (final file in pickedFiles) {
           final bytes = await file.readAsBytes();
-          final url = await _uploadService.uploadImage(bytes, file.name);
+          final url = await _uploadService.uploadImage(
+            bytes, 
+            file.name,
+            contentType: file.mimeType ?? 'image/jpeg',
+          );
           if (url != null) {
             setState(() => _galleryUrls.add(url));
           }
@@ -231,70 +252,89 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.product == null ? 'Yeni Ürün' : 'Ürünü Düzenle'),
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(LucideIcons.arrowLeft, color: AppColors.primary),
-          onPressed: () => Navigator.pop(context),
-        ),
-        titleTextStyle: TextStyle(
-          color: Theme.of(context).textTheme.bodyLarge?.color,
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: ElevatedButton.icon(
-              onPressed: _isSaving ? null : _saveProduct,
-              icon: _isSaving 
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Icon(LucideIcons.save, size: 18),
-              label: Text(_isSaving ? 'Kaydediliyor...' : 'Kaydet'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-            ),
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _formKey,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final isDesktop = constraints.maxWidth > 900;
-              
-              if (isDesktop) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 2, child: _buildGeneralSection()),
-                    const SizedBox(width: 24),
-                    Expanded(flex: 1, child: _buildSideSection()),
-                  ],
-                );
-              } else {
-                return Column(
-                  children: [
-                    _buildGeneralSection(),
+    // Embedded View - No AdminLayout or Scaffold
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Form(
+        key: _formKey,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isDesktop = constraints.maxWidth > 900;
+            
+              return Column(
+                children: [
+                  // Added Header for consistency
+                  Row(
+                    children: [
+                      IconButton(
+                        onPressed: widget.onBack,
+                        icon: const Icon(LucideIcons.arrowLeft, size: 20),
+                        style: IconButton.styleFrom(
+                          backgroundColor: Theme.of(context).cardColor,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: Theme.of(context).dividerColor)),
+                        ),
+                      ),
+                        const SizedBox(width: 16),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.product == null ? 'YENİ ÜRÜN' : 'ÜRÜN DÜZENLE',
+                              style: TextStyle(
+                                fontSize: 11, 
+                                fontWeight: FontWeight.bold, 
+                                color: Theme.of(context).primaryColor, 
+                                letterSpacing: 1.0
+                              )
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              widget.product?.name ?? 'Yeni Ürün Ekle', 
+                              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, letterSpacing: -0.5)
+                            ),
+                          ],
+                        ),
+                        // Spacer to push actions to right
+                        const Spacer(),
+                        ElevatedButton.icon(
+                          onPressed: _isSaving ? null : _saveProduct,
+                          icon: _isSaving 
+                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : const Icon(LucideIcons.save, size: 18),
+                          label: Text(_isSaving ? 'Kaydediliyor...' : 'Kaydet'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 24),
-                    _buildSideSection(),
+                    isDesktop 
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 2, child: _buildGeneralSection()),
+                              const SizedBox(width: 24),
+                              Expanded(flex: 1, child: _buildSideSection()),
+                            ],
+                          )
+                        : Column(
+                            children: [
+                              _buildGeneralSection(),
+                              const SizedBox(height: 24),
+                              _buildSideSection(),
+                            ],
+                          ),
                   ],
                 );
-              }
             },
           ),
-        ),
-      ),
-    );
+      ), // Form
+    ); // SingleChildScrollView
   }
 
   Widget _buildGeneralSection() {
@@ -342,7 +382,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         children: [
                           ClipRRect(
                             borderRadius: BorderRadius.circular(12),
-                            child: Image.network(_imageUrl!, fit: BoxFit.cover),
+                            child: NetworkImageWrapper(imageUrl: _imageUrl, fit: BoxFit.cover, borderRadius: 8),
                           ),
                           Positioned(
                             top: 8,
@@ -399,7 +439,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                               border: Border.all(color: Colors.grey.shade300),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: Image.network(_galleryUrls[index], fit: BoxFit.cover),
+                            child: NetworkImageWrapper(imageUrl: _galleryUrls[index], fit: BoxFit.cover, borderRadius: 8),
                           ),
                         ),
                         Positioned(
@@ -524,6 +564,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final skuCtrl = TextEditingController(text: variant?.sku);
     final priceCtrl = TextEditingController(text: variant?.price?.toString());
     final stockCtrl = TextEditingController(text: variant?.stockQuantity.toString() ?? '0');
+    
+    // Attribute Controllers
+    final colorCtrl = TextEditingController(text: variant?.options?['color']);
+    final sizeCtrl = TextEditingController(text: variant?.options?['size']);
+    final nicotineCtrl = TextEditingController(text: variant?.options?['nicotine']);
+
     bool isActive = variant?.isActive ?? true;
 
     await showDialog(
@@ -533,51 +579,74 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           title: Text(variant == null ? 'Yeni Varyant' : 'Varyantı Düzenle'),
           content: Container(
             width: 400,
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                   TextFormField(
-                    controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'Varyant Adı (Örn: Small, Kırmızı)'),
-                    validator: (v) => v?.isEmpty == true ? 'Zorunlu' : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: skuCtrl,
-                    decoration: const InputDecoration(labelText: 'SKU'),
-                    validator: (v) => v?.isEmpty == true ? 'Zorunlu' : null,
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: priceCtrl,
-                          decoration: const InputDecoration(labelText: 'Fiyat (Opsiyonel)'),
-                          keyboardType: TextInputType.number,
+            child: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                     TextFormField(
+                      controller: nameCtrl,
+                      decoration: const InputDecoration(labelText: 'Varyant Adı (Örn: Kırmızı - Small)'),
+                      validator: (v) => v?.isEmpty == true ? 'Zorunlu' : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: skuCtrl,
+                      decoration: const InputDecoration(labelText: 'SKU'),
+                      validator: (v) => v?.isEmpty == true ? 'Zorunlu' : null,
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: priceCtrl,
+                            decoration: const InputDecoration(labelText: 'Fiyat (Opsiyonel)'),
+                            keyboardType: TextInputType.number,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextFormField(
-                          controller: stockCtrl,
-                          decoration: const InputDecoration(labelText: 'Stok'),
-                          keyboardType: TextInputType.number,
-                          validator: (v) => v?.isEmpty == true ? 'Zorunlu' : null,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextFormField(
+                            controller: stockCtrl,
+                            decoration: const InputDecoration(labelText: 'Stok'),
+                            keyboardType: TextInputType.number,
+                            validator: (v) => v?.isEmpty == true ? 'Zorunlu' : null,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  SwitchListTile(
-                    title: const Text('Aktif'),
-                    value: isActive,
-                    onChanged: (v) => setStateUi(() => isActive = v),
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ],
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const Divider(),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8.0),
+                      child: Text('Özellikler', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                    TextFormField(
+                      controller: colorCtrl,
+                      decoration: const InputDecoration(labelText: 'Renk (Örn: Kırmızı)'),
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: sizeCtrl,
+                      decoration: const InputDecoration(labelText: 'Beden (Örn: XL)'),
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: nicotineCtrl,
+                      decoration: const InputDecoration(labelText: 'Nikotin (Örn: 3mg)'),
+                    ),
+                    const Divider(),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      title: const Text('Aktif'),
+                      value: isActive,
+                      onChanged: (v) => setStateUi(() => isActive = v),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -590,6 +659,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               onPressed: () async {
                 if (formKey.currentState!.validate()) {
                   try {
+                    // Build options map
+                    final options = <String, dynamic>{};
+                    if (colorCtrl.text.isNotEmpty) options['color'] = colorCtrl.text;
+                    if (sizeCtrl.text.isNotEmpty) options['size'] = sizeCtrl.text;
+                    if (nicotineCtrl.text.isNotEmpty) options['nicotine'] = nicotineCtrl.text;
+
                     final data = {
                       'product_id': widget.product!.id,
                       'name': nameCtrl.text,
@@ -597,6 +672,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       'price': double.tryParse(priceCtrl.text),
                       'stock_quantity': int.parse(stockCtrl.text),
                       'stock_status': int.parse(stockCtrl.text) > 0 ? 'in_stock' : 'out_of_stock',
+                      'options': options,
                       'is_active': isActive,
                       'updated_at': DateTime.now().toIso8601String(),
                     };
@@ -732,7 +808,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.lightBorder),
+        border: Border.all(color: Theme.of(context).dividerColor),
       ),
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -766,20 +842,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   InputDecoration _inputDecoration(String label) {
     return InputDecoration(
       labelText: label,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: AppColors.lightBorder),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: AppColors.lightBorder),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: AppColors.primary, width: 2),
-      ),
-      filled: true,
-      fillColor: Theme.of(context).cardColor,
+      border: const OutlineInputBorder(), // Theme handles styling
+      enabledBorder: const OutlineInputBorder(), // Theme handles styling
+      // focusedBorder handled by theme
+      // filled/fillColor handled by theme
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     );
   }

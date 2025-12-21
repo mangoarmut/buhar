@@ -31,4 +31,19 @@ class ShippingCompany {
       'is_active': isActive,
     };
   }
+  ShippingCompany copyWith({
+    String? id,
+    String? name,
+    String? trackingUrlPattern,
+    bool? isActive,
+    DateTime? createdAt,
+  }) {
+    return ShippingCompany(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      trackingUrlPattern: trackingUrlPattern ?? this.trackingUrlPattern,
+      isActive: isActive ?? this.isActive,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
 }

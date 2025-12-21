@@ -7,6 +7,7 @@ import 'src/auth_gate.dart';
 import 'src/screens/fuse_dashboard.dart';
 import 'src/screens/login_screen.dart';
 import 'src/theme/theme_provider.dart';
+import 'src/providers/badge_provider.dart';
 
 import 'dart:ui';
 
@@ -16,6 +17,8 @@ void main() async {
   // Load environment variables from build-time constants (--dart-define)
   const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   const supabaseKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+  // Default to localhost for dev if not provided (or error out)
+  const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:3000');
 
   if (supabaseUrl.isEmpty || supabaseKey.isEmpty) {
     debugPrint('⚠️ Missing SUPABASE_URL. Please run with ./run_local.sh');
@@ -43,8 +46,12 @@ void main() async {
   };
 
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => ThemeProvider(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => BadgeProvider()..loadCounts()),
+        Provider<String>(create: (_) => apiBaseUrl), // Make API URL available
+      ],
       child: const MyApp(),
     ),
   );

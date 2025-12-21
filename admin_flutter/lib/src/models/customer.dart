@@ -8,6 +8,7 @@ class Customer {
   final Map<String, dynamic>? billingAddress;
   final Map<String, dynamic>? shippingAddress;
   final String? notes;
+  final String? avatarUrl;
   final int totalOrders;
   final double totalSpent;
   final bool isActive;
@@ -24,6 +25,7 @@ class Customer {
     this.billingAddress,
     this.shippingAddress,
     this.notes,
+    this.avatarUrl,
     this.totalOrders = 0,
     this.totalSpent = 0,
     this.isActive = true,
@@ -42,7 +44,8 @@ class Customer {
       billingAddress: json['billing_address'] as Map<String, dynamic>?,
       shippingAddress: json['shipping_address'] as Map<String, dynamic>?,
       notes: json['notes'] as String?,
-      totalOrders: json['total_orders'] as int? ?? 0,
+      avatarUrl: json['avatar_url'] as String?,
+      totalOrders: (json['total_orders'] as num?)?.toInt() ?? 0,
       totalSpent: (json['total_spent'] as num?)?.toDouble() ?? 0,
       isActive: json['is_active'] as bool? ?? true,
       createdAt: json['created_at'] != null ? DateTime.parse(json['created_at']) : null,
@@ -61,6 +64,7 @@ class Customer {
       'billing_address': billingAddress,
       'shipping_address': shippingAddress,
       'notes': notes,
+      'avatar_url': avatarUrl,
       'total_orders': totalOrders,
       'total_spent': totalSpent,
       'is_active': isActive,

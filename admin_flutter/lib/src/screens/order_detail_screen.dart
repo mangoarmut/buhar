@@ -3,6 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
+import '../services/notification_service.dart';
+import '../widgets/admin_layout.dart';
+import '../theme/theme_provider.dart';
+import 'dashboard_screen.dart';
 
 class OrderDetailScreen extends StatefulWidget {
   final String orderId;
@@ -11,8 +15,11 @@ class OrderDetailScreen extends StatefulWidget {
   const OrderDetailScreen({
     super.key,
     required this.orderId,
+    required this.onBack,
     this.onStatusUpdate,
   });
+
+  final VoidCallback onBack;
 
   @override
   State<OrderDetailScreen> createState() => _OrderDetailScreenState();
@@ -22,6 +29,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   final _orderRepo = OrderRepository();
   final _customerRepo = CustomerRepository();
   final _shippingRepo = ShippingRepository();
+  final _notificationService = NotificationService();
   
   Order? _order;
   Customer? _customer;
@@ -65,9 +73,68 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   Future<void> _updateStatus(String newStatus) async {
+    print('Updating Status to: $newStatus');
     await _orderRepo.updateStatus(widget.orderId, newStatus);
     widget.onStatusUpdate?.call(widget.orderId, newStatus);
-    _loadOrder();
+    await _loadOrder(); // Wait for reload
+    
+    print('Checking for Push Notification: Status=$newStatus, UserId=${_order?.userId}');
+
+    // Auto-send notification based on status
+    if (_order?.userId != null) {
+       String? title;
+       String? body;
+
+       switch (newStatus) {
+         case 'confirmed':
+           title = 'Siparişiniz Onaylandı ✅';
+           body = 'Siparişiniz #${_order!.orderNumber} onaylandı. Hazırlanma aşamasına geçilecek.';
+           break;
+         case 'processing':
+           title = 'Siparişiniz Hazırlanıyor ⚙️';
+           body = 'Siparişiniz #${_order!.orderNumber} hazırlanmaya başlandı. En kısa sürede kargoya verilecek.';
+           break;
+         case 'shipped':
+           title = 'Siparişiniz Kargolandı! 📦';
+           body = 'Siparişiniz #${_order!.orderNumber} kargoya verildi. Takip etmek için tıklayın.';
+           break;
+         case 'delivered':
+           title = 'Siparişiniz Teslim Edildi ✅';
+           body = 'Siparişiniz #${_order!.orderNumber} teslim edildi. İyi günlerde kullanın!';
+           break;
+         case 'completed':
+           title = 'Sipariş Tamamlandı 🎉';
+           body = 'Siparişiniz #${_order!.orderNumber} başarıyla tamamlandı. Bizi tercih ettiğiniz için teşekkürler!';
+           break;
+         case 'cancelled':
+           title = 'Sipariş İptal Edildi ❌';
+           body = 'Siparişiniz #${_order!.orderNumber} iptal edildi.';
+           break;
+         case 'refunded':
+           title = 'İade İşlemi Başlatıldı 💸';
+           body = 'Siparişiniz #${_order!.orderNumber} için iade işlemi yapıldı.';
+           break;
+       }
+
+       if (title != null && body != null) {
+         print('Triggering Auto-Notification for $newStatus...');
+         try {
+           await _notificationService.sendPush(
+             userId: _order!.userId!,
+             title: title,
+             body: body,
+           );
+           if (mounted) {
+             ScaffoldMessenger.of(context).showSnackBar(
+               SnackBar(content: Text('Bildirim gönderildi: $title'), backgroundColor: Colors.blue),
+             );
+           }
+         } catch (e) {
+            print('Notification error: $e');
+         }
+       }
+    }
+
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Durum güncellendi: ${_getStatusLabel(newStatus)}'), backgroundColor: Colors.green),
@@ -128,7 +195,17 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   await _orderRepo.updateShipping(widget.orderId, selectedCompany, trackingController.text);
                   _loadOrder();
                   widget.onStatusUpdate?.call(widget.orderId, 'shipped');
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kargo bilgisi kaydedildi.'), backgroundColor: Colors.green));
+                  
+                  // Auto-send notification
+                  if (_order?.userId != null) {
+                     _notificationService.sendPush(
+                       userId: _order!.userId!,
+                       title: 'Siparişiniz Kargolandı! 📦',
+                       body: 'Siparişiniz #${_order!.orderNumber} kargoya verildi. Takip no: ${trackingController.text}',
+                     ).catchError((e) => print('Notify Error: $e'));
+                  }
+
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kargo bilgisi kaydedildi ve bildirim gönderildi.'), backgroundColor: Colors.green));
                 } catch (e) {
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red));
                 }
@@ -150,6 +227,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       case 'delivered': return 'Teslim Edildi';
       case 'completed': return 'Tamamlandı';
       case 'cancelled': return 'İptal';
+      case 'refunded': return 'İade';
       default: return status;
     }
   }
@@ -163,6 +241,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       case 'delivered': return Colors.teal;
       case 'completed': return Colors.green;
       case 'cancelled': return Colors.red;
+      case 'refunded': return Colors.blueGrey;
       default: return Colors.grey;
     }
   }
@@ -178,43 +257,91 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.grey.shade50,
-      appBar: AppBar(
-        title: Text(_order != null ? '#${_order!.orderNumber}' : 'Sipariş Detay'),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        actions: [
-          if (_order != null) ...[
-              IconButton(
-                icon: const Icon(LucideIcons.printer),
-                onPressed: _printInvoice,
-                tooltip: 'Fatura Yazdır',
-              ),
-            PopupMenuButton<String>(
-              icon: const Icon(LucideIcons.moreVertical),
-              onSelected: _updateStatus,
-              itemBuilder: (context) => [
-                const PopupMenuItem(value: 'processing', child: Text('📦 Hazırla')),
-                const PopupMenuItem(value: 'shipped', child: Text('🚚 Kargola')),
-                const PopupMenuItem(value: 'delivered', child: Text('✅ Teslim edildi')),
-                const PopupMenuItem(value: 'completed', child: Text('🎉 Tamamla')),
-                const PopupMenuDivider(),
-                const PopupMenuItem(value: 'cancelled', child: Text('❌ İptal et')),
-              ],
-            ),
-          ]
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _order == null
-              ? const Center(child: Text('Sipariş bulunamadı'))
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    children: [
-                      // Header Card (Status & Summary)
+    // Embedded View - No AdminLayout or Scaffold
+    return _isLoading 
+        ? const Center(child: CircularProgressIndicator())
+        : _order == null
+            ? const Center(child: Text('Sipariş bulunamadı'))
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    // Custom Header with Nav and Actions
+                    Row(
+                      children: [
+                        IconButton(
+                          onPressed: widget.onBack,
+                          icon: const Icon(LucideIcons.arrowLeft, size: 20),
+                          style: IconButton.styleFrom(
+                            backgroundColor: Theme.of(context).cardColor,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: Theme.of(context).dividerColor)),
+                          ),
+                        ),
+                          const SizedBox(width: 16),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'SİPARİŞ YÖNETİMİ',
+                                style: TextStyle(
+                                  fontSize: 11, 
+                                  fontWeight: FontWeight.bold, 
+                                  color: Theme.of(context).primaryColor, 
+                                  letterSpacing: 1.0
+                                )
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Sipariş Detayı', 
+                                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, letterSpacing: -0.5)
+                              ),
+                            ],
+                          ),
+                          const Spacer(),
+                          if (_order != null) ...[
+                             OutlinedButton.icon(
+                              onPressed: _printInvoice,
+                              icon: const Icon(LucideIcons.printer, size: 16),
+                              label: const Text('Fatura Yazdır'),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                backgroundColor: Theme.of(context).cardColor,
+                              ),
+                             ),
+                             const SizedBox(width: 12),
+                             PopupMenuButton<String>(
+                              offset: const Offset(0, 48),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Row(
+                                  children: [
+                                    Text('Durum Güncelle', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                                    SizedBox(width: 8),
+                                    Icon(LucideIcons.chevronDown, color: Colors.white, size: 16),
+                                  ],
+                                ),
+                              ),
+                              onSelected: _updateStatus,
+                              itemBuilder: (context) => [
+                                const PopupMenuItem(value: 'processing', child: Text('📦 Hazırla')),
+                                const PopupMenuItem(value: 'shipped', child: Text('🚚 Kargola')),
+                                const PopupMenuItem(value: 'delivered', child: Text('✅ Teslim edildi')),
+                                const PopupMenuItem(value: 'completed', child: Text('🎉 Tamamla')),
+                                const PopupMenuDivider(),
+                                const PopupMenuItem(value: 'cancelled', child: Text('❌ İptal et')),
+                                const PopupMenuItem(value: 'refunded', child: Text('💸 İade et')),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+
+                      // Header Card (Summary)
                       _buildHeaderCard(),
                       const SizedBox(height: 24),
                       
@@ -248,14 +375,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       ),
                     ],
                   ),
-                ),
-    );
+          );
   }
 
   Widget _buildHeaderCard() {
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade200)),
+      color: Theme.of(context).cardTheme.color,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Theme.of(context).dividerColor)),
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Row(
@@ -289,7 +416,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                crossAxisAlignment: CrossAxisAlignment.end,
                children: [
                  const Text('Toplam Tutar', style: TextStyle(color: Colors.grey)),
-                 Text(_formatCurrency(_order!.total), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87)),
+                 Text(_formatCurrency(_order!.total), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
                ],
              ),
           ],
@@ -301,7 +428,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   Widget _buildProductsSection() {
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade200)),
+      color: Theme.of(context).cardTheme.color,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Theme.of(context).dividerColor)),
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -314,7 +442,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               defaultVerticalAlignment: TableCellVerticalAlignment.middle,
               children: [
                 TableRow(
-                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Colors.grey.shade200))),
+                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor))),
                   children: [
                     _buildTableHeader('ÜRÜN'),
                     _buildTableHeader('ADET', align: TextAlign.center),
@@ -380,7 +508,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   Widget _buildShippingSection() {
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade200)),
+      color: Theme.of(context).cardTheme.color,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Theme.of(context).dividerColor)),
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -444,7 +573,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   Widget _buildCustomerSection() {
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade200)),
+      color: Theme.of(context).cardTheme.color,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Theme.of(context).dividerColor)),
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -597,7 +727,8 @@ GENEL TOPLAM: ${_formatCurrency(_order!.total)}
   Widget _buildNotesSection() {
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade200)),
+      color: Theme.of(context).cardTheme.color,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Theme.of(context).dividerColor)),
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(

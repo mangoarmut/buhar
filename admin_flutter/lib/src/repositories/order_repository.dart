@@ -85,6 +85,17 @@ class OrderRepository {
     return (response as List).length;
   }
 
+  Future<int> getCount({String? status}) async {
+    PostgrestFilterBuilder query = _client.from('orders').select('*'); // or .count(CountOption.exact)
+    
+    if (status != null) {
+      query = query.eq('status', status);
+    }
+    
+    final response = await query.count(CountOption.exact);
+    return response.count;
+  }
+
   /// Update order status
   Future<void> updateStatus(String id, String status) async {
     await _client.from('orders').update({

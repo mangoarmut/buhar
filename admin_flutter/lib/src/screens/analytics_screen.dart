@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import '../theme/theme_provider.dart';
 import 'dart:ui';
 import '../repositories/order_repository.dart';
 
@@ -101,7 +102,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               style: TextStyle(
                 fontSize: 32,
                 fontWeight: FontWeight.w800,
-                color: Colors.blueGrey.shade900,
+                color: Theme.of(context).textTheme.headlineMedium?.color,
                 letterSpacing: -0.5,
               ),
             ),
@@ -121,13 +122,13 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           icon: const Icon(LucideIcons.refreshCw, size: 18),
           label: const Text('Yenile'),
           style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.white,
-            foregroundColor: Colors.blueGrey.shade700,
+            backgroundColor: Theme.of(context).cardTheme.color,
+            foregroundColor: Theme.of(context).textTheme.bodyMedium?.color,
             elevation: 0,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: Colors.grey.shade200),
+              side: BorderSide(color: Theme.of(context).dividerColor),
             ),
           ),
         ),
@@ -138,20 +139,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   Widget _buildCard({required Widget child, required String title, required IconData icon, Color? headerColor}) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardTheme.color,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.blue.withOpacity(0.04),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: Theme.of(context).dividerColor),
+        boxShadow: [],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,7 +170,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               ],
             ),
           ),
-          const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+          Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor),
           Padding(
             padding: const EdgeInsets.all(24),
             child: child,
@@ -310,7 +301,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     return _buildCard(
       title: 'Sipariş Durumu',
       icon: LucideIcons.pieChart,
-      headerColor: Colors.purple,
+      headerColor: AppColors.primary,
       child: Column(
         children: [
           SizedBox(
@@ -335,7 +326,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     badgeWidget: Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: Theme.of(context).cardTheme.color,
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 4),
@@ -400,7 +391,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: Theme.of(context).cardTheme.color,
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
@@ -464,7 +455,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                           height: 28,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: index < 3 ? Colors.amber.shade100 : Colors.grey.shade100,
+                            color: index < 3 ? Colors.amber.shade100 : Theme.of(context).canvasColor,
                             shape: BoxShape.circle,
                           ),
                           child: Text(
@@ -499,7 +490,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: Colors.blueGrey.shade50,
+                                color: Theme.of(context).canvasColor,
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
@@ -535,7 +526,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       case 'pending': return Colors.amber;
       case 'confirmed': return Colors.blue;
       case 'processing': return Colors.indigo;
-      case 'shipped': return Colors.deepPurple;
+      case 'shipped': return Colors.blueGrey;
       case 'delivered': return Colors.teal;
       case 'completed': return Colors.green;
       case 'cancelled': return Colors.red;

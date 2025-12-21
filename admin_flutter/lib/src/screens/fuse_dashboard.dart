@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../widgets/widgets.dart';
+import '../widgets/fuse_header.dart';
 import '../repositories/repositories.dart';
 import '../models/models.dart';
 import '../theme/theme_provider.dart';
@@ -17,6 +19,11 @@ import 'notifications_screen.dart';
 import 'brands_screen.dart';
 import 'categories_screen.dart';
 import 'payment_settings_screen.dart';
+import 'coupons_screen.dart';
+import 'shipping_settings_screen.dart';
+import 'reviews_screen.dart';
+import 'promotions_screen.dart';
+import 'create_order_screen.dart';
 
 class FuseDashboard extends StatefulWidget {
   const FuseDashboard({super.key});
@@ -32,12 +39,16 @@ class _FuseDashboardState extends State<FuseDashboard> {
   final _orderRepo = OrderRepository();
   final _productRepo = ProductRepository();
   final _customerRepo = CustomerRepository();
+  final _promoRepo = PromotionRepository();
+  final _reviewRepo = ReviewRepository();
   
   // Stats
   double _totalRevenue = 0;
   int _activeOrders = 0;
   int _lowStockCount = 0;
   int _customerCount = 0;
+  int _activePromosCount = 0;
+  int _pendingReviewsCount = 0;
   List<Order> _recentOrders = [];
   bool _isLoading = true;
 
@@ -54,6 +65,12 @@ class _FuseDashboardState extends State<FuseDashboard> {
       final lowStock = await _productRepo.getLowStock();
       final customerCount = await _customerRepo.getCount();
       final recentOrders = await _orderRepo.getRecent(limit: 5);
+      
+      // New Stats
+      final promos = await _promoRepo.getPromotions();
+      final activePromos = promos.where((p) => p.isActive).length;
+      
+      final pendingReviews = await _reviewRepo.getCount(status: 'pending');
 
       if (mounted) {
         setState(() {
@@ -62,6 +79,8 @@ class _FuseDashboardState extends State<FuseDashboard> {
           _lowStockCount = lowStock.length;
           _customerCount = customerCount;
           _recentOrders = recentOrders;
+          _activePromosCount = activePromos;
+          _pendingReviewsCount = pendingReviews;
           _isLoading = false;
         });
       }
@@ -106,8 +125,24 @@ class _FuseDashboardState extends State<FuseDashboard> {
                   onLogout: _handleLogout,
                 ),
                 Expanded(
-                  child: Container(
-                    child: SelectionArea(child: _buildContent(userName)),
+                  child: Column(
+                    children: [
+                      // Global Header
+                      FuseHeader(
+                        title: _getPageTitle(_selectedIndex),
+                        subtitle: _getPageSubtitle(_selectedIndex),
+                        userInitials: userName.isNotEmpty ? userName.substring(0, 1).toUpperCase() : 'A',
+                        isDarkMode: Provider.of<ThemeProvider>(context).isDarkMode,
+                        onMessageTap: () => setState(() => _selectedIndex = 9),
+                        onNotificationTap: () => setState(() => _selectedIndex = 8),
+                        onSettingsTap: () => setState(() => _selectedIndex = 6),
+                        onThemeTap: () => Provider.of<ThemeProvider>(context, listen: false).toggleTheme(),
+                      ),
+                      // Content Area
+                      Expanded(
+                        child: SelectionArea(child: _buildContent(userName)),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -170,6 +205,14 @@ class _FuseDashboardState extends State<FuseDashboard> {
         return const SettingsScreen();
       case 12: // Ödeme Ayarları
         return const PaymentSettingsScreen();
+      case 13: // Kuponlar
+        return const CouponsScreen();
+      case 14: // Kargo Ayarları
+        return const ShippingSettingsScreen();
+      case 15: // Değerlendirmeler
+        return const ReviewsScreen();
+      case 16: // Kampanyalar
+        return const PromotionsScreen();
       case 7: // Kullanıcılar
         return const UsersScreen();
       case 8: // Bildirimler
@@ -251,10 +294,10 @@ class _FuseDashboardState extends State<FuseDashboard> {
                     children: [
                       Text(
                         'Hoşgeldin, $userName! 👋',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF1E293B),
+                          color: Theme.of(context).textTheme.bodyLarge?.color,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -289,28 +332,13 @@ class _FuseDashboardState extends State<FuseDashboard> {
                     ],
                   ),
                 ),
-                if (!isSmallScreen) ...[
-                  const SizedBox(width: 16),
-                  // Keep RealTimeHeader for badges, maybe align it top right
-                  Column(
-                    children: [
-                       RealTimeHeader(
-                        onMessageTap: () => setState(() => _selectedIndex = 9),
-                        onNotificationTap: () => setState(() => _selectedIndex = 8),
-                      ),
-                    ],
-                  ),
-                ],
+                  // RealTimeHeader removed (moved to Global Header)
+
               ],
             ),
             if (isSmallScreen) ...[
               const SizedBox(height: 24),
-              Center(
-                child: RealTimeHeader(
-                  onMessageTap: () => setState(() => _selectedIndex = 9),
-                  onNotificationTap: () => setState(() => _selectedIndex = 8),
-                ),
-              ),
+              // Mobile specific header elements if needed
             ],
           ],
         );
@@ -342,10 +370,10 @@ class _FuseDashboardState extends State<FuseDashboard> {
         int crossAxisCount;
         if (constraints.maxWidth < 600) {
           crossAxisCount = 1; // Mobile
-        } else if (constraints.maxWidth < 1200) {
+        } else if (constraints.maxWidth < 1300) {
           crossAxisCount = 2; // Tablet
         } else {
-          crossAxisCount = 4; // Desktop
+          crossAxisCount = 3; // Desktop (3 columns x 2 rows)
         }
 
         final gap = 24.0;
@@ -392,6 +420,31 @@ class _FuseDashboardState extends State<FuseDashboard> {
                 subtitle: _lowStockCount > 0 ? 'Dikkat gerekiyor' : 'Stok yeterli',
                 icon: LucideIcons.alertTriangle,
                 color: _lowStockCount > 0 ? AppColors.error : AppColors.success,
+                onTap: () => setState(() => _selectedIndex = 5),
+              ),
+            ),
+            SizedBox(
+              width: cardWidth,
+              height: 160,
+              child: FuseStatCard(
+                title: 'Aktif Kampanyalar',
+                value: '$_activePromosCount',
+                subtitle: 'Yayımda olanlar',
+                icon: LucideIcons.megaphone,
+                color: Colors.purple,
+                onTap: () => setState(() => _selectedIndex = 16),
+              ),
+            ),
+             SizedBox(
+              width: cardWidth,
+              height: 160,
+              child: FuseStatCard(
+                title: 'Bekleyen Yorumlar',
+                value: '$_pendingReviewsCount',
+                subtitle: _pendingReviewsCount > 0 ? 'Onay bekliyor' : 'Tümü incelendi',
+                icon: LucideIcons.star,
+                color: _pendingReviewsCount > 0 ? Colors.orange : Colors.grey,
+                onTap: () => setState(() => _selectedIndex = 15),
               ),
             ),
             SizedBox(
@@ -402,7 +455,8 @@ class _FuseDashboardState extends State<FuseDashboard> {
                 value: '$_customerCount',
                 subtitle: 'Toplam kayıtlı',
                 icon: LucideIcons.users,
-                color: Colors.purple,
+                color: Colors.cyan,
+                onTap: () => setState(() => _selectedIndex = 4),
               ),
             ),
           ],
@@ -422,7 +476,12 @@ class _FuseDashboardState extends State<FuseDashboard> {
           label: 'Yeni Sipariş',
           icon: LucideIcons.plus,
           color: Colors.blue,
-          onTap: () {},
+          onTap: () {
+            Navigator.push(
+              context, 
+              MaterialPageRoute(builder: (context) => const CreateOrderScreen()),
+            );
+          },
         ),
         QuickAction(
           label: 'Ürün Ekle',
@@ -439,7 +498,7 @@ class _FuseDashboardState extends State<FuseDashboard> {
         QuickAction(
           label: 'Rapor Al',
           icon: LucideIcons.fileText,
-          color: Colors.purple,
+          color: Colors.cyan,
           onTap: () {},
         ),
       ],
@@ -449,6 +508,7 @@ class _FuseDashboardState extends State<FuseDashboard> {
   Widget _buildRecentOrdersCard() {
     return Card(
       elevation: 0,
+      color: Theme.of(context).cardTheme.color,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -498,7 +558,7 @@ class _FuseDashboardState extends State<FuseDashboard> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
+        border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
       ),
       child: Row(
         children: [
@@ -552,6 +612,55 @@ class _FuseDashboardState extends State<FuseDashboard> {
       case 'completed': return Colors.green;
       case 'cancelled': return Colors.red;
       default: return Colors.grey;
+    }
+  }
+
+
+  String _getPageTitle(int index) {
+    switch (index) {
+      case 0: return 'Dashboard';
+      case 1: return 'Analitik';
+      case 2: return 'Siparişler';
+      case 3: return 'Ürünler';
+      case 4: return 'Müşteriler';
+      case 5: return 'Stok Yönetimi';
+      case 6: return 'Mağaza Ayarları';
+      case 7: return 'Kullanıcılar';
+      case 8: return 'Bildirimler';
+      case 9: return 'Mesajlar';
+      case 10: return 'Markalar';
+      case 11: return 'Kategoriler';
+      case 12: return 'Ödeme Ayarları';
+      case 13: return 'Kuponlar';
+      case 14: return 'Kargo Ayarları';
+      case 14: return 'Kargo Ayarları';
+      case 15: return 'Değerlendirmeler';
+      case 16: return 'Kampanyalar';
+      default: return 'Panel';
+    }
+  }
+
+  String _getPageSubtitle(int index) {
+    switch (index) {
+      case 0: return 'Genel Bakış';
+      case 1: return 'Performans Raporları';
+      case 2: return 'Sipariş Yönetimi';
+      case 3: return 'Ürün Listesi ve Düzenleme';
+      case 4: return 'Müşteri Listesi';
+      case 5: return 'Stok Takibi';
+      case 6: return 'Genel Yapılandırma';
+      case 7: return 'Yetkilendirme';
+      case 8: return 'Sistem Bildirimleri';
+      case 9: return 'Müşteri Mesajları';
+      case 10: return 'Marka Yönetimi';
+      case 11: return 'Kategori Ağacı';
+      case 12: return 'Ödeme Yöntemleri';
+      case 13: return 'İndirim Kodları';
+      case 14: return 'Kargo Firmaları';
+      case 14: return 'Kargo Firmaları';
+      case 15: return 'Yorum Denetimi';
+      case 16: return 'Gelişmiş Kampanya Yönetimi';
+      default: return '';
     }
   }
 }

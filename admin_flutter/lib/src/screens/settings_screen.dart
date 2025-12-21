@@ -13,7 +13,7 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  final _settingsRepo = SettingsRepository();
+  final _settingsRepo = StoreSettingsRepository();
   bool _isLoading = true;
   StoreSettings? _settings;
 
@@ -47,7 +47,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _settings = newSettings);
     
     try {
-      await _settingsRepo.updateSettings(newSettings);
+      await _settingsRepo.updateSettings(newSettings.toJson());
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Ayarlar güncellendi'), duration: Duration(seconds: 1)),
@@ -72,8 +72,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    // Default to false if null
-    final settings = _settings ?? StoreSettings(memberOnlyCart: false, memberOnlyCheckout: false);
+    // Default to safe defaults if null
+    final settings = _settings ?? StoreSettings(id: 1, minOrderAmount: 0, maxItemsPerOrder: 100, maintenanceMode: false, reviewsRequirePurchase: true);
 
     return Scaffold(
       body: SingleChildScrollView(
@@ -88,36 +88,89 @@ class _SettingsScreenState extends State<SettingsScreen> {
             
             const SizedBox(height: 32),
 
-            // Feature Locking Section (New)
+            // Store Restrictions Section
             _buildSection(
               context,
-              'Üye Kısıtlamaları',
-              LucideIcons.lock,
+              'Mağaza Kısıtlamaları',
+              LucideIcons.shieldAlert,
               [
                 _buildSettingTile(
                   context,
-                  'Sadece Üyeler Sepete Ekleyebilir',
-                  'Misafir kullanıcılar "Sepete Ekle" butonunu göremez',
-                  LucideIcons.userCheck,
+                  'Değerlendirme Kısıtlaması',
+                  'Sadece ürünü satın alan kullanıcılar yorum yapabilir',
+                  LucideIcons.messageSquare,
                   trailing: Switch(
-                    value: settings.memberOnlyCart,
-                    onChanged: (val) => _updateSetting(settings.copyWith(memberOnlyCart: val)),
+                    value: settings.reviewsRequirePurchase,
+                    onChanged: (val) => _updateSetting(StoreSettings(
+                        id: settings.id,
+                        minOrderAmount: settings.minOrderAmount,
+                        maxItemsPerOrder: settings.maxItemsPerOrder,
+                        maintenanceMode: settings.maintenanceMode,
+                        reviewsRequirePurchase: val,
+                    )),
                     activeColor: AppColors.primary,
                   ),
                 ),
                 _buildSettingTile(
                   context,
-                  'Sadece Üyeler Satın Alabilir',
-                  'Misafir kullanıcılar sepete gidebilir ama ödeme yapamaz',
-                  LucideIcons.creditCard,
+                  'Bakım Modu',
+                  'Mağazayı geçici olarak kapatın',
+                  LucideIcons.construction,
                   trailing: Switch(
-                    value: settings.memberOnlyCheckout,
-                    onChanged: (val) => _updateSetting(settings.copyWith(memberOnlyCheckout: val)),
-                    activeColor: AppColors.primary,
+                    value: settings.maintenanceMode,
+                    onChanged: (val) => _updateSetting(StoreSettings(
+                        id: settings.id,
+                        minOrderAmount: settings.minOrderAmount,
+                        maxItemsPerOrder: settings.maxItemsPerOrder,
+                        maintenanceMode: val,
+                        reviewsRequirePurchase: settings.reviewsRequirePurchase,
+                    )),
+                    activeColor: Colors.red,
                   ),
                 ),
               ],
-            ),
+            ), 
+            
+            const SizedBox(height: 24),
+            
+            // Limits Section
+             _buildSection(
+              context,
+              'Sipariş Limitleri',
+              LucideIcons.scale,
+              [
+                _buildSettingInput(
+                  context,
+                  'Minimum Sipariş Tutarı',
+                  settings.minOrderAmount.toString(),
+                  (val) {
+                     final amount = double.tryParse(val) ?? 0.0;
+                     _updateSetting(StoreSettings(
+                        id: settings.id,
+                        minOrderAmount: amount,
+                        maxItemsPerOrder: settings.maxItemsPerOrder,
+                        maintenanceMode: settings.maintenanceMode,
+                        reviewsRequirePurchase: settings.reviewsRequirePurchase,
+                    ));
+                  }
+                ),
+                _buildSettingInput(
+                   context,
+                  'Maksimum Ürün Adedi',
+                  settings.maxItemsPerOrder.toString(),
+                  (val) {
+                     final count = int.tryParse(val) ?? 100;
+                     _updateSetting(StoreSettings(
+                        id: settings.id,
+                        minOrderAmount: settings.minOrderAmount,
+                        maxItemsPerOrder: count,
+                        maintenanceMode: settings.maintenanceMode,
+                        reviewsRequirePurchase: settings.reviewsRequirePurchase,
+                    ));
+                  }
+                ),
+              ], 
+             ),
 
             const SizedBox(height: 24),
 
@@ -234,6 +287,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           if (trailing != null) trailing,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSettingInput(BuildContext context, String title, String value, Function(String) onSubmitted) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
+          ),
+          SizedBox(
+            width: 100,
+            child: TextField(
+              controller: TextEditingController(text: value),
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                border: OutlineInputBorder(),
+              ),
+              onSubmitted: onSubmitted,
+            ),
+          ),
         ],
       ),
     );

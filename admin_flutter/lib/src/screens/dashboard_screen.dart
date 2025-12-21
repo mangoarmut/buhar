@@ -3,17 +3,32 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../repositories/repositories.dart';
 import '../models/models.dart';
+import '../widgets/admin_layout.dart';
 import 'orders_screen.dart';
+import 'analytics_screen.dart';
+import 'attribute_list_screen.dart';
+import 'products_screen.dart';
+import 'customers_screen.dart';
+import 'settings_screen.dart';
+import 'messages_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key});
+  final int initialIndex;
+  const DashboardScreen({super.key, this.initialIndex = 0});
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  int _selectedIndex = 0;
+  late int _selectedIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedIndex = widget.initialIndex;
+    _loadDashboardData();
+  }
   
   // Repositories
   final _orderRepo = OrderRepository();
@@ -28,11 +43,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<Order> _recentOrders = [];
   bool _isLoading = true;
 
-  @override
-  void initState() {
-    super.initState();
-    _loadDashboardData();
-  }
+
 
   Future<void> _loadDashboardData() async {
     try {
@@ -59,13 +70,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  Future<void> _handleLogout() async {
-    await Supabase.instance.client.auth.signOut();
-    if (mounted) {
-      Navigator.of(context).pushReplacementNamed('/login');
-    }
-  }
-
+  // Formatting helpers like _formatCurrency, _formatTimeAgo... (omitted for brevity if unchanged, but putting them here to be safe)
   String _formatCurrency(double value) {
     return '₺${value.toStringAsFixed(0).replaceAllMapped(
       RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
@@ -73,129 +78,115 @@ class _DashboardScreenState extends State<DashboardScreen> {
     )}';
   }
 
+  Color _getStatusColor(String status) {
+      switch (status) {
+        case 'pending': return Colors.amber;
+        case 'confirmed': return Colors.blue;
+        case 'processing': return Colors.orange;
+        case 'shipped': return Colors.indigo;
+        case 'delivered': return Colors.teal;
+        case 'completed': return Colors.green;
+        case 'cancelled': return Colors.red;
+        default: return Colors.grey;
+      }
+  }
+
+  String _formatTimeAgo(DateTime? dateTime) {
+      if (dateTime == null) return '';
+      final diff = DateTime.now().difference(dateTime);
+      if (diff.inMinutes < 1) return 'Az önce';
+      if (diff.inMinutes < 60) return '${diff.inMinutes} dk önce';
+      if (diff.inHours < 24) return '${diff.inHours} saat önce';
+      return '${diff.inDays} gün önce';
+  }
+
+  String _getTitle() {
+    switch (_selectedIndex) {
+      case 0: return 'Genel Bakış';
+      case 1: return 'Analitik';
+      case 2: return 'Ürün Yönetimi';
+      case 3: return 'Özellikler & Varyantlar';
+      case 4: return 'Siparişler';
+      case 5: return 'Müşteriler';
+      case 6: return 'Mesajlar';
+      case 7: return 'Ayarlar';
+      default: return 'Panel';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Row(
-        children: [
-          // Sidebar
-          NavigationRail(
-            extended: MediaQuery.of(context).size.width > 900,
-            leading: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Icon(LucideIcons.store, color: Colors.blue, size: 32),
-            ),
-            trailing: Expanded(
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: IconButton(
-                    icon: const Icon(LucideIcons.logOut, color: Colors.red),
-                    tooltip: 'Çıkış Yap',
-                    onPressed: _handleLogout,
-                  ),
-                ),
-              ),
-            ),
-            destinations: const [
-              NavigationRailDestination(
-                icon: Icon(LucideIcons.layoutDashboard),
-                label: Text('Özet'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(LucideIcons.package),
-                label: Text('Ürünler'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(LucideIcons.shoppingCart),
-                label: Text('Siparişler'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(LucideIcons.users),
-                label: Text('Müşteriler'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(LucideIcons.settings),
-                label: Text('Ayarlar'),
-              ),
-            ],
-            selectedIndex: _selectedIndex,
-            onDestinationSelected: (index) {
-              setState(() {
-                _selectedIndex = index;
-              });
-            },
-          ),
-          const VerticalDivider(thickness: 1, width: 1),
-          // Main Content
-          Expanded(
-            child: _selectedIndex == 2
-                ? const OrdersScreen()
-                : Container(
-              color: Theme.of(context).colorScheme.background,
-              child: _isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : RefreshIndicator(
-                      onRefresh: _loadDashboardData,
-                      child: CustomScrollView(
-                slivers: [
-                  SliverAppBar(
-                    floating: true,
-                    pinned: true,
-                    backgroundColor: Theme.of(context).colorScheme.background.withOpacity(0.8),
-                    title: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('YÖNETİM PANELİ', 
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blue.shade400)),
-                        const Text('Genel Bakış', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                    actions: [
-                      _buildHeaderButton(LucideIcons.refreshCw, onPressed: _loadDashboardData),
-                      _buildHeaderButton(LucideIcons.bell),
-                      const SizedBox(width: 8),
-                      const CircleAvatar(
-                        backgroundColor: Colors.blue,
-                        child: Icon(LucideIcons.user, size: 18, color: Colors.white),
+    // AdminLayout handles the Scaffold, Sidebar (Responsive), and Header
+    return AdminLayout(
+      selectedIndex: _selectedIndex,
+      onDestinationSelected: (index) {
+        setState(() => _selectedIndex = index);
+      },
+      title: _getTitle(),
+      body: _buildContent(),
+    );
+  }
+
+  Widget _buildContent() {
+    switch (_selectedIndex) {
+      case 1:
+        return const AnalyticsScreen();
+      case 2:
+        return ProductsScreen();
+      case 3:
+        return const AttributeListScreen();
+      case 4:
+        return OrdersScreen();
+      case 5:
+        return CustomersScreen();
+      case 6:
+        return MessagesScreen();
+      case 7:
+        return SettingsScreen();
+      case 0:
+      default:
+        return Container(
+          color: Theme.of(context).colorScheme.background,
+          child: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : RefreshIndicator(
+                  onRefresh: _loadDashboardData,
+                  child: ListView( // Changed from CustomScrollView for simplicity inside Layout
+                    padding: const EdgeInsets.all(24),
+                    children: [
+                      // Header is handled by AdminLayout now, but we can add Title
+                      Text('Özet Durum', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 24),
+
+                      // Stats Grid
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          int crossAxisCount = constraints.maxWidth > 1200 ? 4 : constraints.maxWidth > 800 ? 2 : 1;
+                          return GridView.count(
+                            crossAxisCount: crossAxisCount,
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            childAspectRatio: 2.2,
+                            crossAxisSpacing: 16,
+                            mainAxisSpacing: 16,
+                            children: [
+                              _buildStatCard('TOPLAM SATIŞ', _formatCurrency(_totalRevenue), LucideIcons.trendingUp, Colors.blue, 'Toplam'),
+                              _buildStatCard('AKTİF SİPARİŞLER', '$_activeOrders', LucideIcons.shoppingBag, Colors.orange, 'Canlı'),
+                              _buildStatCard('KRİTİK STOK', '$_lowStockCount', LucideIcons.package, Colors.red, _lowStockCount > 0 ? 'Dikkat' : 'OK'),
+                              _buildStatCard('MÜŞTERİ', '$_customerCount', LucideIcons.users, Colors.green, 'Toplam'),
+                            ],
+                          );
+                        }
                       ),
-                      const SizedBox(width: 24),
-                    ],
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                    sliver: SliverGrid(
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: MediaQuery.of(context).size.width > 1200
-                            ? 4
-                            : MediaQuery.of(context).size.width > 800
-                                ? 2
-                                : 1,
-                        mainAxisSpacing: 16,
-                        crossAxisSpacing: 16,
-                        childAspectRatio: 2.2,
-                      ),
-                      delegate: SliverChildListDelegate([
-                        _buildStatCard('TOPLAM SATIŞ', _formatCurrency(_totalRevenue), LucideIcons.trendingUp, Colors.blue, 'Toplam'),
-                        _buildStatCard('AKTİF SİPARİŞLER', '$_activeOrders', LucideIcons.shoppingBag, Colors.orange, 'Canlı'),
-                        _buildStatCard('KRİTİK STOK', '$_lowStockCount', LucideIcons.package, Colors.red, _lowStockCount > 0 ? 'Dikkat' : 'OK'),
-                        _buildStatCard('MÜŞTERİ', '$_customerCount', LucideIcons.users, Colors.green, 'Toplam'),
-                      ]),
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 24),
-                          Row(
+                      
+                      const SizedBox(height: 32),
+                      
+                      // Recent Orders
+                         Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text('Son Siparişler', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-                              TextButton(onPressed: () {}, child: const Text('Tümünü Gör')),
+                              TextButton(onPressed: () { setState(() => _selectedIndex = 4); }, child: const Text('Tümünü Gör')),
                             ],
                           ),
                           const SizedBox(height: 16),
@@ -212,58 +203,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               padding: EdgeInsets.all(16),
                               child: Text('Henüz sipariş yok', style: TextStyle(color: Colors.grey)),
                             ),
-                        ],
-                      ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        ],
-      ),
-    );
-  }
-
-  Color _getStatusColor(String status) {
-    switch (status) {
-      case 'pending': return Colors.amber;
-      case 'confirmed': return Colors.blue;
-      case 'processing': return Colors.orange;
-      case 'shipped': return Colors.indigo;
-      case 'delivered': return Colors.teal;
-      case 'completed': return Colors.green;
-      case 'cancelled': return Colors.red;
-      default: return Colors.grey;
+                ),
+        );
     }
   }
 
-  String _formatTimeAgo(DateTime? dateTime) {
-    if (dateTime == null) return '';
-    final diff = DateTime.now().difference(dateTime);
-    if (diff.inMinutes < 1) return 'Az önce';
-    if (diff.inMinutes < 60) return '${diff.inMinutes} dk önce';
-    if (diff.inHours < 24) return '${diff.inHours} saat önce';
-    return '${diff.inDays} gün önce';
-  }
-
-  Widget _buildHeaderButton(IconData icon, {VoidCallback? onPressed}) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: IconButton(
-        icon: Icon(icon, size: 20),
-        style: IconButton.styleFrom(
-          backgroundColor: Theme.of(context).colorScheme.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-        onPressed: onPressed ?? () {},
-      ),
-    );
-  }
-
+  // Stat Card & List Item Templates (unchanged mostly)
   Widget _buildStatCard(String title, String value, IconData icon, Color color, String trend) {
     return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -274,27 +225,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Container(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: color.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(icon, color: color, size: 20),
+                  child: Icon(icon, color: color, size: 22),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: color.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: Text(trend, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.bold)),
+                  child: Text(trend, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold)),
                 ),
               ],
             ),
             const Spacer(),
-            Text(title, style: TextStyle(fontSize: 11, color: Colors.blueGrey.shade400, fontWeight: FontWeight.bold)),
+            Text(title, style: TextStyle(fontSize: 12, color: Colors.grey.shade500, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
             const SizedBox(height: 4),
-            Text(value, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+            Text(value, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: -0.5)),
           ],
         ),
       ),
@@ -308,6 +259,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
       ),
       child: Row(
         children: [

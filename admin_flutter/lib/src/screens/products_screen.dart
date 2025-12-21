@@ -5,6 +5,9 @@ import '../theme/theme_provider.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
 import 'product_detail_screen.dart';
+import '../widgets/widgets.dart';
+import '../widgets/bulk_price_update_dialog.dart';
+import '../services/services.dart';
 
 class ProductsScreen extends StatefulWidget {
   const ProductsScreen({super.key});
@@ -31,11 +34,116 @@ class _ProductsScreenState extends State<ProductsScreen> {
   Timer? _debounce;
   final _searchController = TextEditingController();
 
+  // SPA State
+  Product? _selectedProduct;
+  bool _isCreating = false;
+  
+  // Bulk Selection State
+  final Set<String> _selectedIds = {};
+
   @override
   void initState() {
     super.initState();
     _loadProducts();
     _loadMetadata();
+  }
+
+  void _toggleSelection(String id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  void _selectAll() {
+    setState(() {
+      if (_selectedIds.length == _products.length) {
+        _selectedIds.clear();
+      } else {
+        _selectedIds.addAll(_products.map((p) => p.id));
+      }
+    });
+  }
+
+  Future<void> _performBulkPriceUpdate() async {
+    // Show dialog
+    await showDialog(
+      context: context,
+      builder: (context) => BulkPriceUpdateDialog(
+        selectedCount: _selectedIds.length,
+        onUpdate: (type, value, rounding) async {
+           // Implement repo call here later or pass logic
+           await _productRepo.bulkUpdatePrice(
+             ids: _selectedIds.toList(),
+             type: type, // 'percent' or 'fixed'
+             value: value,
+             rounding: rounding,
+           );
+           _loadProducts();
+           setState(() => _selectedIds.clear());
+        },
+      ),
+    );
+  }
+  
+  final _excelService = ExcelService();
+  
+  Future<void> _exportProducts() async {
+    try {
+      List<Product> productsToExport;
+      if (_selectedIds.isNotEmpty) {
+         productsToExport = _products.where((p) => _selectedIds.contains(p.id)).toList();
+      } else {
+        setState(() => _isLoading = true);
+        productsToExport = await _productRepo.getProducts(limit: 1000); 
+        setState(() => _isLoading = false);
+      }
+      
+      await _excelService.exportProducts(productsToExport);
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+           SnackBar(content: Text('${productsToExport.length} ürün Excel olarak indirildi'), backgroundColor: Colors.green),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+           SnackBar(content: Text('Export Hatası: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
+  Future<void> _importProducts() async {
+    try {
+      final data = await _excelService.importProducts();
+      if (data.isEmpty) return; // Cancelled
+
+      setState(() => _isLoading = true);
+      
+      await _productRepo.bulkUpsert(data);
+      
+      await _loadProducts(); // Reload to show changes
+      
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+           SnackBar(content: Text('${data.length} ürün başarıyla yüklendi/güncellendi.'), backgroundColor: Colors.green),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+           SnackBar(content: Text('Import Hatası: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
   }
 
   Future<void> _loadMetadata() async {
@@ -102,48 +210,60 @@ class _ProductsScreenState extends State<ProductsScreen> {
     }
   }
 
-  Future<void> _updateStock(String productId, int newStock) async {
-    try {
-      await _productRepo.updateStock(productId, newStock);
-      _loadProducts();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Stok güncellendi'), backgroundColor: Colors.green),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: ${e.toString()}'), backgroundColor: Colors.red),
-        );
-      }
-    }
+  void _openProductDetail([Product? product]) {
+    setState(() {
+      _selectedProduct = product;
+      _isCreating = product == null;
+    });
   }
 
-  String _formatCurrency(double value) {
-    return '₺${value.toStringAsFixed(2)}';
-  }
-
-  Future<void> _openProductDetail([Product? product]) async {
-    final result = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (context) => ProductDetailScreen(product: product),
-      ),
-    );
-
-    if (result == true) {
+  void _closeDetail({bool refresh = false}) {
+    setState(() {
+      _selectedProduct = null;
+      _isCreating = false;
+    });
+    if (refresh) {
       _loadProducts();
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    // SPA Switching
+    if (_isCreating || _selectedProduct != null) {
+      return ProductDetailScreen(
+        product: _selectedProduct,
+        onBack: () => _closeDetail(refresh: true),
+      );
+    }
+
     return Scaffold(
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header
+          // Bulk Action Bar (Overlay or insert)
+          if (_selectedIds.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
+              color: AppColors.primary.withOpacity(0.1),
+              child: Row(
+                children: [
+                   Text('${_selectedIds.length} ürün seçildi', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                   const Spacer(),
+                   ElevatedButton.icon(
+                     onPressed: _performBulkPriceUpdate,
+                     icon: const Icon(LucideIcons.tag, size: 16),
+                     label: const Text('Fiyat Güncelle'),
+                     style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                   ),
+                   const SizedBox(width: 8),
+                   TextButton(onPressed: () => setState(() => _selectedIds.clear()), child: const Text('İptal')),
+                ],
+              ),
+            ),
+
+          // Header (Hide if bulk active? Or keep)
+          if (_selectedIds.isEmpty)
           Padding(
             padding: const EdgeInsets.all(32),
             child: Row(
@@ -158,8 +278,22 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     const Text('Ürünler', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: -0.5)),
                   ],
                 ),
-                Row(
+                  Row(
                   children: [
+                    // Import Button
+                    IconButton(
+                      onPressed: _importProducts,
+                      icon: const Icon(LucideIcons.upload),
+                      tooltip: 'Excel Yükle (Import)',
+                    ),
+                    const SizedBox(width: 8),
+                    // Export Button
+                    IconButton(
+                      onPressed: _exportProducts,
+                      icon: const Icon(LucideIcons.download),
+                      tooltip: 'Excel İndir',
+                    ),
+                    const SizedBox(width: 8),
                     IconButton(
                       icon: const Icon(LucideIcons.refreshCw),
                       onPressed: () => _loadProducts(),
@@ -182,8 +316,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
               ],
             ),
           ),
-
-          // Search & Filters
+          
+          // Search & Filters (Keep visible)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
             child: LayoutBuilder(
@@ -191,6 +325,15 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 // ... same layout logic ...
                   return Row(
                   children: [
+                    // Select All Checkbox
+                    SizedBox(
+                      width: 40,
+                      child: Checkbox(
+                        value: _selectedIds.isNotEmpty && _selectedIds.length == _products.length,
+                        onChanged: (val) => _selectAll(),
+                        activeColor: AppColors.primary,
+                      ),
+                    ),
                     // Search Box
                     Expanded(
                       flex: 2,
@@ -307,6 +450,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
                               product: _products[index],
                               brands: _brands ?? [],
                               categories: _categories ?? [],
+                              isSelected: _selectedIds.contains(_products[index].id),
+                              onSelect: (val) => _toggleSelection(_products[index].id),
                               onUpdate: () => _loadProducts(),
                               onDetailTap: () => _openProductDetail(_products[index]),
                             );
@@ -328,6 +473,8 @@ class ProductListItem extends StatefulWidget {
   final List<Brand> brands;
   final VoidCallback onUpdate;
   final VoidCallback onDetailTap;
+  final bool isSelected;
+  final Function(bool?) onSelect;
 
   const ProductListItem({
     super.key,
@@ -336,6 +483,8 @@ class ProductListItem extends StatefulWidget {
     required this.brands,
     required this.onUpdate,
     required this.onDetailTap,
+    required this.isSelected,
+    required this.onSelect,
   });
 
   @override
@@ -362,8 +511,14 @@ class _ProductListItemState extends State<ProductListItem> {
     _skuCtrl = TextEditingController(text: widget.product.sku);
     _priceCtrl = TextEditingController(text: widget.product.price.toString());
     _stockCtrl = TextEditingController(text: widget.product.stockQuantity.toString());
-    _selectedCategoryId = widget.product.categoryId;
-    _selectedBrandId = widget.product.brandId;
+    // Validasyon: Seçili kategori/marka listede var mı? Yoksa null yap (Crash önler)
+    _selectedCategoryId = widget.categories.any((c) => c.id == widget.product.categoryId)
+        ? widget.product.categoryId
+        : null;
+        
+    _selectedBrandId = widget.brands.any((b) => b.id == widget.product.brandId)
+        ? widget.product.brandId
+        : null;
     _isActive = widget.product.isActive;
   }
 
@@ -422,12 +577,12 @@ class _ProductListItemState extends State<ProductListItem> {
     return Card(
       elevation: 0,
       margin: EdgeInsets.zero,
-      color: Colors.white,
+      color: Theme.of(context).cardTheme.color,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: _isExpanded ? AppColors.primary.withOpacity(0.5) : AppColors.lightBorder,
-          width: _isExpanded ? 2 : 1
+          color: _isExpanded ? AppColors.primary.withOpacity(0.5) : Theme.of(context).dividerColor,
+          width: _isExpanded ? 1.5 : 1
         ),
       ),
       child: Theme(
@@ -440,24 +595,19 @@ class _ProductListItemState extends State<ProductListItem> {
           // HEADER (Collapsed View)
           title: Row(
             children: [
+               Checkbox(
+                 value: widget.isSelected,
+                 onChanged: widget.onSelect,
+                 activeColor: AppColors.primary,
+               ),
+               const SizedBox(width: 8),
               // Image
-              Container(
+              // Image
+              NetworkImageWrapper(
+                imageUrl: widget.product.imageUrl,
                 width: 60,
                 height: 60,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade100,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.grey.shade200),
-                  image: widget.product.imageUrl != null
-                      ? DecorationImage(
-                          image: NetworkImage(widget.product.imageUrl!),
-                          fit: BoxFit.cover,
-                        )
-                      : null,
-                ),
-                child: widget.product.imageUrl == null
-                    ? Icon(LucideIcons.image, color: Colors.grey.shade300, size: 24)
-                    : null,
+                borderRadius: 8,
               ),
               const SizedBox(width: 16),
               
@@ -612,11 +762,11 @@ class _ProductListItemState extends State<ProductListItem> {
   InputDecoration _inputDecoration(String label) {
     return InputDecoration(
       labelText: label,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.lightBorder)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.lightBorder)),
+      border: const OutlineInputBorder(), // Theme handles styling
+      enabledBorder: const OutlineInputBorder(), // Theme handles styling
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-      filled: true,
-      fillColor: Colors.grey.shade50,
+      // filled: true, // Theme handles this
+      // fillColor: Colors.grey.shade50, // Theme handles this
     );
   }
 }

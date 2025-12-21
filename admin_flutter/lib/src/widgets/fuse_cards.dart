@@ -28,10 +28,10 @@ class FuseStatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: Theme.of(context).cardTheme.color,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.lightBorder),
+        side: BorderSide(color: Theme.of(context).dividerColor),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -48,14 +48,14 @@ class FuseStatCard extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      color: Colors.grey.shade500,
+                      color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7),
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
                   if (menuItems != null)
                     PopupMenuButton<String>(
-                      icon: Icon(LucideIcons.moreVertical, size: 16, color: Colors.grey.shade400),
+                      icon: Icon(LucideIcons.moreVertical, size: 16, color: Theme.of(context).iconTheme.color),
                       onSelected: onMenuSelected,
                       itemBuilder: (context) => menuItems!,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -95,7 +95,7 @@ class FuseStatCard extends StatelessWidget {
                     Text(
                       subtitle!,
                       style: TextStyle(
-                        color: Colors.grey.shade500,
+                        color: Theme.of(context).textTheme.bodySmall?.color,
                         fontSize: 12,
                       ),
                     ),
@@ -130,10 +130,10 @@ class FuseQuickActionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: Theme.of(context).cardTheme.color,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.lightBorder),
+        side: BorderSide(color: Theme.of(context).dividerColor),
       ),
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -156,7 +156,7 @@ class FuseQuickActionCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                      Text(description, style: TextStyle(color: Colors.grey.shade500, fontSize: 13)),
+                      Text(description, style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 13)),
                     ],
                   ),
                 ),

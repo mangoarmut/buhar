@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:provider/provider.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
+import '../providers/badge_provider.dart';
 
 class MessagesScreen extends StatefulWidget {
   const MessagesScreen({super.key});
@@ -29,6 +31,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
           _messages = messages;
           _isLoading = false;
         });
+        // Update badge counts whenever we reload messages
+        // But optimally, we should update read status when opening a message
+        Provider.of<BadgeProvider>(context, listen: false).loadCounts();
       }
     } catch (e) {
       if (mounted) {
@@ -40,15 +45,101 @@ class _MessagesScreenState extends State<MessagesScreen> {
     }
   }
 
+  Future<void> _handleReply(Message message) async {
+    final controller = TextEditingController(text: message.message + '\n\nYanıt:\n'); 
+    // Actually typically we don't quote, just empty. 
+    // But let's keep it empty for fresh reply.
+    controller.text = '';
+
+    final reply = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${message.name} Yanıtla'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+             Text('Konu: ${message.subject}', style: TextStyle(color: Colors.grey, fontSize: 12)),
+             const SizedBox(height: 12),
+             TextField(
+               controller: controller,
+               maxLines: 5,
+               decoration: const InputDecoration(
+                 hintText: 'Yanıtınızı buraya yazın...',
+                 border: OutlineInputBorder(),
+               ),
+             ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('İptal')),
+          ElevatedButton.icon(
+            onPressed: () => Navigator.pop(context, controller.text),
+            icon: const Icon(LucideIcons.send, size: 16),
+            label: const Text('Gönder'),
+          ),
+        ],
+      ),
+    );
+
+    if (reply != null && reply.isNotEmpty) {
+      try {
+        await _messageRepo.replyToMessage(message.id, reply);
+        if (mounted) {
+           ScaffoldMessenger.of(context).showSnackBar(
+             const SnackBar(content: Text('Yanıt gönderildi'), backgroundColor: Colors.green),
+           );
+           _loadMessages();
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e')));
+        }
+      }
+    }
+  }
+
+  Future<void> _markAsRead(Message message) async {
+    // We can optimistically update UI or call API
+    // If table has is_read column (which we added via SQL)
+    // Model doesn't have isRead yet (only isReadByUser), we might need to update model or trust Repo to fetch dynamic map?
+    // Message.fromJson uses whatever fields are there. 
+    // If we updated SQL, we should update Message model too to include 'is_read'.
+    // Let's assume for now we just call API and reload.
+    await _messageRepo.markAsRead(message.id);
+    _loadMessages();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    return Scaffold(
+    if (_messages.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _loadMessages,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Container(
+            height: MediaQuery.of(context).size.height - 200,
+            alignment: Alignment.center,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(LucideIcons.mail, size: 64, color: Colors.grey.shade300),
+                const SizedBox(height: 16),
+                Text('Henüz mesaj yok', style: TextStyle(color: Colors.grey.shade500)),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Scaffold( // Wrapped in Scaffold to ensure body takes space properly if needed, usually FuseDashboard manages layout though. It was just an overlay before.
+    backgroundColor: Colors.transparent,
       body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Header
           Padding(
@@ -60,46 +151,32 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('DESTEK',
-                        style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.blue.shade400)),
-                    const Text('Mesajlar',
-                        style: TextStyle(
-                            fontSize: 24, fontWeight: FontWeight.bold)),
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blue.shade400)),
+                    const Text('Mesajlar', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
                   ],
                 ),
                 IconButton(
                   icon: const Icon(LucideIcons.refreshCw),
-                  onPressed: () {
-                    setState(() => _isLoading = true);
-                    _loadMessages();
-                  },
+                  onPressed: _loadMessages,
                 ),
               ],
             ),
           ),
           
           Expanded(
-            child: _messages.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(LucideIcons.mail, size: 64, color: Colors.grey.shade300),
-                        const SizedBox(height: 16),
-                        Text('Henüz mesaj yok', style: TextStyle(color: Colors.grey.shade500)),
-                      ],
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    itemCount: _messages.length,
-                    itemBuilder: (context, index) {
-                      final message = _messages[index];
-                      return _buildMessageCard(message);
-                    },
-                  ),
+            child: RefreshIndicator(
+              onRefresh: _loadMessages,
+              child: ListView.builder(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                itemCount: _messages.length,
+                itemBuilder: (context, index) {
+                  final message = _messages[index];
+                  // Check if message has 'is_read' field in JSON. Model might drop it if not defined.
+                  // We should update Model too. But let's see if we can access raw or just check UI logic.
+                  return _buildMessageCard(message);
+                },
+              ),
+            ),
           ),
         ],
       ),
@@ -107,17 +184,25 @@ class _MessagesScreenState extends State<MessagesScreen> {
   }
 
   Widget _buildMessageCard(Message message) {
+    // Hack: Since we didn't update Message model yet, we can't see is_read status easily unless we pass dynamic data.
+    // However, let's assume all messages shown here are fetched.
+    // Ideally we update Message model.
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: Colors.grey.shade200),
+        color: Theme.of(context).cardTheme.color,
+        border: Border.all(color: Theme.of(context).dividerColor),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
           tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          onExpansionChanged: (expanded) {
+             if (expanded) {
+               _markAsRead(message);
+             }
+          },
           leading: Container(
             width: 40,
             height: 40,
@@ -137,9 +222,17 @@ class _MessagesScreenState extends State<MessagesScreen> {
               ),
             ),
           ),
-          title: Text(
-            message.subject,
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+          title: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  message.subject,
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                ),
+              ),
+              // Unread Indicator (We need model update for this to work perfectly, for now just show if it's new)
+              // Actually, since we lack the model field, let's skip the dot until we update the model.
+            ],
           ),
           subtitle: Row(
             children: [
@@ -189,7 +282,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       OutlinedButton.icon(
-                        onPressed: () {},
+                        onPressed: () => _handleReply(message),
                         icon: const Icon(LucideIcons.reply, size: 16),
                         label: const Text('Yanıtla'),
                         style: OutlinedButton.styleFrom(

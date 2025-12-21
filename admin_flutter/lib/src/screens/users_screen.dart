@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../repositories/repositories.dart';
+import '../models/models.dart';
 
 class UsersScreen extends StatefulWidget {
   const UsersScreen({super.key});

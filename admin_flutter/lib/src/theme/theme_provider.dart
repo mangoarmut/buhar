@@ -36,40 +36,41 @@ class ThemeProvider extends ChangeNotifier {
 }
 
 // Shadcn UI Color Palette (OKLCH Converted)
+// Shadcn UI Color Palette (OKLCH Converted) - Corporate Edit
 class AppColors {
-  // Primary (Orange/Red) - oklch(0.65 0.18 45)
-  static const primary = Color(0xFFE1563F);
+  // Primary (Reverted to Purple as requested)
+  static const primary = Color(0xFFF97316); // HLW Orange
   
   // Dark Theme Colors
-  static const darkBackground = Color(0xFF17171A); // oklch(0.13 0.01 260)
-  static const darkSurface = Color(0xFF1F1F23);    // oklch(0.17 0.01 260)
-  static const darkBorder = Color(0xFF2E2E32);     // oklch(0.28 0.01 260)
-  static const darkInput = Color(0xFF27272A);      // oklch(0.22 0.01 260)
-  static const darkSidebar = Color(0xFF111113);    // oklch(0.1 0.01 260)
+  static const darkBackground = Color(0xFF000000); // Pure Black
+  static const darkSurface = Color(0xFF09090B);    // Zinc 950 (Very Dark)
+  static const darkBorder = Color(0xFF3F3F46);     // Zinc 700 (Lighter for visibility)
+  static const darkInput = Color(0xFF18181B);      // Zinc 900 (Lighter than Surface for visibility)
+  static const darkSidebar = Color(0xFF000000);    // Match Background
   
   // Light Theme Colors
-  static const lightBackground = Color(0xFFFAFAFA); // oklch(0.98 0.005 260)
-  static const lightSurface = Color(0xFFFFFFFF);    // oklch(1 0 0)
-  static const lightBorder = Color(0xFFE4E4E7);     // oklch(0.88 0.005 260)
-  static const lightInput = Color(0xFFF4F4F5);      // oklch(0.92 0.005 260)
-  static const lightSidebar = Color(0xFFF8FAFC);    // oklch(0.97 0.005 260)
+  static const lightBackground = Color(0xFFF8FAFC); // Slate 50
+  static const lightSurface = Color(0xFFFFFFFF);    // White
+  static const lightBorder = Color(0xFFE2E8F0);     // Slate 200
+  static const lightInput = Color(0xFFF1F5F9);      // Slate 100
+  static const lightSidebar = Color(0xFF0F172A);    // Slate 900 (Dark Sidebar for Light Mode)
 
   // Text Colors
-  static const darkText = Color(0xFFFAFAFA);
-  static const darkTextSecondary = Color(0xFFA1A1AA);
-  static const lightText = Color(0xFF09090B);
-  static const lightTextSecondary = Color(0xFF71717A);
+  static const darkText = Color(0xFFF8FAFC);
+  static const darkTextSecondary = Color(0xFF94A3B8);
+  static const lightText = Color(0xFF0F172A);
+  static const lightTextSecondary = Color(0xFF64748B);
 
   // Status Colors
-  static const success = Color(0xFF22C55E);
-  static const warning = Color(0xFFF59E0B);
-  static const error = Color(0xFFEF4444);
-  static const info = Color(0xFF3B82F6);
+  static const success = Color(0xFF10B981); // Emerald 500
+  static const warning = Color(0xFFF59E0B); // Amber 500
+  static const error = Color(0xFFEF4444);   // Red 500
+  static const info = Color(0xFF3B82F6);    // Blue 500
 }
 
 // Theme Data Factory
 class AppTheme {
-  static const double radius = 12.0;
+  static const double radius = 8.0; // Sharper corners for corporate look
 
   static ThemeData get lightTheme {
     return ThemeData(
@@ -90,19 +91,26 @@ class AppTheme {
         bodyColor: AppColors.lightText,
         displayColor: AppColors.lightText,
       ),
-      /*
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: AppColors.lightSurface,
         elevation: 0,
+        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius),
           side: const BorderSide(color: AppColors.lightBorder),
         ),
       ),
-      */
+      appBarTheme: const AppBarTheme(
+        backgroundColor: AppColors.lightSurface,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        iconTheme: IconThemeData(color: AppColors.lightText),
+        titleTextStyle: TextStyle(color: AppColors.lightText, fontSize: 18, fontWeight: FontWeight.bold),
+        shape: Border(bottom: BorderSide(color: AppColors.lightBorder)),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.lightSurface,
+        fillColor: AppColors.lightInput, // Light Gray background for contrast on White cards
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius),
           borderSide: const BorderSide(color: AppColors.lightBorder),
@@ -119,6 +127,16 @@ class AppTheme {
       ),
       dividerColor: AppColors.lightBorder,
       iconTheme: const IconThemeData(color: AppColors.lightTextSecondary),
+      // Set NavigationRailTheme to use Dark Sidebar colors even in Light Mode
+      navigationRailTheme: const NavigationRailThemeData(
+        backgroundColor: AppColors.lightSidebar,
+        selectedIconTheme: IconThemeData(color: Colors.white),
+        unselectedIconTheme: IconThemeData(color: AppColors.darkTextSecondary),
+        selectedLabelTextStyle: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        unselectedLabelTextStyle: TextStyle(color: AppColors.darkTextSecondary),
+        useIndicator: true,
+        indicatorColor: AppColors.primary,
+      ),
     );
   }
 
@@ -141,16 +159,23 @@ class AppTheme {
         bodyColor: AppColors.darkText,
         displayColor: AppColors.darkText,
       ),
-      /*
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: AppColors.darkSurface,
         elevation: 0,
+        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius),
-          side: const BorderSide(color: AppColors.darkBorder),
+          side: const BorderSide(color: AppColors.darkBorder, width: 1),
         ),
       ),
-      */
+      appBarTheme: const AppBarTheme(
+        backgroundColor: AppColors.darkSurface,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        iconTheme: IconThemeData(color: AppColors.darkText),
+        titleTextStyle: TextStyle(color: AppColors.darkText, fontSize: 18, fontWeight: FontWeight.bold),
+        shape: Border(bottom: BorderSide(color: AppColors.darkBorder)),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.darkInput,
@@ -170,6 +195,15 @@ class AppTheme {
       ),
       dividerColor: AppColors.darkBorder,
       iconTheme: const IconThemeData(color: AppColors.darkTextSecondary),
+      navigationRailTheme: const NavigationRailThemeData(
+        backgroundColor: AppColors.darkSidebar,
+        selectedIconTheme: IconThemeData(color: Colors.white),
+        unselectedIconTheme: IconThemeData(color: AppColors.darkTextSecondary),
+        selectedLabelTextStyle: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        unselectedLabelTextStyle: TextStyle(color: AppColors.darkTextSecondary),
+        useIndicator: true,
+        indicatorColor: AppColors.primary,
+      ),
     );
   }
 }

@@ -28,7 +28,8 @@ SUPABASE_ANON_KEY=$(grep SUPABASE_ANON_KEY $ENV_FILE | cut -d '=' -f2)
 # Standart build (web-renderer flag'i bu sürümde desteklenmiyor olabilir)
 flutter build web --release \
   --dart-define=SUPABASE_URL=$SUPABASE_URL \
-  --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
+  --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY \
+  --dart-define=API_BASE_URL=https://hlwlikit.com
 
 echo "✅ Derleme tamamlandı."
 

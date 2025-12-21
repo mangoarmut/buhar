@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/brand.dart';
-import '../repositories/brand_repository.dart';
+import '../repositories/repositories.dart';
+import '../widgets/widgets.dart';
+import 'package:provider/provider.dart';
 import '../services/image_upload_service.dart';
 
 class BrandsScreen extends StatefulWidget {
@@ -15,7 +17,7 @@ class BrandsScreen extends StatefulWidget {
 
 class _BrandsScreenState extends State<BrandsScreen> {
   final _brandRepo = BrandRepository();
-  final _imageService = ImageUploadService();
+  late ImageUploadService _imageService;
   
   List<Brand> _brands = [];
   bool _isLoading = true;
@@ -25,6 +27,13 @@ class _BrandsScreenState extends State<BrandsScreen> {
   String _searchQuery = '';
   int _currentPage = 1;
   int _pageSize = 20;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final apiUrl = Provider.of<String>(context, listen: false);
+    _imageService = ImageUploadService(apiBaseUrl: apiUrl);
+  }
 
   @override
   void initState() {
@@ -119,16 +128,16 @@ class _BrandsScreenState extends State<BrandsScreen> {
                         width: 100,
                         height: 100,
                         decoration: BoxDecoration(
-                          color: Colors.grey[100],
+                          color: Theme.of(context).canvasColor,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.grey[300]!),
+                          border: Border.all(color: Theme.of(context).dividerColor),
                         ),
                         child: isUploading
                             ? const Center(child: CircularProgressIndicator())
                             : logoUrl != null
                                 ? ClipRRect(
                                     borderRadius: BorderRadius.circular(12),
-                                    child: Image.network(logoUrl!, fit: BoxFit.cover),
+                                    child: NetworkImageWrapper(imageUrl: logoUrl, fit: BoxFit.cover, borderRadius: 8),
                                   )
                                 : const Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
@@ -233,7 +242,7 @@ class _BrandsScreenState extends State<BrandsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -267,9 +276,9 @@ class _BrandsScreenState extends State<BrandsScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: Theme.of(context).cardTheme.color,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade200),
+                border: Border.all(color: Theme.of(context).dividerColor),
               ),
               child: Row(
                 children: [
@@ -308,9 +317,9 @@ class _BrandsScreenState extends State<BrandsScreen> {
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Theme.of(context).cardTheme.color,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade200),
+                  border: Border.all(color: Theme.of(context).dividerColor),
                 ),
                 child: _isLoading
                     ? const Center(child: CircularProgressIndicator())
@@ -357,7 +366,7 @@ class _BrandsScreenState extends State<BrandsScreen> {
                                             child: brand.logoUrl != null
                                                 ? ClipRRect(
                                                     borderRadius: BorderRadius.circular(6),
-                                                    child: Image.network(brand.logoUrl!, fit: BoxFit.contain),
+                                                    child: NetworkImageWrapper(imageUrl: brand.logoUrl, fit: BoxFit.contain, borderRadius: 8),
                                                   )
                                                 : const Center(child: Icon(LucideIcons.image, size: 20, color: Colors.grey)),
                                           ),
@@ -429,7 +438,7 @@ class _BrandsScreenState extends State<BrandsScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey.shade300),
+                      border: Border.all(color: Theme.of(context).dividerColor),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text('Sayfa $_currentPage'),

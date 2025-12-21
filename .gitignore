@@ -1,44 +1,30 @@
-# Dependencies
-node_modules/
-.pnpm-store/
-
-# Next.js
-.next/
-out/
-
-# Build
-build/
-dist/
-
-# Environment
-.env
-.env.local
-.env.*.local
-
-# IDE
-.vscode/
-.idea/
-
-# OS
+# System
 .DS_Store
 Thumbs.db
 
-# Logs
-*.log
-npm-debug.log*
-pnpm-debug.log*
+# Dependencies
+node_modules/
+.pub/
+.dart_tool/
+.packages
 
-# Vercel
+# Build artifacts
+build/
+.next/
 .vercel/
+_archive_backend/
+*.log
 
-# Testing
-coverage/
+# Environment
+.env
+.env.*
+!.env.example
+*.env
 
-# Misc
-*.tsbuildinfo
-.vercel
-.env*.local
+# IDEs
+.idea/
+.vscode/
 
-# Local Development
-supabase_data/
-prod_dump.sql
+# Supabase
+supabase/functions/
+# keep supabase/migrations/ if any

@@ -18,7 +18,25 @@ class MessageRepository {
     await _client.from('contact_messages').delete().eq('id', id);
   }
   
-  // Note: 'is_read' column might not exist in schema yet, 
-  // based on migration_messages.sql we only see 'is_read_by_user'. 
-  // We will assume for admin side there might be a need for local state or we just list them.
+  Future<int> getUnreadCount() async {
+    final response = await _client
+        .from('contact_messages')
+        .select('id')
+        .eq('is_read', false);
+    return (response as List).length;
+  }
+
+  Future<void> markAsRead(String id) async {
+    await _client.from('contact_messages').update({'is_read': true}).eq('id', id);
+  }
+
+  Future<void> replyToMessage(String id, String reply) async {
+    await _client
+        .from('contact_messages')
+        .update({
+          'admin_reply': reply,
+          'is_read': true, 
+        })
+        .eq('id', id);
+  }
 }
