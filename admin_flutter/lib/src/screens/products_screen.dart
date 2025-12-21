@@ -68,6 +68,38 @@ class _ProductsScreenState extends State<ProductsScreen> {
     });
   }
 
+  Future<void> _performBulkStatusUpdate() async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Toplu Durum Güncelleme'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Padding(padding: EdgeInsets.all(8.0), child: Text('Seçilileri AKTİF Yap', style: TextStyle(color: Colors.green))),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Padding(padding: EdgeInsets.all(8.0), child: Text('Seçilileri PASİF Yap', style: TextStyle(color: Colors.red))),
+          ),
+        ],
+      ),
+    );
+
+    if (result != null) {
+      try {
+        await _productRepo.bulkUpdateStatus(_selectedIds.toList(), result);
+        if (mounted) {
+           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Durumlar güncellendi'), backgroundColor: Colors.green));
+           _loadProducts();
+           setState(() => _selectedIds.clear());
+        }
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red));
+      }
+    }
+  }
+
   Future<void> _performBulkPriceUpdate() async {
     // Show dialog
     await showDialog(
@@ -81,7 +113,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
              type: type, // 'percent' or 'fixed'
              value: value,
              rounding: rounding,
-           );
+            );
            _loadProducts();
            setState(() => _selectedIds.clear());
         },
@@ -242,7 +274,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Bulk Action Bar (Overlay or insert)
-          if (_selectedIds.isNotEmpty)
+            if (_selectedIds.isNotEmpty)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
               color: AppColors.primary.withOpacity(0.1),
@@ -250,6 +282,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 children: [
                    Text('${_selectedIds.length} ürün seçildi', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
                    const Spacer(),
+                   ElevatedButton.icon(
+                     onPressed: _performBulkStatusUpdate,
+                     icon: const Icon(LucideIcons.power, size: 16),
+                     label: const Text('Durum Değiştir'),
+                     style: ElevatedButton.styleFrom(backgroundColor: Colors.blueGrey, foregroundColor: Colors.white),
+                   ),
+                   const SizedBox(width: 8),
                    ElevatedButton.icon(
                      onPressed: _performBulkPriceUpdate,
                      icon: const Icon(LucideIcons.tag, size: 16),

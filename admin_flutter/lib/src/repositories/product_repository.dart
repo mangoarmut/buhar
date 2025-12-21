@@ -191,6 +191,12 @@ class ProductRepository {
     });
   }
 
+  Future<void> bulkUpdateStatus(List<String> ids, bool isActive) async {
+    await _client.from('products')
+        .update({'is_active': isActive})
+        .filter('id', 'in', ids);
+  }
+
   Future<void> bulkUpsert(List<Map<String, dynamic>> products) async {
     // Supabase upsert: checks primary key (ID). If match, update. Else insert.
     // For Excel import, we might want to also match by SKU if ID is missing?
