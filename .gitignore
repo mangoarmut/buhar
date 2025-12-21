@@ -29,3 +29,8 @@ _archive_backend/
 supabase/functions/
 supabase_data/
 # keep supabase/migrations/ if any
+
+# Local Helper Scripts (contain keys)
+admin_flutter/run_local.sh
+admin_flutter/run_prod_test.sh
+prod_dump.sql
