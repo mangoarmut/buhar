@@ -91,6 +91,8 @@ class AppTheme {
         bodyColor: AppColors.lightText,
         displayColor: AppColors.lightText,
       ),
+      // cardTheme removed to avoid version conflict (CardTheme vs CardThemeData)
+      /*
       cardTheme: CardTheme(
         color: AppColors.lightSurface,
         elevation: 0,
@@ -100,6 +102,7 @@ class AppTheme {
           side: const BorderSide(color: AppColors.lightBorder),
         ),
       ),
+      */
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.lightSurface,
         elevation: 0,
@@ -159,6 +162,8 @@ class AppTheme {
         bodyColor: AppColors.darkText,
         displayColor: AppColors.darkText,
       ),
+      // cardTheme removed to avoid version conflict
+      /*
       cardTheme: CardTheme(
         color: AppColors.darkSurface,
         elevation: 0,
@@ -168,6 +173,7 @@ class AppTheme {
           side: const BorderSide(color: AppColors.darkBorder, width: 1),
         ),
       ),
+      */
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.darkSurface,
         elevation: 0,
