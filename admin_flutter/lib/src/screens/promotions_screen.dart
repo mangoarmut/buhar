@@ -92,6 +92,9 @@ class _PromotionsScreenState extends State<PromotionsScreen> {
         final amount = p.config['amount'] ?? 0;
         final discount = p.config['discount_amount'] ?? 0;
         return '$amount TL Üzeri Alışverişe $discount TL İndirim';
+    } else if (p.type == 'percentage_discount') {
+        final discount = p.config['discount_percent'] ?? 0;
+        return 'Tüm Sepette %$discount İndirim (Bayram/Özel Gün)';
     }
     return p.config.toString();
   }
@@ -161,7 +164,8 @@ class _PromotionsScreenState extends State<PromotionsScreen> {
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Icon(
-                                    p.type == 'app_download_bonus' ? LucideIcons.smartphone : LucideIcons.gift,
+                                    p.type == 'app_download_bonus' ? LucideIcons.smartphone : 
+                                    p.type == 'percentage_discount' ? LucideIcons.percent : LucideIcons.gift,
                                     color: AppColors.primary,
                                   ),
                                 ),
@@ -257,14 +261,14 @@ class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
     final p = widget.promotion;
     _nameCtrl = TextEditingController(text: p?.name);
     _descCtrl = TextEditingController(text: p?.description);
-    _selectedType = p?.type ?? 'buy_x_get_y';
+    _selectedType = p?.type ?? 'percentage_discount';
     
     // Config parsing
     final config = p?.config ?? {};
     _buyQtyCtrl = TextEditingController(text: config['buy_qty']?.toString() ?? '5');
     _getQtyCtrl = TextEditingController(text: config['get_qty']?.toString() ?? '1');
     _appCodeCtrl = TextEditingController(text: config['coupon_code']?.toString() ?? 'APP5');
-    _discountCtrl = TextEditingController(text: config['discount_percent']?.toString() ?? '5');
+    _discountCtrl = TextEditingController(text: config['discount_percent']?.toString() ?? '10');
     _spendingAmountCtrl = TextEditingController(text: config['amount']?.toString() ?? '1000');
     _spendingDiscountCtrl = TextEditingController(text: config['discount_amount']?.toString() ?? '100');
   }
@@ -291,6 +295,10 @@ class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
          config = {
           'amount': double.parse(_spendingAmountCtrl.text),
           'discount_amount': double.parse(_spendingDiscountCtrl.text),
+        };
+      } else if (_selectedType == 'percentage_discount') {
+        config = {
+          'discount_percent': double.parse(_discountCtrl.text),
         };
       }
 
@@ -331,7 +339,7 @@ class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
               children: [
                 TextFormField(
                   controller: _nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Kampanya Adı', hintText: 'Örn: 5 Al 4 Öde'),
+                  decoration: const InputDecoration(labelText: 'Kampanya Adı', hintText: 'Örn: Bayram İndirimi'),
                   validator: (v) => v!.isEmpty ? 'Zorunlu' : null,
                 ),
                 const SizedBox(height: 12),
@@ -344,9 +352,10 @@ class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
                   value: _selectedType,
                   decoration: const InputDecoration(labelText: 'Kampanya Tipi'),
                   items: const [
+                    DropdownMenuItem(value: 'percentage_discount', child: Text('Genel İndirim (Bayram/Özel Gün)')),
                     DropdownMenuItem(value: 'buy_x_get_y', child: Text('X Al Y Öde (Bedava)')),
-                    DropdownMenuItem(value: 'app_download_bonus', child: Text('Uygulama İndirme Primi')),
                     DropdownMenuItem(value: 'spending_goal', child: Text('Harcama Hedefi (Sepette İndirim)')),
+                    DropdownMenuItem(value: 'app_download_bonus', child: Text('Uygulama İndirme Primi')),
                   ],
                   onChanged: (v) => setState(() => _selectedType = v!),
                 ),
@@ -380,6 +389,11 @@ class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
                      ],
                    ),
                    const Padding(padding: EdgeInsets.only(top: 8), child: Text('Belirtilen tutarın üzerindeki sepetlerde otomatik indirim düşer.', style: TextStyle(fontSize: 12, color: Colors.grey))),
+                ],
+
+                if (_selectedType == 'percentage_discount') ...[
+                   TextFormField(controller: _discountCtrl, decoration: const InputDecoration(labelText: 'İndirim Oranı (%)'), keyboardType: TextInputType.number),
+                   const Padding(padding: EdgeInsets.only(top: 8), child: Text('Tüm sepet tutarına bu oranda indirim uygulanır.', style: TextStyle(fontSize: 12, color: Colors.grey))),
                 ],
               ],
             ),

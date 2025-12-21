@@ -142,7 +142,7 @@ class FuseSidebar extends StatelessWidget {
                     _MenuItem(6, 'Mağaza Ayarları', LucideIcons.store),
                     if (userProvider.isSuperAdmin) _MenuItem(12, 'Ödeme Yöntemleri', LucideIcons.creditCard),
                     if (userProvider.isSuperAdmin) _MenuItem(14, 'Kargo Firmaları', LucideIcons.truck),
-                    _MenuItem(7, 'Kullanıcılar', LucideIcons.userCog),
+                    if (userProvider.isSuperAdmin) _MenuItem(7, 'Kullanıcılar', LucideIcons.userCog),
                     _MenuItem(8, 'Bildirimler', LucideIcons.bell),
                   ]),
                   

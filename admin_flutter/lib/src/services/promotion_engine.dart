@@ -1,15 +1,6 @@
-
+import 'package:collection/collection.dart';
 import '../models/models.dart';
 import '../repositories/promotion_repository.dart';
-
-class CartItem {
-  final Product product;
-  int quantity;
-
-  CartItem({required this.product, this.quantity = 1});
-
-  double get subtotal => (product.price ?? 0) * quantity;
-}
 
 class PromotionResult {
   final double originalTotal;
@@ -28,7 +19,7 @@ class PromotionResult {
 class PromotionEngine {
   final PromotionRepository _repo = PromotionRepository();
 
-  Future<PromotionResult> calculate(List<CartItem> items) async {
+  Future<PromotionResult> calculate(List<CartItem> items, {String? couponCode}) async {
     double subtotal = 0;
     for (var item in items) {
       subtotal += item.subtotal;
@@ -41,55 +32,82 @@ class PromotionEngine {
     final allPromos = await _repo.getPromotions();
     final activePromos = allPromos.where((p) => p.isActive).toList();
 
-    for (var promo in activePromos) {
-      if (promo.type == 'buy_x_get_y') {
-        final buyQty = promo.config['buy_qty'] as int? ?? 0;
-        final getQty = promo.config['get_qty'] as int? ?? 0;
+    // 1. Buy X Get Y Logic (Cheapest Item Free)
+    for (var promo in activePromos.where((p) => p.type == 'buy_x_get_y')) {
+      final buyQty = promo.config['buy_qty'] as int? ?? 0;
+      final getQty = promo.config['get_qty'] as int? ?? 0;
 
-        if (buyQty > 0 && getQty > 0) {
-          // Flatten items to find eligible ones (simple logic: all products eligible)
-          // In complex apps, we might check categories. 
-          // Here, we check global cart item count? 
-          // Rule: "Buy X items, get Y cheapest items free" across the WHOLE cart? 
-          // Usually applied per product or category. 
-          // Let's assume GLOBAL match for now for simplicity or Per Product if simpler.
-          
-          // Let's go with: Check EACH item line. If qty >= buyQty, deduct Y * price.
-          // BUT usually "Buy 3 T-shirts get 1 free" applies to a mix. 
-          // Let's stick to Simple: Per Cart Item Line.
-          
-          for (var item in items) {
-             if (item.quantity >= buyQty) {
-                // How many sets of X?
-                // Example: Buy 5 Get 1. Qty 10 => Get 2 free.
-                // Formula: free_count = (qty / buyQty).floor() * getQty
-                // Wait, "Buy 5 Get 1" usually means "Total 6 items, pay for 5".
-                // Let's assume config means: "If you have X items in cart, Y are free".
-                
-                // Let's assume standard retail: "Buy X, Pay for X-Y". Total X items involved.
-                // Or "Buy X, Get Y EXTRA". 
-                // Let's stick to what I wrote in UI: "5 Al 1 Öde" -> 5 items total, 1 is free.
-                
-                final freeSets = (item.quantity / buyQty).floor();
-                final freeQty = freeSets * getQty;
-                
-                if (freeQty > 0) {
-                  final discount = freeQty * (item.product.price ?? 0);
-                  totalDiscount += discount;
-                  discounts.add('${promo.name}: -${discount.toStringAsFixed(2)} TL');
-                }
+      if (buyQty > 0 && getQty > 0) {
+        int totalItemsInCart = items.fold(0, (sum, item) => sum + item.quantity);
+        int setSize = buyQty + getQty;
+        
+        if (totalItemsInCart >= setSize) {
+          int eligibleSets = totalItemsInCart ~/ setSize;
+          int itemsToDiscount = eligibleSets * getQty;
+
+          if (itemsToDiscount > 0) {
+             // Expand all items to find the cheapest ones
+             List<double> allPrices = [];
+             for (var item in items) {
+               for(int i=0; i<item.quantity; i++) allPrices.add(item.product.price ?? 0);
+             }
+             allPrices.sort(); // Cheapest first
+
+             double currentPromoDiscount = 0;
+             for(int i=0; i<itemsToDiscount; i++) {
+               currentPromoDiscount += allPrices[i];
+             }
+
+             if (currentPromoDiscount > 0) {
+               totalDiscount += currentPromoDiscount;
+               discounts.add('${promo.name}: -${currentPromoDiscount.toStringAsFixed(2)} TL');
              }
           }
         }
-      } else if (promo.type == 'spending_goal') {
-        final amount = (promo.config['amount'] as num?)?.toDouble() ?? 0;
-        final disc = (promo.config['discount_amount'] as num?)?.toDouble() ?? 0;
-        
-        if (subtotal >= amount) {
-          totalDiscount += disc;
-          discounts.add('${promo.name}: -${disc.toStringAsFixed(2)} TL');
-        }
       }
+    }
+
+    // Calculate intermediate total for Spending Goal
+    double intermediateTotal = subtotal - totalDiscount;
+
+    // 2. Spending Goal Logic
+    for (var promo in activePromos.where((p) => p.type == 'spending_goal')) {
+      final amount = (promo.config['amount'] as num?)?.toDouble() ?? 0;
+      final disc = (promo.config['discount_amount'] as num?)?.toDouble() ?? 0;
+      
+      if (intermediateTotal >= amount) {
+        totalDiscount += disc;
+        intermediateTotal -= disc;
+        discounts.add('${promo.name}: -${disc.toStringAsFixed(2)} TL');
+      }
+    }
+
+    // 3. App Download / Coupon Logic
+    if (couponCode != null && couponCode.isNotEmpty) {
+       final promo = activePromos.firstWhereOrNull(
+         (p) => p.type == 'app_download_bonus' && p.config['coupon_code'] == couponCode
+       );
+       
+       if (promo != null) {
+          final percent = (promo.config['discount_percent'] as num?)?.toDouble() ?? 0;
+          final discount = intermediateTotal * (percent / 100);
+          totalDiscount += discount;
+          discounts.add('${promo.name}: -${discount.toStringAsFixed(2)} TL');
+       }
+    }
+
+    // 4. Percentage Discount (Bayram/Special Day)
+    // Applies to the REMAINING total (after spending goal/coupons? Or before? 
+    // Usually Coupons are last. Let's apply this BEFORE coupons, or concurrently with Spending Goal?
+    // Let's apply it last for "Stacking". Or apply it to intermediate.
+    for (var promo in activePromos.where((p) => p.type == 'percentage_discount')) {
+       final percent = (promo.config['discount_percent'] as num?)?.toDouble() ?? 0;
+       
+       // Calc discount on CURRENT intermediate total
+       final discount = intermediateTotal * (percent / 100);
+       totalDiscount += discount;
+       intermediateTotal -= discount;
+       discounts.add('${promo.name}: -${discount.toStringAsFixed(2)} TL');
     }
 
     return PromotionResult(

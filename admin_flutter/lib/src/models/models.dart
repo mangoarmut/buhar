@@ -16,3 +16,4 @@ export 'product_attribute.dart';
 export 'profile.dart';
 export 'review.dart';
 export 'promotion.dart';
+export 'cart_item.dart';
