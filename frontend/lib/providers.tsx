@@ -11,10 +11,20 @@ import { SiteConfigProvider } from "./site-config-context"
 import { ToastContainer } from "@/components/toast-container"
 import { NotificationProvider } from "./notification-context"
 
-export function Providers({ children }: { children: ReactNode }) {
+export function Providers({ children, store }: { children: ReactNode, store?: any }) {
+  // Map Supabase store data to SiteConfig
+  const explicitConfig = store ? {
+    name: store.name,
+    description: store.description || "Premium Shop",
+    logo: store.logo_url,
+    phone: store.contact_phone || "",
+    email: store.contact_email || "",
+    address: store.address || "",
+  } : undefined
+
   return (
     <ThemeProvider>
-      <SiteConfigProvider>
+      <SiteConfigProvider config={explicitConfig}>
         <ToastProvider>
           <CartProvider>
             <FavoritesProvider>

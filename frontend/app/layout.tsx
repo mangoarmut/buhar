@@ -97,11 +97,24 @@ export const metadata: Metadata = {
   },
 }
 
-export default function RootLayout({
+import { headers } from "next/headers"
+import { getStoreByDomain } from "@/lib/api/stores"
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  // 1. Detect Domain
+  const headersList = await headers()
+  const domain = headersList.get("host") || ""
+
+  // 2. Fetch Store Config
+  const store = await getStoreByDomain(domain)
+
+  // 3. Fallback / Default Metadata logic could go here if needed
+  // For now, we trust Providers to handle null store by falling back to env config.
+
   return (
     <html lang="tr" suppressHydrationWarning>
       <head>
@@ -120,7 +133,7 @@ export default function RootLayout({
         />
       </head>
       <body className={`font-sans antialiased`}>
-        <Providers>
+        <Providers store={store}>
           <div className="relative flex min-h-screen flex-col">
             <InstallPrompt />
             {children}
