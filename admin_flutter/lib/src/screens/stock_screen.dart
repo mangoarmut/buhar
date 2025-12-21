@@ -6,7 +6,10 @@ import '../models/inventory_item.dart';
 import '../repositories/repositories.dart';
 import '../repositories/warehouse_repository.dart';
 import '../repositories/inventory_repository.dart';
+import '../repositories/inventory_repository.dart';
 import '../widgets/widgets.dart';
+import 'package:provider/provider.dart';
+import '../providers/user_provider.dart';
 
 class StockScreen extends StatefulWidget {
   const StockScreen({super.key});
@@ -137,22 +140,25 @@ class _StockScreenState extends State<StockScreen> {
   }
 
   Future<void> _updateStock(String productId, int newStock) async {
+    final userProvider = Provider.of<UserProvider>(context, listen: false);
+    
+    // Approval Workflow for Editors
+    if (userProvider.isEditor) {
+      _showRequestDialog(
+        productId: productId, 
+        currentQty: _getOriginalStock(productId), 
+        newQty: newStock
+      );
+      return; 
+    }
+
     try {
       if (_selectedWarehouse == null) {
         // Legacy/Global update (update products table)
-        // This distributes to default warehouse via the DB trigger, or updates products directly.
-        // User should ideally select a warehouse.
-        // For now, let's allow updating Global which updates 'products' table.
-        // The trigger 'sync_inventory_to_stock' works ONE WAY (Inventory -> Product).
-        // If we update Product directly, Inventory IS NOT UPDATED automatically unless we add another trigger.
-        // So global update is dangerous if we rely on inventory.
-        // Let's force warehouse selection or pick Default Warehouse?
-        // Better: Show error "Lütfen depo seçiniz".
         if (_warehouses.isNotEmpty) {
            _showError('Lütfen işlem yapılacak depoyu seçiniz.');
            return;
         }
-        // If no warehouses exist (?) fallback to legacy
         await _productRepo.updateStock(productId, newStock);
       } else {
         // Update Inventory in specific warehouse
@@ -358,6 +364,27 @@ class _StockScreenState extends State<StockScreen> {
   }
 
   Future<void> _updateVariantStock(String productId, String variantId, int newStock) async {
+    final userProvider = Provider.of<UserProvider>(context, listen: false);
+
+    // Approval Workflow for Editors
+    if (userProvider.isEditor) {
+      // Find current stock for this variant to pass as 'currentQty'
+      int currentQty = 0;
+      // ... logic to find qty ...
+      // For now, let's just use what we have in UI or fetch. 
+      // Actually we have it in the optimistic update block above, but that block runs first.
+      // We should probably revert optimistic update if it's a request.
+      
+      // Let's refactor: Check role first.
+      _showRequestDialog(
+        productId: productId, 
+        variantId: variantId,
+        currentQty: _getOriginalVariantStock(productId, variantId), 
+        newQty: newStock
+      );
+      return;
+    }
+
     // 1. Optimistic Update
     setState(() {
       for (var list in [_lowStockProducts, _outOfStockProducts, _sufficientStockProducts]) {
@@ -622,5 +649,78 @@ class _StockScreenState extends State<StockScreen> {
         ],
       ),
     );
+  }
+  // Helper to find original stock for request
+  int _getOriginalStock(String productId) {
+    for (var list in [_lowStockProducts, _outOfStockProducts, _sufficientStockProducts]) {
+      for (var p in list) {
+        if (p.id == productId) return p.stockQuantity;
+      }
+    }
+    return 0;
+  }
+
+  int _getOriginalVariantStock(String productId, String variantId) {
+    for (var list in [_lowStockProducts, _outOfStockProducts, _sufficientStockProducts]) {
+      for (var p in list) {
+        if (p.id == productId && p.variants != null) {
+          for (var v in p.variants!) {
+            if (v.id == variantId) return v.stockQuantity;
+          }
+        }
+      }
+    }
+    return 0;
+  }
+
+  void _showRequestDialog({required String productId, String? variantId, required int currentQty, required int newQty}) {
+     // Dialog to ask for Reason
+     final reasonCtrl = TextEditingController();
+     
+     showDialog(
+       context: context,
+       builder: (context) => AlertDialog(
+         title: const Text('Stok Değişiklik Talebi'),
+         content: Column(
+           mainAxisSize: MainAxisSize.min,
+           children: [
+             const Text('Bu değişiklik için yönetici onayı gereklidir.', style: TextStyle(color: Colors.orange)),
+             const SizedBox(height: 16),
+             Text('Yeni Miktar: $newQty'),
+             const SizedBox(height: 16),
+             TextField(
+               controller: reasonCtrl,
+               decoration: const InputDecoration(
+                 labelText: 'Sebep (Örn: Sayım hatası)',
+                 border: OutlineInputBorder(),
+               ),
+               maxLines: 2,
+             ),
+           ],
+         ),
+         actions: [
+           TextButton(onPressed: () => Navigator.pop(context), child: const Text('İptal')),
+           ElevatedButton(
+             onPressed: () async {
+               Navigator.pop(context);
+               try {
+                 await _productRepo.requestStockChange(
+                   productId: productId,
+                   variantId: variantId,
+                   warehouseId: _selectedWarehouse?.id,
+                   currentQuantity: currentQty,
+                   newQuantity: newQty,
+                   reason: reasonCtrl.text,
+                 );
+                 if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Talep gönderildi ✅'), backgroundColor: Colors.blue));
+               } catch (e) {
+                 if (mounted) _showError('Talep hatası: $e');
+               }
+             }, 
+             child: const Text('Talep Gönder')
+           )
+         ],
+       ),
+     );
   }
 }

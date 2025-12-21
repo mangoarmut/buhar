@@ -197,6 +197,99 @@ class ProductRepository {
         .filter('id', 'in', ids);
   }
 
+  // Stock Approval Workflow
+  
+  /// Get pending stock requests (for Admins)
+  Future<List<Map<String, dynamic>>> getStockRequests() async {
+    final response = await _client
+        .from('stock_change_requests')
+        .select('*, products(name, sku), warehouses(name), profiles:requester_id(first_name, last_name)')
+        .eq('status', 'pending')
+        .order('created_at', ascending: false);
+    return List<Map<String, dynamic>>.from(response);
+  }
+
+  /// Submit a stock change request (for Editors)
+  Future<void> requestStockChange({
+    required String productId,
+    required int newQuantity,
+    required int currentQuantity,
+    String? warehouseId,
+    String? variantId,
+    String? reason,
+  }) async {
+    await _client.from('stock_change_requests').insert({
+      'product_id': productId,
+      'warehouse_id': warehouseId,
+      'variant_id': variantId,
+      'requested_quantity': newQuantity,
+      'current_quantity': currentQuantity,
+      'reason': reason,
+    });
+  }
+
+  /// Approve or Reject a request
+  Future<void> updateStockRequestStatus(String requestId, String status) async {
+    if (status != 'approved' && status != 'rejected') return;
+    
+    await _client.from('stock_change_requests').update({
+      'status': status,
+      'updated_at': DateTime.now().toIso8601String(),
+    }).eq('id', requestId);
+    
+    // If Approved, we must apply the stock change using an RPC or direct update
+    // Ideally, use a Database Trigger or Edge Function to ensure atomicity.
+    // For now, we will do it client-side (Admin triggers it), but inside a transaction if possible.
+    // Since Supabase Flutter doesn't support easy transactions yet, we'll do it sequentially.
+  }
+
+  // Helper to apply the approved stock
+  Future<void> applyApprovedStock(String requestId) async {
+     // 1. Get the request details
+     final req = await _client.from('stock_change_requests').select().eq('id', requestId).single();
+     
+     final productId = req['product_id'];
+     final warehouseId = req['warehouse_id'];
+     final variantId = req['variant_id'];
+     final newQty = req['requested_quantity'] as int;
+
+     // 2. Call the new Inventory System (if present) OR fall back to simple product/variant update
+     // We will use the existing updateStock / updateVariantStock logic or Inventory logic.
+     
+     // Note: If warehouseId is present, we must update `inventory` table.
+     // If not, we update `products.stock_quantity`.
+     
+     if (warehouseId != null) {
+       // Update Inventory
+       final inventoryRepo = Supabase.instance.client.from('inventory');
+       
+       if (variantId != null) {
+           await inventoryRepo.upsert({
+             'product_id': productId,
+             'warehouse_id': warehouseId,
+             'variant_id': variantId,
+             'quantity': newQty,
+           });
+       } else {
+           await inventoryRepo.upsert({
+             'product_id': productId,
+             'warehouse_id': warehouseId,
+             'quantity': newQty,
+           });
+       }
+     } else {
+       // Global Stock Update (Legacy or Simple)
+       if (variantId != null) {
+         await updateVariantStock(variantId, newQty);
+       } else {
+         await updateStock(productId, newQty);
+       }
+     }
+     
+     // 3. Mark as Approved
+     await updateStockRequestStatus(requestId, 'approved');
+  }
+
   Future<void> bulkUpsert(List<Map<String, dynamic>> products) async {
     // Supabase upsert: checks primary key (ID). If match, update. Else insert.
     // For Excel import, we might want to also match by SKU if ID is missing?

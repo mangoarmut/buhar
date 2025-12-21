@@ -25,6 +25,7 @@ import 'reviews_screen.dart';
 import 'promotions_screen.dart';
 import 'create_order_screen.dart';
 import 'stores_screen.dart';
+import 'stock_requests_screen.dart';
 
 class FuseDashboard extends StatefulWidget {
   const FuseDashboard({super.key});
@@ -216,6 +217,8 @@ class _FuseDashboardState extends State<FuseDashboard> {
         return const PromotionsScreen();
       case 17: // Mağazalar (Super Admin)
         return const StoresScreen();
+      case 18: // Stok Talepleri (Admin)
+        return const StockRequestsScreen();
       case 7: // Kullanıcılar
         return const UsersScreen();
       case 8: // Bildirimler
@@ -641,6 +644,8 @@ class _FuseDashboardState extends State<FuseDashboard> {
         return 'Kampanyalar';
       case 17: // Mağazalar
         return 'Mağaza Yönetimi';
+      case 18: // Stok Talepleri
+        return 'Stok Talepleri';
       default: return 'Panel';
     }
   }
@@ -665,6 +670,7 @@ class _FuseDashboardState extends State<FuseDashboard> {
       case 15: return 'Yorum Denetimi';
       case 16: return 'Gelişmiş Kampanya Yönetimi';
       case 17: return 'Tüm Şubeler ve Ayarları';
+      case 18: return 'Editör Stok İstekleri (Onay Bekleyen)';
       default: return '';
     }
   }
