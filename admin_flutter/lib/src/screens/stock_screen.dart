@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/models.dart';
+import '../models/warehouse.dart';
+import '../models/inventory_item.dart';
 import '../repositories/repositories.dart';
+import '../repositories/warehouse_repository.dart';
+import '../repositories/inventory_repository.dart';
 import '../widgets/widgets.dart';
 
 class StockScreen extends StatefulWidget {
@@ -13,24 +17,56 @@ class StockScreen extends StatefulWidget {
 
 class _StockScreenState extends State<StockScreen> {
   final _productRepo = ProductRepository();
+  final _warehouseRepo = WarehouseRepository();
+  final _inventoryRepo = InventoryRepository();
   
   List<Product> _lowStockProducts = [];
   List<Product> _outOfStockProducts = [];
-  List<Product> _sufficientStockProducts = []; // New list for healthy stock
+  List<Product> _sufficientStockProducts = [];
+  
+  List<Warehouse> _warehouses = [];
+  Warehouse? _selectedWarehouse; // null = Global View
+  
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadStockData();
+    _loadInitialData();
+  }
+
+  Future<void> _loadInitialData() async {
+    setState(() => _isLoading = true);
+    try {
+      final warehouses = await _warehouseRepo.getWarehouses();
+      setState(() => _warehouses = warehouses);
+      await _loadStockData();
+    } catch (e) {
+      if (mounted) _showError('Depolar yüklenirken hata oluştu: $e');
+    }
   }
 
   Future<void> _loadStockData() async {
     setState(() => _isLoading = true);
     try {
-      final lowStock = await _productRepo.getLowStock(threshold: 10);
-      final outOfStock = await _productRepo.getOutOfStock();
-      final sufficientStock = await _productRepo.getSufficientStock(threshold: 10);
+      List<Product> lowStock, outOfStock, sufficientStock;
+
+      if (_selectedWarehouse == null) {
+        // Global View (using Products table)
+        lowStock = await _productRepo.getLowStock(threshold: 10);
+        outOfStock = await _productRepo.getOutOfStock();
+        sufficientStock = await _productRepo.getSufficientStock(threshold: 10);
+      } else {
+        // Warehouse View (using Inventory table)
+        final wId = _selectedWarehouse!.id;
+        final lowItems = await _inventoryRepo.getLowStock(warehouseId: wId, threshold: 10);
+        final outItems = await _inventoryRepo.getOutOfStock(warehouseId: wId);
+        final suffItems = await _inventoryRepo.getSufficientStock(warehouseId: wId, threshold: 10);
+
+        lowStock = _mapInventoryToProducts(lowItems);
+        outOfStock = _mapInventoryToProducts(outItems);
+        sufficientStock = _mapInventoryToProducts(suffItems);
+      }
       
       setState(() {
         _lowStockProducts = lowStock;
@@ -39,18 +75,94 @@ class _StockScreenState extends State<StockScreen> {
         _isLoading = false;
       });
     } catch (e) {
+      if (mounted) _showError('Stok verisi yüklenirken hata: $e');
       setState(() => _isLoading = false);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: ${e.toString()}')),
-        );
-      }
     }
+  }
+
+  List<Product> _mapInventoryToProducts(List<InventoryItem> items) {
+    // Convert InventoryItems back to Product objects for UI display
+    // We override stockQuantity to reflect the WAREHOUSE stock, not global.
+    return items.map((item) {
+      if (item.product == null) return null;
+      
+      // Create a copy of the product with modified stock
+      // If the item maps to a variant, we should only include THAT variant in the product's variants list
+      final originalProduct = item.product!;
+      
+      List<ProductVariant>? tailoredVariants;
+      if (item.productVariantId != null && item.variant != null) {
+        final variantCopy = item.variant!;
+        variantCopy.stockQuantity = item.quantity; // Override with warehouse stock
+        tailoredVariants = [variantCopy];
+      } else {
+        // Simple product or no variant specific
+        tailoredVariants = originalProduct.variants; 
+      }
+
+      // Reconstruct Product (Manual 'copyWith' since we don't have one generated yet)
+      return Product(
+        id: originalProduct.id,
+        name: originalProduct.name,
+        slug: originalProduct.slug,
+        sku: originalProduct.sku,
+        description: originalProduct.description,
+        shortDescription: originalProduct.shortDescription,
+        price: originalProduct.price,
+        comparePrice: originalProduct.comparePrice,
+        costPrice: originalProduct.costPrice,
+        stockQuantity: item.quantity, // CRITICAL: This is the warehouse stock!
+        stockStatus: item.quantity <= 0 ? 'out_of_stock' : (item.quantity <= 10 ? 'low_stock' : 'in_stock'),
+        lowStockThreshold: originalProduct.lowStockThreshold,
+        categoryId: originalProduct.categoryId,
+        brandId: originalProduct.brandId,
+        imageUrl: originalProduct.imageUrl,
+        galleryUrls: originalProduct.galleryUrls,
+        variants: tailoredVariants,
+        weight: originalProduct.weight,
+        dimensions: originalProduct.dimensions,
+        isActive: originalProduct.isActive,
+        isFeatured: originalProduct.isFeatured,
+        createdAt: originalProduct.createdAt,
+        updatedAt: originalProduct.updatedAt,
+      );
+    }).whereType<Product>().toList();
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
+    );
   }
 
   Future<void> _updateStock(String productId, int newStock) async {
     try {
-      await _productRepo.updateStock(productId, newStock);
+      if (_selectedWarehouse == null) {
+        // Legacy/Global update (update products table)
+        // This distributes to default warehouse via the DB trigger, or updates products directly.
+        // User should ideally select a warehouse.
+        // For now, let's allow updating Global which updates 'products' table.
+        // The trigger 'sync_inventory_to_stock' works ONE WAY (Inventory -> Product).
+        // If we update Product directly, Inventory IS NOT UPDATED automatically unless we add another trigger.
+        // So global update is dangerous if we rely on inventory.
+        // Let's force warehouse selection or pick Default Warehouse?
+        // Better: Show error "Lütfen depo seçiniz".
+        if (_warehouses.isNotEmpty) {
+           _showError('Lütfen işlem yapılacak depoyu seçiniz.');
+           return;
+        }
+        // If no warehouses exist (?) fallback to legacy
+        await _productRepo.updateStock(productId, newStock);
+      } else {
+        // Update Inventory in specific warehouse
+        await _inventoryRepo.updateStock(
+          warehouseId: _selectedWarehouse!.id, 
+          productId: productId, 
+          quantity: newStock
+        );
+      }
+      
       _loadStockData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -58,11 +170,7 @@ class _StockScreenState extends State<StockScreen> {
         );
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: ${e.toString()}'), backgroundColor: Colors.red),
-        );
-      }
+      _showError('Hata: ${e.toString()}');
     }
   }
 
@@ -83,7 +191,45 @@ class _StockScreenState extends State<StockScreen> {
                   children: [
                     Text('STOK YÖNETİMİ',
                         style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.orange.shade400)),
-                    const Text('Stok Durumu', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                    Row(
+                      children: [
+                        const Text('Stok Durumu', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                        const SizedBox(width: 16),
+                        // Warehouse Dropdown
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).cardColor,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Theme.of(context).dividerColor),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<Warehouse>(
+                              value: _selectedWarehouse, // null = All
+                              hint: const Text('Tüm Depolar (Genel)'),
+                              items: [
+                                const DropdownMenuItem<Warehouse>(
+                                  value: null,
+                                  child: Text('Tüm Depolar (Genel)', style: TextStyle(fontWeight: FontWeight.bold)),
+                                ),
+                                ..._warehouses.map((w) {
+                                  return DropdownMenuItem(
+                                    value: w,
+                                    child: Text(w.name),
+                                  );
+                                }),
+                              ],
+                              onChanged: (Warehouse? newValue) {
+                                setState(() {
+                                  _selectedWarehouse = newValue;
+                                });
+                                _loadStockData();
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
                 IconButton(
@@ -211,11 +357,8 @@ class _StockScreenState extends State<StockScreen> {
     );
   }
 
-  Future<void> _updateVariantStock(String variantId, int newStock) async {
-    // 1. Snapshot previous state for rollback
-    // We can't easily deep copy the lists efficiently here, so we'll rely on reloading data on error.
-    
-    // 2. Optimistic Update
+  Future<void> _updateVariantStock(String productId, String variantId, int newStock) async {
+    // 1. Optimistic Update
     setState(() {
       for (var list in [_lowStockProducts, _outOfStockProducts, _sufficientStockProducts]) {
         for (var product in list) {
@@ -231,28 +374,31 @@ class _StockScreenState extends State<StockScreen> {
     });
 
     try {
-      // 3. Perform actual API call
-      await _productRepo.updateVariantStock(variantId, newStock);
+      if (_selectedWarehouse == null) {
+        // Global update via ProductRepo
+        await _productRepo.updateVariantStock(variantId, newStock);
+      } else {
+        // Warehouse update via InventoryRepo
+        await _inventoryRepo.updateStock(
+          warehouseId: _selectedWarehouse!.id,
+          productId: productId,
+          variantId: variantId,
+          quantity: newStock,
+        );
+      }
       
-      // We don't need to reload everything, but we might want to re-sort/move products between tabs 
-      // if the total stock changed significantly. For now, we'll just keep the optimistic value.
       if (mounted) {
          ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Stok güncellendi'), 
             backgroundColor: Colors.green,
-            duration: Duration(milliseconds: 1000), // Short duration for quick feedback
+            duration: Duration(milliseconds: 1000), 
           ),
         );
       }
     } catch (e) {
-      // 4. Revert on error (by reloading everything to be safe)
-      _loadStockData(); 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: ${e.toString()}'), backgroundColor: Colors.red),
-        );
-      }
+      _loadStockData(); // Revert on error
+      if (mounted) _showError('Hata: ${e.toString()}');
     }
   }
 
@@ -369,12 +515,12 @@ class _StockScreenState extends State<StockScreen> {
             ],
           ),
         ),
-        ...product.variants!.map((variant) => _buildVariantRow(variant)).toList(),
+        ...product.variants!.map((variant) => _buildVariantRow(variant, product.id)).toList(),
       ],
     );
   }
 
-  Widget _buildVariantRow(ProductVariant variant) {
+  Widget _buildVariantRow(ProductVariant variant, String productId) {
     final TextEditingController stockController = TextEditingController(text: variant.stockQuantity.toString());
     
     return Padding(
@@ -416,7 +562,7 @@ class _StockScreenState extends State<StockScreen> {
                   onPressed: () {
                     final newStock = int.tryParse(stockController.text);
                     if (newStock != null) {
-                      _updateVariantStock(variant.id, newStock);
+                      _updateVariantStock(productId, variant.id, newStock);
                     }
                   },
                   icon: const Icon(LucideIcons.save, size: 18, color: Colors.green),

@@ -1,0 +1,85 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class UserProvider extends ChangeNotifier {
+  String? _userId;
+  String? _role; // 'super_admin', 'store_admin', 'editor'
+  String? _assignedStoreId;
+  String? _email;
+  String? _fullName;
+
+  bool _isLoading = true;
+
+  // Getters
+  String? get userId => _userId;
+  String? get role => _role;
+  String? get assignedStoreId => _assignedStoreId;
+  String? get email => _email;
+  String? get fullName => _fullName;
+  bool get isLoading => _isLoading;
+
+  bool get isSuperAdmin => _role == 'super_admin';
+  bool get isStoreAdmin => _role == 'store_admin';
+  
+  // Checks if user is HQ Staff (Has role but NO specific store assigned = Sees All)
+  bool get isHQStaff => (_role == 'store_admin' || _role == 'editor') && _assignedStoreId == null;
+
+  UserProvider() {
+    _init();
+  }
+
+  Future<void> _init() async {
+    final session = Supabase.instance.client.auth.currentSession;
+    if (session != null) {
+      await loadProfile(session.user.id);
+    } else {
+      _isLoading = false;
+      notifyListeners();
+    }
+
+    // Listen to Auth Changes
+    Supabase.instance.client.auth.onAuthStateChange.listen((data) {
+      if (data.event == AuthChangeEvent.signedIn && data.session != null) {
+        loadProfile(data.session!.user.id);
+      } else if (data.event == AuthChangeEvent.signedOut) {
+        _clearProfile();
+      }
+    });
+  }
+
+  Future<void> loadProfile(String uid) async {
+    try {
+      _isLoading = true;
+      notifyListeners();
+
+      final response = await Supabase.instance.client
+          .from('profiles')
+          .select('id, email, full_name, role, assigned_store_id')
+          .eq('id', uid)
+          .maybeSingle();
+
+      if (response != null) {
+        _userId = response['id'];
+        _email = response['email']; // Often null in profiles if not synced, fallback to auth
+        _fullName = response['full_name'];
+        _role = response['role'] ?? 'editor'; // Default to editor if null
+        _assignedStoreId = response['assigned_store_id'];
+      }
+    } catch (e) {
+      debugPrint('Error loading profile: $e');
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  void _clearProfile() {
+    _userId = null;
+    _role = null;
+    _assignedStoreId = null;
+    _email = null;
+    _fullName = null;
+    _isLoading = false;
+    notifyListeners();
+  }
+}

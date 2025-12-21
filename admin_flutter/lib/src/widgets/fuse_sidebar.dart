@@ -5,6 +5,7 @@ import '../providers/badge_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:provider/provider.dart';
 import '../theme/theme_provider.dart';
+import '../providers/user_provider.dart';
 
 
 class FuseSidebar extends StatelessWidget {
@@ -21,10 +22,10 @@ class FuseSidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = Supabase.instance.client.auth.currentUser;
-    final email = user?.email ?? 'admin@hlwlikit.com';
-    final name = user?.userMetadata?['first_name'] ?? email.split('@').first;
-
+    final userProvider = Provider.of<UserProvider>(context);
+    final name = userProvider.fullName ?? userProvider.email?.split('@').first ?? 'Admin';
+    final email = userProvider.email ?? 'Loading...';
+    final roleLabel = userProvider.isSuperAdmin ? 'Super Admin' : (userProvider.isStoreAdmin ? 'Mağaza Yöneticisi' : 'Personel');
 
     return Container(
       width: 280,
@@ -38,14 +39,14 @@ class FuseSidebar extends StatelessWidget {
               children: [
                 // Avatar
                 Container(
-                  width: 64, // Smaller avatar 
+                  width: 64, 
                   height: 64,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppColors.primary, // Flat primary color
+                    color: userProvider.isSuperAdmin ? Colors.purpleAccent : AppColors.primary, 
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.primary.withOpacity(0.2),
+                        color: (userProvider.isSuperAdmin ? Colors.purpleAccent : AppColors.primary).withOpacity(0.2),
                         blurRadius: 12,
                         offset: const Offset(0, 4),
                       ),
@@ -53,7 +54,7 @@ class FuseSidebar extends StatelessWidget {
                   ),
                   child: Center(
                     child: Text(
-                      name[0].toUpperCase(),
+                      name.isNotEmpty ? name[0].toUpperCase() : 'A',
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 24,
@@ -65,6 +66,7 @@ class FuseSidebar extends StatelessWidget {
                 const SizedBox(height: 16),
                 Text(
                   name,
+                  textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 16,
@@ -73,10 +75,19 @@ class FuseSidebar extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
+                  roleLabel, // Show Role
+                  style: TextStyle(
+                    color: AppColors.primary.withOpacity(0.8),
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                Text(
                   email,
                   style: TextStyle(
                     color: Colors.grey.shade400,
-                    fontSize: 12,
+                    fontSize: 11,
                   ),
                 ),
               ],
@@ -92,10 +103,21 @@ class FuseSidebar extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                   // GLOBAL ADMIN Group (Super Admin Only)
+                  // TODO: Implement Stores Screen (Index 17)
+                  if (userProvider.isSuperAdmin)
+                    _buildMenuGroup(context, 'PLATFORM', [
+                      _MenuItem(17, 'Mağazalar', LucideIcons.store),
+                    ]),
+
+                  if (userProvider.isSuperAdmin)
+                     const SizedBox(height: 24),
+
                   // DASHBOARDS Group
                   _buildMenuGroup(context, 'YÖNETİM', [
                     _MenuItem(0, 'Genel Bakış', LucideIcons.layoutDashboard),
-                    _MenuItem(1, 'Analitik', LucideIcons.barChart3),
+                    if (userProvider.isSuperAdmin) 
+                      _MenuItem(1, 'Analitik', LucideIcons.barChart3),
                   ]),
 
                   const SizedBox(height: 24),
@@ -118,8 +140,8 @@ class FuseSidebar extends StatelessWidget {
                   // SETTINGS Group
                   _buildMenuGroup(context, 'AYARLAR', [
                     _MenuItem(6, 'Mağaza Ayarları', LucideIcons.store),
-                    _MenuItem(12, 'Ödeme Ayarları', LucideIcons.creditCard),
-                    _MenuItem(14, 'Kargo Ayarları', LucideIcons.truck),
+                    if (userProvider.isSuperAdmin) _MenuItem(12, 'Ödeme Yöntemleri', LucideIcons.creditCard),
+                    if (userProvider.isSuperAdmin) _MenuItem(14, 'Kargo Firmaları', LucideIcons.truck),
                     _MenuItem(7, 'Kullanıcılar', LucideIcons.userCog),
                     _MenuItem(8, 'Bildirimler', LucideIcons.bell),
                   ]),

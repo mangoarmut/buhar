@@ -8,6 +8,7 @@ import 'src/screens/fuse_dashboard.dart';
 import 'src/screens/login_screen.dart';
 import 'src/theme/theme_provider.dart';
 import 'src/providers/badge_provider.dart';
+import 'src/providers/user_provider.dart';
 
 import 'dart:ui';
 
@@ -50,6 +51,7 @@ void main() async {
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => BadgeProvider()..loadCounts()),
+        ChangeNotifierProvider(create: (_) => UserProvider()), // RBAC State
         Provider<String>(create: (_) => apiBaseUrl), // Make API URL available
       ],
       child: const MyApp(),
