@@ -27,4 +27,5 @@ _archive_backend/
 
 # Supabase
 supabase/functions/
+supabase_data/
 # keep supabase/migrations/ if any
