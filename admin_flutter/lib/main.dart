@@ -28,11 +28,6 @@ void main() async {
 
   debugPrint('Initializing Supabase...');
   
-  await Supabase.initialize(
-    url: supabaseUrl,
-    anonKey: supabaseKey,
-  );
-
   // Catch Flutter framework errors
   FlutterError.onError = (FlutterErrorDetails details) {
     FlutterError.presentError(details);
@@ -45,6 +40,33 @@ void main() async {
     debugPrint(stack.toString());
     return true;
   };
+
+  if (supabaseUrl.isEmpty || supabaseKey.isEmpty) {
+    debugPrint('⚠️ Missing SUPABASE_URL. Please run with ./run_local.sh');
+    throw Exception('Missing SUPABASE_URL. Run with ./run_local.sh');
+  }
+
+  debugPrint('Initializing Supabase with URL: ${supabaseUrl.length > 10 ? supabaseUrl.substring(0, 10) : supabaseUrl}...');
+  
+  try {
+    await Supabase.initialize(
+      url: supabaseUrl,
+      anonKey: supabaseKey,
+    );
+    debugPrint('Supabase Initialized Successfully');
+  } catch (e, stack) {
+    debugPrint('❌ Supabase Init Failed: $e');
+    debugPrint(stack.toString());
+    // Show a simple error screen if init fails
+    runApp(MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Text('Supabase Init Failed:\n$e', textAlign: TextAlign.center, style: const TextStyle(color: Colors.red)),
+        ),
+      ),
+    ));
+    return;
+  }
 
   runApp(
     MultiProvider(
