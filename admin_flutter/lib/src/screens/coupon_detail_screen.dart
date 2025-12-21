@@ -3,6 +3,9 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../models/coupon.dart';
 import '../repositories/coupon_repository.dart';
 import '../theme/theme_provider.dart';
+import 'package:provider/provider.dart';
+import '../providers/user_provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'; // For store query
 
 class CouponDetailScreen extends StatefulWidget {
   final Coupon? coupon;
@@ -29,6 +32,9 @@ class _CouponDetailScreenState extends State<CouponDetailScreen> {
   DateTime? _endDate;
   bool _isSaving = false;
 
+  String? _selectedStoreId;
+  List<Map<String, dynamic>> _stores = [];
+
   @override
   void initState() {
     super.initState();
@@ -42,8 +48,29 @@ class _CouponDetailScreenState extends State<CouponDetailScreen> {
       _isActive = widget.coupon!.isActive;
       _startDate = widget.coupon!.startDate;
       _endDate = widget.coupon!.endDate;
+      _selectedStoreId = widget.coupon!.storeId;
     } else {
       _startDate = DateTime.now();
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+       final userProvider = Provider.of<UserProvider>(context, listen: false);
+       if (userProvider.isSuperAdmin) {
+         _loadStores();
+       }
+    });
+  }
+
+  Future<void> _loadStores() async {
+    try {
+      final response = await Supabase.instance.client.from('stores').select('id, name').order('name');
+      if (mounted) {
+        setState(() {
+          _stores = List<Map<String, dynamic>>.from(response);
+        });
+      }
+    } catch (e) {
+      // Handle error
     }
   }
 
@@ -62,13 +89,16 @@ class _CouponDetailScreenState extends State<CouponDetailScreen> {
     setState(() => _isSaving = true);
     
     try {
+      final userProvider = Provider.of<UserProvider>(context, listen: false);
+      String? storeId;
+      if (userProvider.isSuperAdmin) {
+        storeId = _selectedStoreId;
+      } else {
+        storeId = userProvider.assignedStoreId;
+      }
+
       final coupon = Coupon(
-        id: widget.coupon?.id ?? '', // ID handled by DB for insert, but model requires it non-null. 
-                                    // Actually for upsert we usually omit ID on insert. 
-                                    // Let's assume repo handles it or we send a dummy ID for insert if using toMap properly.
-                                    // Supabase insert ignores ID if not generated? No, we need to handle this.
-                                    // Let's fix Model/Repo slightly or just rely on repo behavior.
-                                    // Actually model has 'id' as required. For creates, we can pass empty string if repo excludes it on insert.
+        id: widget.coupon?.id ?? '', 
         code: _codeCtrl.text.toUpperCase(),
         discountType: _discountType,
         discountValue: double.parse(_valueCtrl.text),
@@ -77,6 +107,7 @@ class _CouponDetailScreenState extends State<CouponDetailScreen> {
         endDate: _endDate,
         usageLimit: int.tryParse(_usageLimitCtrl.text),
         isActive: _isActive,
+        storeId: storeId,
       );
 
       if (widget.coupon == null) {
@@ -235,6 +266,45 @@ class _CouponDetailScreenState extends State<CouponDetailScreen> {
                             ],
                           ),
                         ),
+                      ),
+                      const SizedBox(height: 24),
+                      
+                      // Store Selector (Super Admin)
+                      Consumer<UserProvider>(
+                        builder: (context, user, child) {
+                          if (!user.isSuperAdmin) return const SizedBox.shrink();
+                          return Column(
+                            children: [
+                              Card(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(24),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text('Mağaza', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                                      const SizedBox(height: 16),
+                                      DropdownButtonFormField<String?>(
+                                        value: _selectedStoreId,
+                                        isExpanded: true,
+                                        decoration: const InputDecoration(
+                                          border: OutlineInputBorder(),
+                                          helperText: 'Boş bırakılırsa tüm mağazalarda geçerli (Global)',
+                                          helperMaxLines: 2,
+                                        ),
+                                        items: [
+                                          const DropdownMenuItem(value: null, child: Text('Tüm Mağazalar (Global)')),
+                                          ..._stores.map((s) => DropdownMenuItem(value: s['id'] as String, child: Text(s['name']))),
+                                        ],
+                                        onChanged: (v) => setState(() => _selectedStoreId = v),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 24),
+                            ],
+                          );
+                        },
                       ),
                       const SizedBox(height: 24),
                       Card(

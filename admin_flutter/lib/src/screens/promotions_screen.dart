@@ -3,7 +3,16 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
+import '../repositories/repositories.dart';
 import '../theme/theme_provider.dart';
+import 'package:provider/provider.dart';
+import '../providers/user_provider.dart';
+import '../models/warehouse.dart'; // Determine if we use Warehouse model for stores or create new Store model? Usually 'stores' table maps to Warehouse or separate? 
+// Actually 'stores' table exists. We might need a Store model or just Map.
+// Let's assume we can fetch stores via WarehouseRepository if it maps, OR just use generic Supabase query.
+// 'stores' table -> 'warehouses' table?
+// Migration 2737 added store_id REFERENCES stores(id).
+// So we need to fetch from 'stores'.
 
 class PromotionsScreen extends StatefulWidget {
   const PromotionsScreen({super.key});
@@ -252,6 +261,9 @@ class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
   late TextEditingController _spendingAmountCtrl;
   late TextEditingController _spendingDiscountCtrl;
 
+  String? _selectedStoreId; // null = Global
+  List<Map<String, dynamic>> _stores = [];
+  bool _isLoadingStores = false;
 
   bool _isSaving = false;
 
@@ -262,6 +274,7 @@ class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
     _nameCtrl = TextEditingController(text: p?.name);
     _descCtrl = TextEditingController(text: p?.description);
     _selectedType = p?.type ?? 'percentage_discount';
+    _selectedStoreId = p?.storeId;
     
     // Config parsing
     final config = p?.config ?? {};
@@ -271,6 +284,29 @@ class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
     _discountCtrl = TextEditingController(text: config['discount_percent']?.toString() ?? '10');
     _spendingAmountCtrl = TextEditingController(text: config['amount']?.toString() ?? '1000');
     _spendingDiscountCtrl = TextEditingController(text: config['discount_amount']?.toString() ?? '100');
+
+    // Load stores if Super Admin
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+       final userProvider = Provider.of<UserProvider>(context, listen: false);
+       if (userProvider.isSuperAdmin) {
+         _loadStores();
+       }
+    });
+  }
+
+  Future<void> _loadStores() async {
+    setState(() => _isLoadingStores = true);
+    try {
+      final response = await Supabase.instance.client.from('stores').select('id, name').order('name');
+      if (mounted) {
+        setState(() {
+          _stores = List<Map<String, dynamic>>.from(response);
+          _isLoadingStores = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _isLoadingStores = false);
+    }
   }
 
   Future<void> _save() async {
@@ -302,12 +338,24 @@ class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
         };
       }
 
+      final userProvider = Provider.of<UserProvider>(context, listen: false);
+      String? storeId;
+      
+      if (userProvider.isSuperAdmin) {
+        // Use selected store from dropdown (to be added)
+        // storeId = _selectedStoreId; 
+        storeId = _selectedStoreId; // We need to define this var and UI
+      } else {
+        storeId = userProvider.assignedStoreId;
+      }
+
       final data = {
         'name': _nameCtrl.text,
         'description': _descCtrl.text,
         'type': _selectedType,
         'config': config,
         'is_active': true,
+        'store_id': storeId,
       };
 
       if (widget.promotion == null) {
@@ -348,6 +396,29 @@ class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
                   decoration: const InputDecoration(labelText: 'Açıklama (Opsiyonel)'),
                 ),
                 const SizedBox(height: 20),
+                
+                 // Store Selector (Super Admin Only)
+                Consumer<UserProvider>(
+                  builder: (context, user, child) {
+                    if (!user.isSuperAdmin) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 20),
+                      child: DropdownButtonFormField<String?>(
+                        value: _selectedStoreId,
+                        decoration: const InputDecoration(
+                          labelText: 'Geçerli Mağaza', 
+                          helperText: 'Seçilmezse tüm mağazalarda geçerli olur (Global Kampanya)',
+                        ),
+                        items: [
+                          const DropdownMenuItem(value: null, child: Text('Tüm Mağazalar (Global)')),
+                          ..._stores.map((s) => DropdownMenuItem(value: s['id'] as String, child: Text(s['name']))),
+                        ],
+                        onChanged: (v) => setState(() => _selectedStoreId = v),
+                      ),
+                    );
+                  },
+                ),
+
                 DropdownButtonFormField<String>(
                   value: _selectedType,
                   decoration: const InputDecoration(labelText: 'Kampanya Tipi'),

@@ -9,6 +9,7 @@ class Promotion {
   final DateTime? endDate;
   final bool isActive;
   final DateTime createdAt;
+  final String? storeId;
 
   Promotion({
     required this.id,
@@ -20,6 +21,7 @@ class Promotion {
     this.endDate,
     required this.isActive,
     required this.createdAt,
+    this.storeId,
   });
 
   factory Promotion.fromJson(Map<String, dynamic> json) {
@@ -33,6 +35,7 @@ class Promotion {
       endDate: json['end_date'] != null ? DateTime.parse(json['end_date']) : null,
       isActive: json['is_active'] ?? true,
       createdAt: DateTime.parse(json['created_at']),
+      storeId: json['store_id'],
     );
   }
 
@@ -46,6 +49,7 @@ class Promotion {
       'start_date': startDate?.toIso8601String(),
       'end_date': endDate?.toIso8601String(),
       'is_active': isActive,
+      'store_id': storeId,
     };
   }
 

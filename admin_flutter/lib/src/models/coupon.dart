@@ -11,6 +11,7 @@ class Coupon {
   final int usageCount;
   final bool isActive;
   final DateTime? createdAt;
+  final String? storeId;
 
   Coupon({
     required this.id,
@@ -24,6 +25,7 @@ class Coupon {
     this.usageCount = 0,
     this.isActive = true,
     this.createdAt,
+    this.storeId,
   });
 
   factory Coupon.fromJson(Map<String, dynamic> json) {
@@ -39,6 +41,7 @@ class Coupon {
       usageCount: json['usage_count'] ?? 0,
       isActive: json['is_active'] ?? true,
       createdAt: json['created_at'] != null ? DateTime.parse(json['created_at']) : null,
+      storeId: json['store_id'],
     );
   }
 
@@ -52,6 +55,7 @@ class Coupon {
       'end_date': endDate?.toIso8601String(),
       'usage_limit': usageLimit,
       'is_active': isActive,
+      'store_id': storeId,
     };
   }
 
@@ -64,6 +68,7 @@ class Coupon {
     DateTime? endDate,
     int? usageLimit,
     bool? isActive,
+    String? storeId,
   }) {
     return Coupon(
       id: id,
@@ -77,6 +82,7 @@ class Coupon {
       usageCount: usageCount,
       isActive: isActive ?? this.isActive,
       createdAt: createdAt,
+      storeId: storeId ?? this.storeId,
     );
   }
 }
