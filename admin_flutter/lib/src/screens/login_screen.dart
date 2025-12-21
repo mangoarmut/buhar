@@ -28,6 +28,8 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
       if (response.user != null) {
+        if (!mounted) return;
+        
         // Check if user has admin role
         final profile = await Supabase.instance.client
             .from('profiles')
@@ -35,26 +37,38 @@ class _LoginScreenState extends State<LoginScreen> {
             .eq('id', response.user!.id)
             .single();
 
+        if (!mounted) return;
+
         final role = profile['role'] as String?;
-        if (role == 'super_admin' || role == 'admin' || role == 'editor') {
+        if (role == 'super_admin' || role == 'admin' || role == 'store_admin' || role == 'editor') {
+          // Navigator.of(context).pushReplacementNamed('/dashboard'); 
+          // Use pushNamedAndRemoveUntil to clear stack, but AuthGate should handle this.
+          // Since we use AuthGate, we can just let stream update or push.
+          // For now, let's just properly wait and push.
           if (mounted) {
-            Navigator.of(context).pushReplacementNamed('/dashboard');
+             Navigator.of(context).pushReplacementNamed('/dashboard');
           }
         } else {
           await Supabase.instance.client.auth.signOut();
-          setState(() {
-            _errorMessage = 'Bu panele erişim yetkiniz bulunmuyor.';
-          });
+          if (mounted) {
+             setState(() {
+               _errorMessage = 'Bu panele erişim yetkiniz bulunmuyor.';
+             });
+          }
         }
       }
     } on AuthException catch (e) {
-      setState(() {
-        _errorMessage = e.message;
-      });
+      if (mounted) {
+        setState(() {
+          _errorMessage = e.message;
+        });
+      }
     } catch (e) {
-      setState(() {
-        _errorMessage = 'Bir hata oluştu. Lütfen tekrar deneyin.';
-      });
+      if (mounted) {
+        setState(() {
+          _errorMessage = 'Bir hata oluştu. Lütfen tekrar deneyin.';
+        });
+      }
     } finally {
       if (mounted) {
         setState(() {

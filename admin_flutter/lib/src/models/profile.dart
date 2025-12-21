@@ -5,6 +5,7 @@ class Profile {
   final String? lastName;
   final String? avatarUrl;
   final String role;
+  final String? assignedStoreId;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -15,6 +16,7 @@ class Profile {
     this.lastName,
     this.avatarUrl,
     required this.role,
+    this.assignedStoreId,
     this.createdAt,
     this.updatedAt,
   });
@@ -27,6 +29,7 @@ class Profile {
       lastName: json['last_name'] as String?,
       avatarUrl: json['avatar_url'] as String?,
       role: json['role'] as String? ?? 'editor',
+      assignedStoreId: json['assigned_store_id'] as String?,
       createdAt: json['created_at'] != null 
           ? DateTime.parse(json['created_at'] as String) 
           : null,
@@ -44,6 +47,7 @@ class Profile {
       'last_name': lastName,
       'avatar_url': avatarUrl,
       'role': role,
+      'assigned_store_id': assignedStoreId,
     };
   }
 

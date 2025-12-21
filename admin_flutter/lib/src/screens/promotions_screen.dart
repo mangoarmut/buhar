@@ -7,6 +7,7 @@ import '../repositories/repositories.dart';
 import '../theme/theme_provider.dart';
 import 'package:provider/provider.dart';
 import '../providers/user_provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/warehouse.dart'; // Determine if we use Warehouse model for stores or create new Store model? Usually 'stores' table maps to Warehouse or separate? 
 // Actually 'stores' table exists. We might need a Store model or just Map.
 // Let's assume we can fetch stores via WarehouseRepository if it maps, OR just use generic Supabase query.

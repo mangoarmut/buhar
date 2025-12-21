@@ -67,7 +67,7 @@ export interface Customer {
 export interface Coupon {
   id: string
   code: string
-  type: "percentage" | "fixed"
+  type: string // "percentage" | "fixed" | "buy_x_get_y" | "spending_goal" | "app_download_bonus"
   value: number
   minOrderAmount: number
   maxUses: number
@@ -75,4 +75,5 @@ export interface Coupon {
   validFrom: string
   validUntil: string
   isActive: boolean
+  config?: any // For complex rules like buy_x_get_y
 }

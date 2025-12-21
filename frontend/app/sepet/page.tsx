@@ -15,9 +15,15 @@ import { Separator } from "@/components/ui/separator"
 import { Minus, Plus, Trash2, ShoppingBag, ArrowLeft, CreditCard, Truck } from "lucide-react"
 
 export default function CartPage() {
-  const { items, removeItem, updateQuantity, totalPrice, clearCart } = useCart()
+  const { items, removeItem, updateQuantity, subtotal, discountAmount, totalPrice, clearCart, coupon, applyCoupon, removeCoupon } = useCart()
   const { settings } = useStoreSettings()
   const [user, setUser] = useState<any>(null)
+
+  // Coupon UI State
+  const [couponCode, setCouponCode] = useState("")
+  const [couponLoading, setCouponLoading] = useState(false)
+  const [couponError, setCouponError] = useState("")
+  const [couponSuccess, setCouponSuccess] = useState("")
 
   useEffect(() => {
     const supabase = createClient()
@@ -25,6 +31,22 @@ export default function CartPage() {
       setUser(data.user)
     })
   }, [])
+
+  const handleApplyCoupon = async () => {
+    if (!couponCode) return
+    setCouponLoading(true)
+    setCouponError("")
+    setCouponSuccess("")
+
+    const res = await applyCoupon(couponCode)
+    if (res.success) {
+      setCouponSuccess("Kupon uygulandı!")
+      setCouponCode("") // clear input
+    } else {
+      setCouponError(res.error || "Hata oluştu")
+    }
+    setCouponLoading(false)
+  }
 
   if (items.length === 0) {
     return (
@@ -158,10 +180,33 @@ export default function CartPage() {
 
                 {/* Coupon Code */}
                 <div className="mb-4">
-                  <div className="flex gap-2">
-                    <Input placeholder="Kupon Kodu" className="bg-secondary border-border" />
-                    <Button variant="outline">Uygula</Button>
-                  </div>
+                  {coupon ? (
+                    <div className="bg-green-50 border border-green-200 rounded-md p-3 flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-bold text-green-800">{coupon.code}</p>
+                        <p className="text-xs text-green-600">Kupon uygulandı</p>
+                      </div>
+                      <Button variant="ghost" size="sm" onClick={removeCoupon} className="text-red-500 hover:text-red-700 h-auto p-1">
+                        Kaldır
+                      </Button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex gap-2">
+                        <Input
+                          placeholder="Kupon Kodu"
+                          className="bg-secondary border-border"
+                          value={couponCode}
+                          onChange={(e) => setCouponCode(e.target.value)}
+                        />
+                        <Button variant="outline" onClick={handleApplyCoupon} disabled={couponLoading}>
+                          {couponLoading ? "..." : "Uygula"}
+                        </Button>
+                      </div>
+                      {couponError && <p className="text-xs text-red-500 mt-2">{couponError}</p>}
+                      {couponSuccess && <p className="text-xs text-green-500 mt-2">{couponSuccess}</p>}
+                    </>
+                  )}
                 </div>
 
                 <Separator className="my-4" />
@@ -170,8 +215,16 @@ export default function CartPage() {
                 <div className="space-y-3">
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Ara Toplam</span>
-                    <span className="text-foreground">{totalPrice.toFixed(2)} TL</span>
+                    <span className="text-foreground">{subtotal.toFixed(2)} TL</span>
                   </div>
+
+                  {discountAmount > 0 && (
+                    <div className="flex justify-between text-sm text-green-600 font-medium">
+                      <span>İndirim ({coupon?.code})</span>
+                      <span>-{discountAmount.toFixed(2)} TL</span>
+                    </div>
+                  )}
+
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Kargo</span>
                     <span className={shippingCost === 0 ? "text-green-500" : "text-foreground"}>

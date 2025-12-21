@@ -4,6 +4,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../theme/theme_provider.dart';
 import 'dart:ui';
 import '../repositories/order_repository.dart';
+import '../repositories/user_repository.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -14,8 +15,13 @@ class AnalyticsScreen extends StatefulWidget {
 
 class _AnalyticsScreenState extends State<AnalyticsScreen> {
   final _orderRepo = OrderRepository();
+  final _userRepo = UserRepository();
+  
   bool _isLoading = true;
+  int _selectedDays = 7;
+  
   List<Map<String, dynamic>> _dailySales = [];
+  List<Map<String, dynamic>> _dailyRegistrations = [];
   Map<String, int> _statusCounts = {};
   List<Map<String, dynamic>> _topProducts = [];
 
@@ -26,14 +32,17 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   }
 
   Future<void> load() async {
+    setState(() => _isLoading = true);
     try {
-      final dailySales = await _orderRepo.getDailySales(days: 7);
+      final dailySales = await _orderRepo.getDailySales(days: _selectedDays);
+      final dailyRegistrations = await _userRepo.getDailyRegistrations(days: _selectedDays);
       final statusCounts = await _orderRepo.getStatusCounts();
       final topProducts = await _orderRepo.getTopSellingProducts();
       
       if (mounted) {
         setState(() {
           _dailySales = dailySales;
+          _dailyRegistrations = dailyRegistrations;
           _statusCounts = statusCounts;
           _topProducts = topProducts;
           _isLoading = false;
@@ -44,6 +53,31 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  void _exportData() {
+    // Simple CSV generation for demonstration
+    final buffer = StringBuffer();
+    buffer.writeln('Date,Revenue,New Users');
+    
+    // A simple join assuming dates match (which they should as we generate comprehensive list)
+    for (var i = 0; i < _dailySales.length; i++) {
+       final sale = _dailySales[i];
+       // Find matching registration entry if any
+       final reg = _dailyRegistrations.firstWhere((e) => e['date'] == sale['date'], orElse: () => {'count': 0});
+       buffer.writeln('${sale['date']},${sale['total']},${reg['count']}');
+    }
+    
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('CSV Verisi'),
+        content: SelectableText(buffer.toString()),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Kapat')),
+        ],
+      ),
+    );
   }
 
   @override
@@ -63,12 +97,18 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           LayoutBuilder(
             builder: (context, constraints) {
               if (constraints.maxWidth > 1100) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                return Column(
                   children: [
-                    Expanded(flex: 2, child: _buildRevenueChart()),
-                    const SizedBox(width: 24),
-                    Expanded(flex: 1, child: _buildStatusDistribution()),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(flex: 2, child: _buildRevenueChart()),
+                        const SizedBox(width: 24),
+                        Expanded(flex: 1, child: _buildStatusDistribution()),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    _buildUserGrowthChart(),
                   ],
                 );
               } else {
@@ -77,6 +117,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     _buildRevenueChart(),
                     const SizedBox(height: 24),
                     _buildStatusDistribution(),
+                    const SizedBox(height: 24),
+                    _buildUserGrowthChart(),
                   ],
                 );
               }
@@ -117,20 +159,51 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             ),
           ],
         ),
-        ElevatedButton.icon(
-          onPressed: load,
-          icon: const Icon(LucideIcons.refreshCw, size: 18),
-          label: const Text('Yenile'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Theme.of(context).cardTheme.color,
-            foregroundColor: Theme.of(context).textTheme.bodyMedium?.color,
-            elevation: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: Theme.of(context).dividerColor),
+        Row(
+          children: [
+            // Date Filter
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardTheme.color,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Theme.of(context).dividerColor),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<int>(
+                  value: _selectedDays,
+                  items: const [
+                    DropdownMenuItem(value: 7, child: Text('Son 7 Gün')),
+                    DropdownMenuItem(value: 30, child: Text('Son 30 Gün')),
+                    DropdownMenuItem(value: 90, child: Text('Son 3 Ay')),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) {
+                      setState(() => _selectedDays = val);
+                      load();
+                    }
+                  },
+                ),
+              ),
             ),
-          ),
+            const SizedBox(width: 16),
+            ElevatedButton.icon(
+              onPressed: _exportData,
+              icon: const Icon(LucideIcons.download, size: 18),
+              label: const Text('Dışa Aktar'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+             const SizedBox(width: 16),
+             IconButton(onPressed: load, icon: const Icon(LucideIcons.refreshCw)),
+          ],
         ),
       ],
     );
@@ -181,14 +254,19 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   }
 
   Widget _buildRevenueChart() {
-    // Generate simple gradient data for the chart
     final List<Color> gradientColors = [
       Colors.blue.shade400,
       Colors.blue.shade600,
     ];
 
+    // Determine interval for X-axis labels to avoid crowding
+    // If 7 days, interval 1. If 30 days, interval 5. If 90 days, interval 15.
+    double interval = 1;
+    if (_selectedDays > 60) interval = 15;
+    else if (_selectedDays > 14) interval = 5;
+
     return _buildCard(
-      title: 'Son 7 Günlük Gelir',
+      title: 'Gelir Grafiği',
       icon: LucideIcons.trendingUp,
       headerColor: Colors.blue,
       child: SizedBox(
@@ -198,7 +276,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             gridData: FlGridData(
               show: true,
               drawVerticalLine: false,
-              horizontalInterval: 1000,
+              horizontalInterval: _getMaxRevenue() / 5, 
               getDrawingHorizontalLine: (value) {
                 return FlLine(
                   color: Colors.grey.withOpacity(0.1),
@@ -214,12 +292,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 sideTitles: SideTitles(
                   showTitles: true,
                   reservedSize: 30,
-                  interval: 1,
+                  interval: interval,
                   getTitlesWidget: (value, meta) {
                     if (value.toInt() >= 0 && value.toInt() < _dailySales.length) {
                       final dateStr = _dailySales[value.toInt()]['date'] as String;
                       final date = DateTime.parse(dateStr);
-                      // Only show every other date if too crowded, logic can be added here
                       return Padding(
                         padding: const EdgeInsets.only(top: 8.0),
                         child: Text(
@@ -239,7 +316,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               leftTitles: AxisTitles(
                 sideTitles: SideTitles(
                   showTitles: true,
-                  interval: 2000, // Adjust based on data scale
+                  interval: _getMaxRevenue() / 5,
                   reservedSize: 42,
                   getTitlesWidget: (value, meta) {
                     if (value == 0) return const Text('');
@@ -268,29 +345,85 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 gradient: LinearGradient(colors: gradientColors),
                 barWidth: 4,
                 isStrokeCapRound: true,
-                dotData: FlDotData(
-                  show: true,
-                  getDotPainter: (spot, percent, barData, index) {
-                    return FlDotCirclePainter(
-                      radius: 4,
-                      color: Colors.white,
-                      strokeWidth: 2,
-                      strokeColor: Colors.blue.shade600,
-                    );
-                  },
-                ),
                 belowBarData: BarAreaData(
                   show: true,
                   gradient: LinearGradient(
-                    colors: gradientColors
-                        .map((color) => color.withOpacity(0.15))
-                        .toList(),
+                    colors: gradientColors.map((color) => color.withOpacity(0.15)).toList(),
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                   ),
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  double _getMaxRevenue() {
+    double max = 0;
+    for (var s in _dailySales) {
+      if (s['total'] > max) max = s['total'];
+    }
+    return max == 0 ? 1000 : max * 1.2; // Add some headroom
+  }
+
+  Widget _buildUserGrowthChart() {
+    final List<Color> gradientColors = [Colors.purple.shade400, Colors.purple.shade600];
+    
+     // Determine interval
+    double interval = 1;
+    if (_selectedDays > 60) interval = 15;
+    else if (_selectedDays > 14) interval = 5;
+
+    return _buildCard(
+      title: 'Kullanıcı Büyümesi (Yeni Üyeler)',
+      icon: LucideIcons.users,
+      headerColor: Colors.purple,
+      child: SizedBox(
+        height: 300,
+        child: BarChart(
+          BarChartData(
+            barGroups: _dailyRegistrations.asMap().entries.map((e) {
+              return BarChartGroupData(
+                x: e.key,
+                barRods: [
+                  BarChartRodData(
+                    toY: (e.value['count'] as int).toDouble(),
+                    color: Colors.purple.shade400,
+                    width: _selectedDays > 30 ? 4 : 12,
+                    borderRadius: BorderRadius.circular(4),
+                  )
+                ]
+              );
+            }).toList(),
+            gridData: FlGridData(show: false),
+            titlesData: FlTitlesData(
+              leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 30)),
+              rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+              topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+              bottomTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  interval: interval,
+                  getTitlesWidget: (value, meta) {
+                     if (value.toInt() >= 0 && value.toInt() < _dailyRegistrations.length) {
+                      final dateStr = _dailyRegistrations[value.toInt()]['date'] as String;
+                      final date = DateTime.parse(dateStr);
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 8.0),
+                        child: Text(
+                          '${date.day}/${date.month}',
+                          style: TextStyle(color: Colors.grey.shade500, fontSize: 10),
+                        ),
+                      );
+                    }
+                    return const Text('');
+                  },
+                ),
+              ),
+            ),
           ),
         ),
       ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../repositories/repositories.dart';
 import '../models/models.dart';
 
@@ -25,6 +26,7 @@ class _UsersScreenState extends State<UsersScreen> {
     super.initState();
     _loadUsers();
     _loadRoleCounts();
+    _loadStores();
   }
 
   @override
@@ -59,14 +61,40 @@ class _UsersScreenState extends State<UsersScreen> {
     setState(() => _roleCounts = counts);
   }
 
-  Future<void> _updateUserRole(String userId, String newRole) async {
+  // ... inside _UsersScreenState
+  List<Map<String, dynamic>> _stores = [];
+
+  // Duplicate initState removed.
+
+
+  Future<void> _loadStores() async {
     try {
-      await _userRepo.updateRole(userId, newRole);
+      final response = await Supabase.instance.client
+          .from('stores')
+          .select('id, name')
+          .order('name');
+      setState(() {
+        _stores = List<Map<String, dynamic>>.from(response);
+      });
+    } catch (e) {
+      debugPrint('Error loading stores: $e');
+    }
+  }
+
+  // ... dispose ...
+
+  // ... _loadUsers ...
+
+  // ... _loadRoleCounts ...
+
+  Future<void> _updateUserRole(String userId, String newRole, [String? storeId]) async {
+    try {
+      await _userRepo.updateRole(userId, newRole, storeId: storeId);
       _loadUsers();
       _loadRoleCounts();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Rol güncellendi'), backgroundColor: Colors.green),
+          const SnackBar(content: Text('Rol ve Mağaza güncellendi'), backgroundColor: Colors.green),
         );
       }
     } catch (e) {
@@ -339,64 +367,127 @@ class _UsersScreenState extends State<UsersScreen> {
 
   void _showRoleChangeDialog(Profile user) {
     String selectedRole = user.role;
-    
+    String? selectedStoreId = user.assignedStoreId;
+
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Row(
-            children: [
-              const Icon(LucideIcons.userCog),
-              const SizedBox(width: 12),
-              Text('Rol Değiştir'),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('${user.fullName} için yeni rol seçin:',
-                  style: TextStyle(color: Colors.grey.shade600)),
-              const SizedBox(height: 16),
-              ...['super_admin', 'store_admin', 'editor', 'support'].map((role) {
-                return RadioListTile<String>(
-                  title: Row(
-                    children: [
-                      Icon(_getRoleIcon(role), size: 18, color: _getRoleColor(role)),
-                      const SizedBox(width: 12),
-                      Text(_getRoleLabel(role)),
-                    ],
-                  ),
-                  value: role,
-                  groupValue: selectedRole,
-                  activeColor: _getRoleColor(role),
-                  onChanged: (value) {
-                    setDialogState(() => selectedRole = value!);
-                  },
-                );
-              }),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('İptal'),
+        builder: (context, setDialogState) {
+          // If switching to Super Admin, clear store.
+          if (selectedRole == 'super_admin') {
+            selectedStoreId = null;
+          }
+
+          return AlertDialog(
+            title: Row(
+              children: [
+                const Icon(LucideIcons.userCog),
+                const SizedBox(width: 12),
+                const Text('Rol ve Mağaza'),
+              ],
             ),
-            ElevatedButton(
-              onPressed: selectedRole != user.role
-                  ? () {
-                      Navigator.pop(context);
-                      _updateUserRole(user.id, selectedRole);
-                    }
-                  : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.blue,
-                foregroundColor: Colors.white,
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${user.fullName} için yeni rol seçin:',
+                      style: TextStyle(color: Colors.grey.shade600)),
+                  const SizedBox(height: 16),
+                  ...['super_admin', 'store_admin', 'editor', 'support'].map((role) {
+                    return RadioListTile<String>(
+                      title: Row(
+                        children: [
+                          Icon(_getRoleIcon(role), size: 18, color: _getRoleColor(role)),
+                          const SizedBox(width: 12),
+                          Text(_getRoleLabel(role)),
+                        ],
+                      ),
+                      value: role,
+                      groupValue: selectedRole,
+                      activeColor: _getRoleColor(role),
+                      onChanged: (value) {
+                        setDialogState(() {
+                          selectedRole = value!;
+                          // If moving away from multi-tenant roles, clear store
+                          if (selectedRole == 'super_admin' || selectedRole == 'support') {
+                             selectedStoreId = null;
+                          } else if (selectedStoreId == null && _stores.isNotEmpty) {
+                             // Auto-pick first store if entering multi-tenant role? Optional.
+                             // Better to force user to pick.
+                          }
+                        });
+                      },
+                    );
+                  }),
+                  
+                  if (selectedRole == 'store_admin' || selectedRole == 'editor') ...[
+                    const Divider(),
+                    const Text('Mağaza Ataması', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    if (_stores.isEmpty)
+                      const Text('Hiç mağaza bulunamadı.', style: TextStyle(color: Colors.red))
+                    else
+                      DropdownButtonFormField<String>(
+                        value: selectedStoreId,
+                        decoration: const InputDecoration(
+                          border: OutlineInputBorder(),
+                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          labelText: 'Mağaza Seçin',
+                        ),
+                        items: _stores.map((store) {
+                          return DropdownMenuItem<String>(
+                            value: store['id'],
+                            child: Text(store['name']),
+                          );
+                        }).toList(),
+                        onChanged: (value) {
+                          setDialogState(() {
+                            selectedStoreId = value;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      // Explanation
+                       Text(
+                        selectedRole == 'store_admin' 
+                            ? 'Bu kullanıcı seçilen mağazanın tüm verilerini yönetebilecek.'
+                            : 'Bu kullanıcı sadece seçilen mağazanın verilerini düzenleyebilecek.',
+                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                       ),
+                  ],
+                ],
               ),
-              child: const Text('Kaydet'),
             ),
-          ],
-        ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('İptal'),
+              ),
+              ElevatedButton(
+                onPressed: (selectedRole != user.role || selectedStoreId != user.assignedStoreId)
+                    ? () {
+                        if ((selectedRole == 'store_admin' || selectedRole == 'editor') && selectedStoreId == null) {
+                           // Warn or prevent if store is required? 
+                           // Let's allow null for "floating" editors if design permits, but usually strict requires store.
+                           // For now, let's warn but proceed or maybe prevent?
+                           // Let's prevent.
+                           return; 
+                        }
+                        
+                        Navigator.pop(context);
+                        _updateUserRole(user.id, selectedRole, selectedStoreId);
+                      }
+                    : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.blue,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('Kaydet'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

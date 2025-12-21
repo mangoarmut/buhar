@@ -66,8 +66,9 @@ class UserProvider extends ChangeNotifier {
         _role = response['role'] ?? 'editor'; // Default to editor if null
         _assignedStoreId = response['assigned_store_id'];
       }
-    } catch (e) {
+    } catch (e, stack) {
       debugPrint('Error loading profile: $e');
+      debugPrint(stack.toString());
     } finally {
       _isLoading = false;
       notifyListeners();

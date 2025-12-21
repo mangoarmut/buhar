@@ -38,10 +38,15 @@ class UserRepository {
     return Profile.fromJson(response);
   }
 
-  Future<void> updateRole(String userId, String newRole) async {
+  Future<void> updateRole(String userId, String newRole, {String? storeId}) async {
+    final updates = {
+      'role': newRole,
+      'assigned_store_id': storeId, // Can be null (to clear assignment)
+    };
+    
     await _client
         .from('profiles')
-        .update({'role': newRole})
+        .update(updates)
         .eq('id', userId);
   }
 
@@ -81,5 +86,38 @@ class UserRepository {
     }
     
     return counts;
+  }
+
+  Future<List<Map<String, dynamic>>> getDailyRegistrations({int days = 7}) async {
+    final startDate = DateTime.now().subtract(Duration(days: days));
+    
+    final response = await _client
+        .from('profiles')
+        .select('created_at')
+        .gte('created_at', startDate.toIso8601String())
+        .order('created_at');
+
+    final Map<String, int> dailyCounts = {};
+    
+    // Initialize with 0
+    for (int i = 0; i < days; i++) {
+      final date = DateTime.now().subtract(Duration(days: i));
+      final dateKey = "${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}";
+      dailyCounts[dateKey] = 0;
+    }
+
+    for (final row in response as List) {
+      final createdAt = DateTime.parse(row['created_at']);
+      final dateKey = "${createdAt.year}-${createdAt.month.toString().padLeft(2, '0')}-${createdAt.day.toString().padLeft(2, '0')}";
+      if (dailyCounts.containsKey(dateKey)) {
+        dailyCounts[dateKey] = (dailyCounts[dateKey] ?? 0) + 1;
+      }
+    }
+
+    return dailyCounts.entries.map((e) => {
+      'date': e.key,
+      'count': e.value,
+    }).toList()
+      ..sort((a, b) => (a['date'] as String).compareTo(b['date'] as String));
   }
 }

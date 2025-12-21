@@ -42,6 +42,124 @@ class _StoresScreenState extends State<StoresScreen> {
     }
   }
 
+
+  Future<void> _createStore(String name, String domain, String slug, String themeCode) async {
+    try {
+      await Supabase.instance.client.from('stores').insert({
+        'name': name,
+        'domain': domain,
+        'slug': slug,
+        'theme_code': themeCode,
+      });
+      _fetchStores();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Mağaza oluşturuldu'), backgroundColor: Colors.green),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hata: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _updateStore(String id, String name, String domain, String themeCode) async {
+    try {
+      await Supabase.instance.client.from('stores').update({
+        'name': name,
+        'domain': domain,
+        'theme_code': themeCode,
+      }).eq('id', id);
+      _fetchStores();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Mağaza güncellendi'), backgroundColor: Colors.green),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hata: $e')),
+        );
+      }
+    }
+  }
+
+  void _showStoreDialog({Map<String, dynamic>? store}) {
+    final isEditing = store != null;
+    final nameController = TextEditingController(text: store?['name'] ?? '');
+    final domainController = TextEditingController(text: store?['domain'] ?? '');
+    final slugController = TextEditingController(text: store?['slug'] ?? '');
+    final themeController = TextEditingController(text: store?['theme_code'] ?? 'hlw');
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(isEditing ? 'Mağaza Düzenle' : 'Yeni Mağaza'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameController,
+              decoration: const InputDecoration(labelText: 'Mağaza Adı'),
+              onChanged: (value) {
+                if (!isEditing) {
+                  slugController.text = value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+                }
+              },
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: domainController,
+              decoration: const InputDecoration(labelText: 'Domain (Opsiyonel)'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: slugController,
+              decoration: const InputDecoration(labelText: 'Slug (Benzersiz Kod)'),
+              enabled: !isEditing, // Lock slug on edit for safety
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: themeController,
+              decoration: const InputDecoration(labelText: 'Tema Kodu'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('İptal'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              if (isEditing) {
+                _updateStore(
+                  store['id'],
+                  nameController.text,
+                  domainController.text,
+                  themeController.text,
+                );
+              } else {
+                _createStore(
+                  nameController.text,
+                  domainController.text,
+                  slugController.text,
+                  themeController.text,
+                );
+              }
+            },
+            child: const Text('Kaydet'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
@@ -62,9 +180,7 @@ class _StoresScreenState extends State<StoresScreen> {
                   style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                 ),
                 ElevatedButton.icon(
-                  onPressed: () {
-                    // TODO: Create Store Dialog
-                  },
+                  onPressed: () => _showStoreDialog(),
                   icon: const Icon(LucideIcons.plus),
                   label: const Text('Yeni Mağaza'),
                 ),
@@ -114,7 +230,10 @@ class _StoresScreenState extends State<StoresScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
-                              TextButton(onPressed: () {}, child: const Text('Düzenle')),
+                              TextButton(
+                                onPressed: () => _showStoreDialog(store: store), 
+                                child: const Text('Düzenle'),
+                              ),
                             ],
                           )
                         ],
@@ -130,3 +249,4 @@ class _StoresScreenState extends State<StoresScreen> {
     );
   }
 }
+
