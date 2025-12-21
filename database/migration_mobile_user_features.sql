@@ -20,15 +20,19 @@ CREATE TABLE IF NOT EXISTS user_addresses (
 -- RLS for Addresses
 ALTER TABLE user_addresses ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can view own addresses" ON user_addresses;
 CREATE POLICY "Users can view own addresses" ON user_addresses
   FOR SELECT USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can insert own addresses" ON user_addresses;
 CREATE POLICY "Users can insert own addresses" ON user_addresses
   FOR INSERT WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can update own addresses" ON user_addresses;
 CREATE POLICY "Users can update own addresses" ON user_addresses
   FOR UPDATE USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can delete own addresses" ON user_addresses;
 CREATE POLICY "Users can delete own addresses" ON user_addresses
   FOR DELETE USING (auth.uid() = user_id);
 
@@ -45,9 +49,11 @@ CREATE TABLE IF NOT EXISTS favorites (
 -- RLS for Favorites
 ALTER TABLE favorites ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can view own favorites" ON favorites;
 CREATE POLICY "Users can view own favorites" ON favorites
   FOR SELECT USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can manage own favorites" ON favorites;
 CREATE POLICY "Users can manage own favorites" ON favorites
   FOR ALL USING (auth.uid() = user_id);
 
