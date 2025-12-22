@@ -156,6 +156,10 @@ export default async function RootLayout({
             __html: JSON.stringify(generateWebsiteSchema()),
           }}
         />
+        {/* Google Search Console Verification */}
+        {store?.integrations?.google_search_console_code && (
+          <meta name="google-site-verification" content={store.integrations.google_search_console_code} />
+        )}
       </head>
       <body
         className={`font-sans antialiased`}
@@ -167,6 +171,25 @@ export default async function RootLayout({
           </div>
         </Providers>
         <Analytics />
+        {/* Google Analytics */}
+        {store?.integrations?.google_analytics_id && (
+          <>
+            <script
+              async
+              src={`https://www.googletagmanager.com/gtag/js?id=${store.integrations.google_analytics_id}`}
+            />
+            <script
+              dangerouslySetInnerHTML={{
+                __html: `
+                  window.dataLayer = window.dataLayer || [];
+                  function gtag(){dataLayer.push(arguments);}
+                  gtag('js', new Date());
+                  gtag('config', '${store.integrations.google_analytics_id}');
+                `,
+              }}
+            />
+          </>
+        )}
       </body>
     </html>
   )

@@ -48,6 +48,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _r2BucketNameController = TextEditingController();
   final _r2AccessKeyIdController = TextEditingController();
   final _r2SecretAccessKeyController = TextEditingController();
+  final _googleAnalyticsIdController = TextEditingController();
+  final _googleSearchConsoleController = TextEditingController();
 
   // Legal Policies
   final _policyPrivacyController = TextEditingController();
@@ -140,6 +142,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _r2BucketNameController.dispose();
     _r2AccessKeyIdController.dispose();
     _r2SecretAccessKeyController.dispose();
+    _googleAnalyticsIdController.dispose();
+    _googleSearchConsoleController.dispose();
     _themePrimaryColorController.dispose();
     _themeCategoryTitleController.dispose();
     super.dispose();
@@ -183,6 +187,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _r2BucketNameController.text = store.integrations['r2_bucket_name'] ?? '';
           _r2AccessKeyIdController.text = store.integrations['r2_access_key_id'] ?? '';
           _r2SecretAccessKeyController.text = store.integrations['r2_secret_access_key'] ?? '';
+          _googleAnalyticsIdController.text = store.integrations['google_analytics_id'] ?? '';
+          _googleSearchConsoleController.text = store.integrations['google_search_console_code'] ?? '';
 
           // Legal Policies
           _policyPrivacyController.text = store.policyPrivacy ?? '';
@@ -258,6 +264,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'r2_bucket_name': _r2BucketNameController.text,
         'r2_access_key_id': _r2AccessKeyIdController.text,
         'r2_secret_access_key': _r2SecretAccessKeyController.text,
+        'google_analytics_id': _googleAnalyticsIdController.text,
+        'google_search_console_code': _googleSearchConsoleController.text,
       },
       'theme_config': {
         'colors': {
@@ -684,6 +692,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _buildInput('R2 Public Domain', _r2PublicUrlController, hint: 'https://pub-xxxx.r2.dev'),
                       _buildInput('R2 Access Key ID', _r2AccessKeyIdController, hint: 'Görünür Anahtar'),
                       _SecretInputField(label: 'R2 Secret Access Key', controller: _r2SecretAccessKeyController, hint: 'Gizli Anahtar'),
+                      const Divider(height: 32),
+                      const Text('Google & SEO', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
+                      _buildInput('Google Analytics ID (G-XXXX)', _googleAnalyticsIdController, hint: 'G-XXXXXXXXXX'),
+                      _buildInput('Google Search Console (Doğrulama Kodu)', _googleSearchConsoleController, hint: 'meta tag content değeri'),
                    ]),
                 ],
               ),
