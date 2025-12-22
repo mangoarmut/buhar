@@ -6,6 +6,7 @@ import '../repositories/notification_repository.dart';
 import '../models/notification.dart';
 import '../theme/theme_provider.dart';
 import 'fuse_sidebar.dart';
+import 'header_v2.dart';
 
 class AdminLayout extends StatefulWidget {
   final Widget body;
@@ -126,69 +127,109 @@ class _AdminLayoutState extends State<AdminLayout> {
     }
   }
 
+
+
+  List<Widget> _buildActions(bool isDesktop) {
+    return widget.actions ?? [
+      StreamBuilder(
+        stream: Supabase.instance.client
+            .from('admin_notifications')
+            .stream(primaryKey: ['id'])
+            .eq('is_read', false),
+        builder: (context, snapshot) {
+          final count = snapshot.hasData ? snapshot.data!.length : 0;
+          return Stack(
+            children: [
+               IconButton(icon: const Icon(LucideIcons.bell), onPressed: _showNotifications),
+               if (count > 0)
+                 Positioned(
+                   right: 8,
+                   top: 8,
+                   child: Container(
+                     padding: const EdgeInsets.all(4),
+                     decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                     constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                     child: Text('$count', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+                   ),
+                 ),
+            ],
+          );
+        }
+      ),
+      const SizedBox(width: 8),
+      // Profile Avatar (Visible on both, but differently styled on V2 if needed)
+      PopupMenuButton<String>(
+        onSelected: (value) {
+          if (value == 'logout') _handleLogout(context);
+        },
+        itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+          const PopupMenuItem<String>(
+            value: 'profile',
+            child: Row(
+              children: [
+                Icon(LucideIcons.user, size: 18, color: AppColors.slate500),
+                SizedBox(width: 12),
+                Text('Profilim'),
+              ],
+            ),
+          ),
+          const PopupMenuItem<String>(
+            value: 'settings',
+            child: Row(
+              children: [
+                Icon(LucideIcons.settings, size: 18, color: AppColors.slate500),
+                SizedBox(width: 12),
+                Text('Ayarlar'),
+              ],
+            ),
+          ),
+          const PopupMenuDivider(),
+          const PopupMenuItem<String>(
+            value: 'logout',
+            child: Row(
+              children: [
+                Icon(LucideIcons.logOut, size: 18, color: AppColors.rose),
+                SizedBox(width: 12),
+                Text('Çıkış Yap', style: TextStyle(color: AppColors.rose)),
+              ],
+            ),
+          ),
+        ],
+        child: const CircleAvatar(
+          radius: 16,
+          backgroundColor: AppColors.primary,
+          child: Icon(LucideIcons.user, size: 16, color: Colors.white),
+        ),
+      ),
+      const SizedBox(width: 8),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.of(context).size.width >= 1000;
     
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.title,
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, letterSpacing: 0.5),
-        ),
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        elevation: 0,
-        centerTitle: true,
-        iconTheme: IconThemeData(color: Theme.of(context).textTheme.bodyLarge?.color),
-        automaticallyImplyLeading: false, // Control leading manually
-        leading: !isDesktop
-            ? Builder(
+      appBar: isDesktop 
+          ? null // No AppBar on Desktop (HeaderV2 uses Column)
+          : AppBar(
+              title: Text(
+                widget.title,
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, letterSpacing: 0.5),
+              ),
+              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+              elevation: 0,
+              centerTitle: true,
+              iconTheme: IconThemeData(color: Theme.of(context).textTheme.bodyLarge?.color),
+              automaticallyImplyLeading: false, // Control leading manually
+              leading: Builder(
                 builder: (context) => IconButton(
                   icon: const Icon(LucideIcons.menu, size: 20),
-                  onPressed: () => Scaffold.of(context).openDrawer(), // Use standard drawer on left for Fuse flavor
+                  onPressed: () => Scaffold.of(context).openDrawer(),
                 ),
-              )
-            : null,
-        actions: [
-          ...(widget.actions ?? [
-            StreamBuilder(
-              stream: Supabase.instance.client
-                  .from('admin_notifications')
-                  .stream(primaryKey: ['id'])
-                  .eq('is_read', false),
-              builder: (context, snapshot) {
-                final count = snapshot.hasData ? snapshot.data!.length : 0;
-                return Stack(
-                  children: [
-                     IconButton(icon: const Icon(LucideIcons.bell), onPressed: _showNotifications),
-                     if (count > 0)
-                       Positioned(
-                         right: 8,
-                         top: 8,
-                         child: Container(
-                           padding: const EdgeInsets.all(4),
-                           decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
-                           constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                           child: Text('$count', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
-                         ),
-                       ),
-                  ],
-                );
-              }
-            ),
-            const SizedBox(width: 8),
-            if (!isDesktop) ...[
-               const CircleAvatar(
-                radius: 16,
-                backgroundColor: AppColors.primary,
-                child: Icon(LucideIcons.user, size: 16, color: Colors.white),
               ),
-              const SizedBox(width: 8),
-            ]
-          ]),
-          const SizedBox(width: 8),
-        ],
-      ),
+              actions: _buildActions(isDesktop),
+            ),
       drawer: isDesktop ? null : Drawer(
         // Background color handled by Theme.of(context).drawerTheme
         child: Column(
@@ -215,10 +256,21 @@ class _AdminLayoutState extends State<AdminLayout> {
               onLogout: () => _handleLogout(context),
             ),
           
-          if (isDesktop) const VerticalDivider(thickness: 1, width: 1),
+          if (isDesktop) const VerticalDivider(thickness: 1, width: 1, color: AppColors.slate200),
           
           Expanded(
-            child: widget.body,
+            child: isDesktop 
+              ? Column(
+                  children: [
+                    HeaderV2(
+                      selectedIndex: widget.selectedIndex,
+                      onItemSelected: widget.onDestinationSelected,
+                      actions: _buildActions(isDesktop),
+                    ),
+                    Expanded(child: widget.body),
+                  ],
+                )
+              : widget.body,
           ),
         ],
       ),

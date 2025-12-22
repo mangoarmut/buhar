@@ -92,13 +92,13 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'HLW Admin',
       debugShowCheckedModeBanner: false,
-      themeMode: themeProvider.themeMode,
-      theme: AppTheme.lightTheme.copyWith(
-        textTheme: GoogleFonts.interTextTheme(ThemeData.light().textTheme),
-      ),
+      themeMode: ThemeMode.light,
+      theme: AppTheme.lightTheme,
+      /* Dark Theme disabled for Corporate V2 Design
       darkTheme: AppTheme.darkTheme.copyWith(
         textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
       ),
+      */
       home: const AuthGate(),
 
 

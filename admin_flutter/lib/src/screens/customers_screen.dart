@@ -6,6 +6,7 @@ import '../theme/theme_provider.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
 import '../widgets/widgets.dart';
+import '../widgets/data_grid.dart';
 
 class CustomersScreen extends StatefulWidget {
   const CustomersScreen({super.key});
@@ -85,8 +86,33 @@ class _CustomersScreenState extends State<CustomersScreen> {
     return '₺${value.toStringAsFixed(2)}';
   }
 
+  // Bulk Selection State
+  final Set<String> _selectedIds = {};
+
+  void _toggleSelection(String id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  void _selectAll() {
+    setState(() {
+      if (_selectedIds.length == _customers.length) {
+        _selectedIds.clear();
+      } else {
+        _selectedIds.addAll(_customers.map((c) => c.id));
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isDesktop = MediaQuery.of(context).size.width > 900;
+
     return Scaffold(
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -101,12 +127,28 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('MÜŞTERİ YÖNETİMİ',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.5)),
                     const Text('Müşteriler', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
                   ],
                 ),
                 Row(
                   children: [
+                    if (_selectedIds.isNotEmpty) ...[
+                      Text('${_selectedIds.length} seçildi', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                      const SizedBox(width: 12),
+                      OutlinedButton.icon(
+                        onPressed: () {}, // TODO: Bulk Action
+                        icon: const Icon(LucideIcons.mail, size: 16),
+                        label: const Text('E-posta Gönder'),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        onPressed: () => setState(() => _selectedIds.clear()),
+                        icon: const Icon(LucideIcons.x, size: 18),
+                        tooltip: 'Seçimi Temizle',
+                      ),
+                      const SizedBox(width: 12),
+                    ],
                     IconButton(
                       icon: const Icon(LucideIcons.refreshCw),
                       onPressed: () => _loadCustomers(),
@@ -122,7 +164,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                   ],
@@ -141,14 +183,18 @@ class _CustomersScreenState extends State<CustomersScreen> {
                     controller: _searchController,
                     decoration: InputDecoration(
                       hintText: 'Müşteri ara (isim, e-posta)...',
-                      prefixIcon: const Icon(LucideIcons.search, size: 20),
+                      prefixIcon: const Icon(LucideIcons.search, size: 20, color: AppColors.slate400),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: const BorderSide(color: AppColors.slate200),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: const BorderSide(color: AppColors.slate200),
                       ),
                       filled: true,
-                      fillColor: Theme.of(context).cardColor,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
                     ),
                     onChanged: (value) {
                       if (_debounce?.isActive ?? false) _debounce!.cancel();
@@ -166,31 +212,30 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 Container(
                   width: 100,
                   decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(12),
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: AppColors.slate200),
                   ),
-                  child: DropdownButtonFormField<int>(
-                    value: _pageSize,
-                    decoration: const InputDecoration(
-                      labelText: 'Adet',
-                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                      border: InputBorder.none,
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int>(
+                      value: _pageSize,
+                      isExpanded: true,
+                      items: const [
+                        DropdownMenuItem(value: 10, child: Text(' 10 / sf')),
+                        DropdownMenuItem(value: 20, child: Text(' 20 / sf')),
+                        DropdownMenuItem(value: 50, child: Text(' 50 / sf')),
+                        DropdownMenuItem(value: 100, child: Text(' 100 / sf')),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() {
+                            _pageSize = value;
+                            _currentPage = 1;
+                          });
+                          _loadCustomers();
+                        }
+                      },
                     ),
-                    items: const [
-                      DropdownMenuItem(value: 10, child: Text('10')),
-                      DropdownMenuItem(value: 20, child: Text('20')),
-                      DropdownMenuItem(value: 50, child: Text('50')),
-                      DropdownMenuItem(value: 100, child: Text('100')),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) {
-                        setState(() {
-                          _pageSize = value;
-                          _currentPage = 1;
-                        });
-                        _loadCustomers();
-                      }
-                    },
                   ),
                 ),
               ],
@@ -208,39 +253,124 @@ class _CustomersScreenState extends State<CustomersScreen> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(LucideIcons.users, size: 64, color: Colors.grey.shade400),
+                            Icon(LucideIcons.users, size: 64, color: AppColors.slate300),
                             const SizedBox(height: 16),
-                            Text('Müşteri bulunamadı', style: TextStyle(color: Colors.grey.shade500)),
+                            const Text('Müşteri bulunamadı', style: TextStyle(color: AppColors.slate500)),
                           ],
                         ),
                       )
-                    : RefreshIndicator(
-                        onRefresh: () => _loadCustomers(),
-                        child: ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          itemCount: _customers.length + (_hasMore ? 1 : 0),
-                          itemBuilder: (context, index) {
-                            if (index == _customers.length) {
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 16),
-                                child: Center(
-                                  child: _isLoadingMore
-                                      ? const CircularProgressIndicator()
-                                      : OutlinedButton.icon(
-                                          onPressed: () => _loadCustomers(loadMore: true),
-                                          icon: const Icon(LucideIcons.chevronsDown),
-                                          label: const Text('Daha Fazla Yükle'),
-                                        ),
-                                ),
-                              );
-                            }
-                            return _buildCustomerCard(_customers[index]);
-                          },
-                        ),
-                      ),
+                    : isDesktop 
+                        ? _buildDesktopTable()
+                        : _buildMobileList(),
           ),
+          
+           if (_hasMore && !isDesktop)
+             Padding(
+               padding: const EdgeInsets.all(16),
+               child: Center(
+                 child: OutlinedButton(
+                   onPressed: () => _loadCustomers(loadMore: true),
+                   child: _isLoadingMore ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Daha Fazla Yükle'),
+                 ),
+               ),
+             ),
         ],
       ),
+    );
+  }
+
+  Widget _buildDesktopTable() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Column(
+        children: [
+          Expanded(
+            child: DataGrid(
+              columns: [
+                DataGridColumn(label: '', width: const FlexColumnWidth(0.5), align: TextAlign.center),
+                const DataGridColumn(label: 'MÜŞTERİ', width: FlexColumnWidth(2.5)),
+                const DataGridColumn(label: 'İLETİŞİM', width: FlexColumnWidth(2)),
+                const DataGridColumn(label: 'SİPARİŞ', width: FlexColumnWidth(1), align: TextAlign.center),
+                const DataGridColumn(label: 'HARCAMA', width: FlexColumnWidth(1.2), align: TextAlign.right),
+                const DataGridColumn(label: 'KAYIT', width: FlexColumnWidth(1.2), align: TextAlign.right),
+                const DataGridColumn(label: 'İŞLEMLER', width: FlexColumnWidth(0.8), align: TextAlign.center),
+              ],
+              rows: _customers.map((customer) {
+                final isSelected = _selectedIds.contains(customer.id);
+                return DataGridRow(
+                   selected: isSelected,
+                   onTap: () => _showCustomerDetail(customer),
+                   cells: [
+                     // Checkbox
+                     Center(child: Checkbox(value: isSelected, onChanged: (_) => _toggleSelection(customer.id), activeColor: AppColors.primary)),
+                     // Customer Name & Avatar
+                     Row(
+                       children: [
+                          Container(
+                            width: 36, height: 36,
+                            decoration: BoxDecoration(color: Colors.orange.shade50, shape: BoxShape.circle),
+                            child: customer.avatarUrl != null 
+                              ? ClipOval(child: NetworkImageWrapper(imageUrl: customer.avatarUrl!, fit: BoxFit.cover, borderRadius: 0))
+                              : Center(child: Text(customer.initials, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.orange.shade800))),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(customer.fullName, style: const TextStyle(fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
+                          ),
+                       ],
+                     ),
+                     // Contact
+                     Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(customer.email, style: const TextStyle(fontSize: 13, color: AppColors.slate600), overflow: TextOverflow.ellipsis),
+                          if (customer.phone != null)
+                            Text(customer.phone!, style: const TextStyle(fontSize: 11, color: AppColors.slate400)),
+                        ],
+                     ),
+                     // Orders
+                     Container(
+                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                       decoration: BoxDecoration(color: AppColors.slate100, borderRadius: BorderRadius.circular(4)),
+                       child: Text('${customer.totalOrders}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                     ),
+                     // Spent
+                     Text(_formatCurrency(customer.totalSpent), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.success)),
+                     // Date
+                     Text(
+                       // Assuming customer has createdAt, if not we skip
+                       '-',
+                       style: const TextStyle(fontSize: 12, color: AppColors.slate400),
+                     ),
+                     // Actions
+                     IconButton(
+                       icon: const Icon(LucideIcons.eye, size: 16, color: AppColors.slate400),
+                       onPressed: () => _showCustomerDetail(customer),
+                     ),
+                   ],
+                );
+              }).toList(),
+            ),
+          ),
+          if (_hasMore)
+            TextButton(
+              onPressed: () => _loadCustomers(loadMore: true),
+              child: const Text('Daha Fazla Yükle'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMobileList() {
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      itemCount: _customers.length + (_hasMore ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (index == _customers.length) return const SizedBox.shrink(); 
+        return _buildCustomerCard(_customers[index]);
+      },
     );
   }
 

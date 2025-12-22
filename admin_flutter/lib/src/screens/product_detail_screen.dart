@@ -264,10 +264,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    // Embedded View - No AdminLayout or Scaffold
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Form(
+    // Embedded View - Needs Material/Scaffold ancestor
+    return Scaffold(
+      backgroundColor: Colors.white, // Match V2 card style or background
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Form(
         key: _formKey,
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -346,6 +348,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             },
           ),
       ), // Form
+      ),
     ); // SingleChildScrollView
   }
 
@@ -872,9 +875,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   Widget _buildSectionCard({required String title, required List<Widget> children}) {
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).dividerColor),
+        border: Border.all(color: AppColors.slate200),
       ),
       padding: const EdgeInsets.all(24),
       child: Column(
