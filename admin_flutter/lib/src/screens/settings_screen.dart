@@ -93,6 +93,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _loadSettings();
   }
   
+  IconData _getIcon(String name) {
+    switch (name) {
+      case 'star': return LucideIcons.star;
+      case 'shield': return LucideIcons.shield;
+      case 'truck': return LucideIcons.truck;
+      case 'zap': return LucideIcons.zap;
+      case 'heart': return LucideIcons.heart;
+      case 'gift': return LucideIcons.gift;
+      default: return LucideIcons.star;
+    }
+  }
+  
   Color _parseColor(String hex) {
     hex = hex.replaceAll('#', '');
     if (hex.length == 6) {
@@ -539,7 +551,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         return Card(
                           margin: const EdgeInsets.only(bottom: 8),
                           child: ListTile(
-                            leading: Icon(LucideIcons.getIcon(f['icon'] ?? 'star'), color: AppColors.primary),
+                            leading: Icon(_getIcon(f['icon'] ?? 'star'), color: Theme.of(context).primaryColor),
                             title: Text(f['title'] ?? ''),
                             subtitle: Text(f['desc'] ?? ''),
                             trailing: IconButton(icon: const Icon(LucideIcons.trash, size: 16), onPressed: () => setState(() => _heroFeatures.removeAt(idx))),
@@ -569,10 +581,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         children: [
                           for (int i = 0; i < _faqs.length; i++)
                             Card(
-                              key: ValueKey(_faqs[i]['id'] ?? i), // Use ID if available, else index
+                              key: ValueKey(_faqs[i]['id'] ?? i),
                               margin: const EdgeInsets.only(bottom: 8),
                               child: ListTile(
-                                handleColor: Colors.grey,
                                 title: Text(_faqs[i]['question']),
                                 subtitle: Text(_faqs[i]['answer'], maxLines: 1, overflow: TextOverflow.ellipsis),
                                 trailing: Row(
@@ -799,7 +810,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final toDelete = existingIds.difference(currentIds);
 
     if (toDelete.isNotEmpty) {
-      await db.from('store_faqs').delete().in_('id', toDelete.toList());
+      await db.from('store_faqs').delete().inFilter('id', toDelete.toList());
     }
 
     for (int i = 0; i < _faqs.length; i++) {
