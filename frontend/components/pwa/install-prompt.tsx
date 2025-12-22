@@ -29,9 +29,18 @@ export function InstallPrompt() {
 
         // Check if user dismissed it recently
         const dismissedAt = localStorage.getItem('pwa_dismissed_at')
+        const dismissCount = parseInt(localStorage.getItem('pwa_dismiss_count') || '0', 10)
+
         if (dismissedAt) {
             const diff = Date.now() - parseInt(dismissedAt, 10)
-            if (diff < 24 * 60 * 60 * 1000) { // 24 hours
+
+            // Progressive backoff: 1st=3 days, 2nd=7 days, 3rd+=30 days
+            let cooldown = 24 * 60 * 60 * 1000 // default 1 day for initial safety
+            if (dismissCount === 1) cooldown = 3 * 24 * 60 * 60 * 1000
+            if (dismissCount === 2) cooldown = 7 * 24 * 60 * 60 * 1000
+            if (dismissCount >= 3) cooldown = 30 * 24 * 60 * 60 * 1000
+
+            if (diff < cooldown) {
                 return
             }
         }
@@ -67,6 +76,8 @@ export function InstallPrompt() {
     const handleClose = () => {
         setShowPrompt(false)
         localStorage.setItem('pwa_dismissed_at', Date.now().toString())
+        const currentCount = parseInt(localStorage.getItem('pwa_dismiss_count') || '0', 10)
+        localStorage.setItem('pwa_dismiss_count', (currentCount + 1).toString())
     }
 
     if (!showPrompt) return null

@@ -14,6 +14,8 @@ export interface SiteConfig {
     phone: string
     email: string
     address: string
+    id?: string // Store ID (UUID)
+    themeConfig?: any
 }
 
 import { siteConfig as envConfig } from './config'

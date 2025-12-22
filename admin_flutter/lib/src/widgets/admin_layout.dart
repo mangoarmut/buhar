@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../repositories/notification_repository.dart';
 import '../models/notification.dart';
+import '../theme/theme_provider.dart';
+import 'fuse_sidebar.dart';
 
 class AdminLayout extends StatefulWidget {
   final Widget body;
@@ -126,117 +128,98 @@ class _AdminLayoutState extends State<AdminLayout> {
 
   @override
   Widget build(BuildContext context) {
-    final isDesktop = MediaQuery.of(context).size.width > 1000;
+    final isDesktop = MediaQuery.of(context).size.width >= 1000;
     
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(
+          widget.title,
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, letterSpacing: 0.5),
+        ),
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
-        actions: widget.actions ?? [
-          StreamBuilder(
-            stream: Supabase.instance.client
-                .from('admin_notifications')
-                .stream(primaryKey: ['id'])
-                .eq('is_read', false),
-            builder: (context, snapshot) {
-              final count = snapshot.hasData ? snapshot.data!.length : 0;
-              return Stack(
-                children: [
-                   IconButton(icon: const Icon(LucideIcons.bell), onPressed: _showNotifications),
-                   if (count > 0)
-                     Positioned(
-                       right: 8,
-                       top: 8,
-                       child: Container(
-                         padding: const EdgeInsets.all(4),
-                         decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
-                         constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                         child: Text('$count', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+        centerTitle: true,
+        iconTheme: IconThemeData(color: Theme.of(context).textTheme.bodyLarge?.color),
+        automaticallyImplyLeading: false, // Control leading manually
+        leading: !isDesktop
+            ? Builder(
+                builder: (context) => IconButton(
+                  icon: const Icon(LucideIcons.menu, size: 20),
+                  onPressed: () => Scaffold.of(context).openDrawer(), // Use standard drawer on left for Fuse flavor
+                ),
+              )
+            : null,
+        actions: [
+          ...(widget.actions ?? [
+            StreamBuilder(
+              stream: Supabase.instance.client
+                  .from('admin_notifications')
+                  .stream(primaryKey: ['id'])
+                  .eq('is_read', false),
+              builder: (context, snapshot) {
+                final count = snapshot.hasData ? snapshot.data!.length : 0;
+                return Stack(
+                  children: [
+                     IconButton(icon: const Icon(LucideIcons.bell), onPressed: _showNotifications),
+                     if (count > 0)
+                       Positioned(
+                         right: 8,
+                         top: 8,
+                         child: Container(
+                           padding: const EdgeInsets.all(4),
+                           decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                           constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                           child: Text('$count', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+                         ),
                        ),
-                     ),
-                ],
-              );
-            }
-          ),
+                  ],
+                );
+              }
+            ),
+            const SizedBox(width: 8),
+            if (!isDesktop) ...[
+               const CircleAvatar(
+                radius: 16,
+                backgroundColor: AppColors.primary,
+                child: Icon(LucideIcons.user, size: 16, color: Colors.white),
+              ),
+              const SizedBox(width: 8),
+            ]
+          ]),
           const SizedBox(width: 8),
-          const CircleAvatar(
-            radius: 16,
-            backgroundColor: Colors.blue,
-            child: Icon(LucideIcons.user, size: 16, color: Colors.white),
-          ),
-          const SizedBox(width: 16),
         ],
+      ),
+      drawer: isDesktop ? null : Drawer(
+        // Background color handled by Theme.of(context).drawerTheme
+        child: Column(
+          children: [
+            Expanded(
+              child: FuseSidebar(
+                selectedIndex: widget.selectedIndex,
+                onItemSelected: (index) {
+                   widget.onDestinationSelected(index);
+                   Navigator.pop(context); 
+                },
+                onLogout: () => _handleLogout(context),
+              ),
+            ),
+          ],
+        ),
       ),
       body: Row(
         children: [
-          NavigationRail(
-            extended: isDesktop,
-            minWidth: 56,
-            minExtendedWidth: 240,
-            backgroundColor: null,
-            leading: isDesktop ? Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).primaryColor,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(LucideIcons.store, color: Colors.white, size: 20),
-                  ),
-                  const SizedBox(width: 12),
-                  const Text('YÖNETİM', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
-                ],
-              ),
-            ) : Padding(
-                padding: const EdgeInsets.symmetric(vertical: 24), 
-                child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).primaryColor,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(LucideIcons.store, color: Colors.white, size: 20)
-                )
+          if (isDesktop)
+            FuseSidebar(
+              selectedIndex: widget.selectedIndex,
+              onItemSelected: widget.onDestinationSelected,
+              onLogout: () => _handleLogout(context),
             ),
-            trailing: Expanded(
-              child: Align(
-                alignment: Alignment.bottomLeft,
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: isDesktop 
-                    ? TextButton.icon(
-                        icon: const Icon(LucideIcons.logOut, color: Colors.red, size: 20),
-                        label: const Text('Çıkış', style: TextStyle(color: Colors.red)),
-                        onPressed: () => _handleLogout(context),
-                      )
-                    : IconButton(
-                        icon: const Icon(LucideIcons.logOut, color: Colors.red),
-                        onPressed: () => _handleLogout(context),
-                        tooltip: 'Çıkış',
-                      ),
-                ),
-              ),
-            ),
-            destinations: const [
-              NavigationRailDestination(icon: Icon(LucideIcons.layoutDashboard), label: Text('Özet')),
-              NavigationRailDestination(icon: Icon(LucideIcons.barChart2), label: Text('Analitik')),
-              NavigationRailDestination(icon: Icon(LucideIcons.package), label: Text('Ürünler')),
-              NavigationRailDestination(icon: Icon(LucideIcons.tags), label: Text('Özellikler')),
-              NavigationRailDestination(icon: Icon(LucideIcons.shoppingCart), label: Text('Siparişler')),
-              NavigationRailDestination(icon: Icon(LucideIcons.users), label: Text('Müşteriler')),
-              NavigationRailDestination(icon: Icon(LucideIcons.messageSquare), label: Text('Mesajlar')),
-              NavigationRailDestination(icon: Icon(LucideIcons.settings), label: Text('Ayarlar')),
-            ],
-            selectedIndex: widget.selectedIndex,
-            onDestinationSelected: widget.onDestinationSelected,
-            elevation: 1,
+          
+          if (isDesktop) const VerticalDivider(thickness: 1, width: 1),
+          
+          Expanded(
+            child: widget.body,
           ),
-          const VerticalDivider(thickness: 1, width: 1),
-          Expanded(child: widget.body),
         ],
       ),
     );

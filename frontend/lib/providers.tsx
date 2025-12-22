@@ -20,6 +20,8 @@ export function Providers({ children, store }: { children: ReactNode, store?: an
     phone: store.contact_phone || "",
     email: store.contact_email || "",
     address: store.address || "",
+    id: store.id,
+    themeConfig: store.theme_config,
   } : undefined
 
   return (

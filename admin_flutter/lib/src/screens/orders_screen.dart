@@ -548,6 +548,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 
   Widget _buildOrderCard(Order order) {
+    final isMobile = MediaQuery.of(context).size.width < 800;
+    
     return Card(
       elevation: 0,
       margin: EdgeInsets.zero,
@@ -561,8 +563,57 @@ class _OrdersScreenState extends State<OrdersScreen> {
         child: ExpansionTile(
           tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
           childrenPadding: const EdgeInsets.all(20),
-          // Collapsed Header
-          title: Row(
+          // HEADER
+          title: isMobile 
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                   Row(
+                     children: [
+                       Checkbox(
+                          value: _selectedIds.contains(order.id),
+                          onChanged: (val) => _toggleSelection(order.id),
+                          activeColor: AppColors.primary,
+                        ),
+                       Expanded(
+                         child: Text('#${order.orderNumber}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                       ),
+                       Text(
+                          _formatDate(order.createdAt),
+                          style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                        ),
+                     ],
+                   ),
+                   Padding(
+                     padding: const EdgeInsets.only(left: 48), // Align with text after checkbox
+                     child: Column(
+                       crossAxisAlignment: CrossAxisAlignment.start,
+                       children: [
+                         Text(order.customerName, style: const TextStyle(fontSize: 14)),
+                         const SizedBox(height: 8),
+                         Row(
+                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                           children: [
+                             Text(_formatCurrency(order.total), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                             Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: _getStatusColor(order.status).withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  _getStatusLabel(order.status),
+                                  style: TextStyle(color: _getStatusColor(order.status), fontSize: 12, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                           ],
+                         ),
+                       ],
+                     ),
+                   ),
+                ],
+              )
+            : Row(
             children: [
               Checkbox(
                 value: _selectedIds.contains(order.id),

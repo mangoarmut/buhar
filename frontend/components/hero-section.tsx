@@ -1,9 +1,35 @@
 import Link from "next/link"
 import Image from "next/image"
-import { ArrowRight, Zap, Shield, Truck } from "lucide-react"
+import { ArrowRight, Zap, Shield, Truck, Headset, Star, Package, CreditCard } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
-export function HeroSection() {
+const ICON_MAP: Record<string, any> = {
+  'zap': Zap,
+  'shield': Shield,
+  'shield-check': Shield,
+  'truck': Truck,
+  'headset': Headset,
+  'star': Star,
+  'package': Package,
+  'credit-card': CreditCard
+}
+
+interface HeroSectionProps {
+  features?: Array<{
+    icon: string
+    title: string
+    desc: string
+  }>
+}
+
+export function HeroSection({ features }: HeroSectionProps) {
+  // Default features if none provided
+  const displayFeatures = features && features.length > 0 ? features : [
+    { icon: 'shield', title: 'Orijinal Ürünler', desc: 'Garantili' },
+    { icon: 'truck', title: 'Hızlı Kargo', desc: '81 İle' },
+    { icon: 'zap', title: 'Güvenli Ödeme', desc: '256-bit SSL' },
+  ]
+
   return (
     <section className="relative overflow-hidden bg-background">
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary/20 via-transparent to-transparent" />
@@ -32,18 +58,15 @@ export function HeroSection() {
               </Button>
             </div>
             <div className="flex flex-wrap gap-6 pt-4">
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Shield className="h-5 w-5 text-primary" />
-                Orijinal Ürünler
-              </div>
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Truck className="h-5 w-5 text-primary" />
-                Hızlı Kargo
-              </div>
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Zap className="h-5 w-5 text-primary" />
-                Güvenli Ödeme
-              </div>
+              {displayFeatures.map((feature, idx) => {
+                const IconComponent = ICON_MAP[feature.icon] || Star
+                return (
+                  <div key={idx} className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <IconComponent className="h-5 w-5 text-primary" />
+                    {feature.title}
+                  </div>
+                )
+              })}
             </div>
           </div>
           <div className="relative">
@@ -56,14 +79,6 @@ export function HeroSection() {
                 className="object-cover"
                 priority
               />
-            </div>
-            <div className="absolute -bottom-4 -left-4 rounded-xl bg-card border border-border p-4 shadow-lg">
-              <div className="text-2xl font-bold text-primary">500+</div>
-              <div className="text-sm text-muted-foreground">Mutlu Müşteri</div>
-            </div>
-            <div className="absolute -right-4 -top-4 rounded-xl bg-card border border-border p-4 shadow-lg">
-              <div className="text-2xl font-bold text-accent">150+</div>
-              <div className="text-sm text-muted-foreground">Ürün Çeşidi</div>
             </div>
           </div>
         </div>

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import '../theme/theme_provider.dart';
+import '../providers/user_provider.dart';
 import '../repositories/repositories.dart';
 import '../models/models.dart';
-import '../models/store.dart'; // Ensure Store model is exported or imported directly
+import '../models/store.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'; // Direct DB access for FAQs
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -22,6 +24,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _nameController = TextEditingController();
   final _domainController = TextEditingController(); // Read only usually
   final _logoController = TextEditingController();
+  final _logoLargeController = TextEditingController(); // New field
   final _phoneController = TextEditingController();
   final _emailController = TextEditingController();
   final _addressController = TextEditingController();
@@ -41,11 +44,65 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _onesignalApiKeyController = TextEditingController();
   final _resendApiKeyController = TextEditingController();
   final _r2PublicUrlController = TextEditingController();
+  final _r2AccountIdController = TextEditingController();
+  final _r2BucketNameController = TextEditingController();
+  final _r2AccessKeyIdController = TextEditingController();
+  final _r2SecretAccessKeyController = TextEditingController();
+
+  // Legal Policies
+  final _policyPrivacyController = TextEditingController();
+  final _policyTermsController = TextEditingController();
+  final _policyCancellationController = TextEditingController();
+
+  // Theme Engine
+  bool _useCustomColor = false;
+  final _themePrimaryColorController = TextEditingController(text: '#F97316');
+  bool _themeMobileGrid = true;
+  bool _themeShowCartBtn = true;
+
+  // content
+  List<Map<String, dynamic>> _faqs = [];
+  List<Map<String, dynamic>> _heroFeatures = [];
+
+
+  
+
+  String _themeHeaderStyle = 'default';
+  bool _themeShowHero = true;
+  String _themeCategoryMode = 'grid'; 
+  final _themeCategoryTitleController = TextEditingController(text: 'Popüler Kategoriler');
+  String _baseTheme = 'halloween';
+  
+  // Predefined Brand Colors
+  final List<Map<String, String>> _brandColors = [
+    {'name': 'HLW Turuncu', 'color': '#F97316'},
+    {'name': 'Okyanus Mavisi', 'color': '#0EA5E9'},
+    {'name': 'Zümrüt Yeşili', 'color': '#10B981'},
+    {'name': 'Kraliyet Moru', 'color': '#8B5CF6'},
+    {'name': 'Kızıl Ötesi', 'color': '#EF4444'},
+    {'name': 'Sıcak Pembe', 'color': '#EC4899'},
+    {'name': 'Kehribar', 'color': '#F59E0B'},
+    {'name': 'Slate', 'color': '#64748B'},
+    {'name': 'Siyah (Zarif)', 'color': '#18181B'},
+  ];
 
   @override
   void initState() {
     super.initState();
+    _themePrimaryColorController.addListener(() { setState(() {}); }); // Rebuild for preview
     _loadSettings();
+  }
+  
+  Color _parseColor(String hex) {
+    hex = hex.replaceAll('#', '');
+    if (hex.length == 6) {
+      hex = 'FF' + hex;
+    }
+    try {
+      return Color(int.parse('0x$hex'));
+    } catch (e) {
+      return Colors.transparent;
+    }
   }
 
   @override
@@ -53,6 +110,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _nameController.dispose();
     _domainController.dispose();
     _logoController.dispose();
+    _logoLargeController.dispose();
     _phoneController.dispose();
     _emailController.dispose();
     _addressController.dispose();
@@ -66,6 +124,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _onesignalApiKeyController.dispose();
     _resendApiKeyController.dispose();
     _r2PublicUrlController.dispose();
+    _r2AccountIdController.dispose();
+    _r2BucketNameController.dispose();
+    _r2AccessKeyIdController.dispose();
+    _r2SecretAccessKeyController.dispose();
+    _themePrimaryColorController.dispose();
+    _themeCategoryTitleController.dispose();
     super.dispose();
   }
 
@@ -79,6 +143,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         });
 
         if (store != null) {
+          print('DEBUG: Store Loaded ID: ${store.id}');
+          print('DEBUG: Store Integrations: ${store.integrations}');
+
           _nameController.text = store.name;
           _domainController.text = store.domain ?? '';
           _logoController.text = store.logoUrl ?? '';
@@ -100,6 +167,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _onesignalApiKeyController.text = store.integrations['onesignal_api_key'] ?? '';
           _resendApiKeyController.text = store.integrations['resend_api_key'] ?? '';
           _r2PublicUrlController.text = store.integrations['r2_public_url'] ?? '';
+          _r2AccountIdController.text = store.integrations['r2_account_id'] ?? '';
+          _r2BucketNameController.text = store.integrations['r2_bucket_name'] ?? '';
+          _r2AccessKeyIdController.text = store.integrations['r2_access_key_id'] ?? '';
+          _r2SecretAccessKeyController.text = store.integrations['r2_secret_access_key'] ?? '';
+
+          // Legal Policies
+          _policyPrivacyController.text = store.policyPrivacy ?? '';
+          _policyTermsController.text = store.policyTerms ?? '';
+          _policyCancellationController.text = store.policyCancellation ?? '';
+          
+          // Theme Config Loads
+          if (store.themeConfig.isNotEmpty) {
+             final colors = store.themeConfig['colors'] ?? {};
+             if (colors['primary'] != null && colors['primary'].toString().isNotEmpty) {
+               _themePrimaryColorController.text = colors['primary'];
+               _useCustomColor = true;
+             } else {
+               _useCustomColor = false;
+             }
+             
+             final mobile = store.themeConfig['mobile'] ?? {};
+             _themeMobileGrid = mobile['grid_columns'] == 2;
+             _themeShowCartBtn = mobile['show_cart_button'] ?? true;
+             
+             final layout = store.themeConfig['layout'] ?? {};
+             _themeHeaderStyle = layout['header_style'] ?? 'default';
+             _logoLargeController.text = layout['large_logo'] ?? '';
+             
+             final homepage = store.themeConfig['homepage'] ?? {};
+             _themeShowHero = homepage['show_hero'] ?? true;
+             
+             final catSection = homepage['category_section'] ?? {};
+             _themeCategoryMode = catSection['mode'] ?? 'grid';
+             _themeCategoryTitleController.text = catSection['title'] ?? 'Popüler Kategoriler';
+
+             _baseTheme = store.themeConfig['base_theme'] ?? 'halloween';
+          }
         }
       }
     } catch (e) {
@@ -138,17 +242,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'onesignal_api_key': _onesignalApiKeyController.text,
         'resend_api_key': _resendApiKeyController.text,
         'r2_public_url': _r2PublicUrlController.text,
+        'r2_account_id': _r2AccountIdController.text,
+        'r2_bucket_name': _r2BucketNameController.text,
+        'r2_access_key_id': _r2AccessKeyIdController.text,
+        'r2_secret_access_key': _r2SecretAccessKeyController.text,
       },
+      'theme_config': {
+        'colors': {
+          'primary': _useCustomColor ? _themePrimaryColorController.text : null,
+        },
+        'base_theme': _baseTheme,
+        'mobile': {
+          'grid_columns': _themeMobileGrid ? 2 : 1,
+          'show_cart_button': _themeShowCartBtn,
+        },
+        'layout': {
+          'header_style': _themeHeaderStyle,
+          'large_logo': _logoLargeController.text,
+        },
+        'homepage': {
+          'show_hero': _themeShowHero,
+          'category_section': {
+            'mode': _themeCategoryMode,
+            'title': _themeCategoryTitleController.text,
+            // 'categories': [] // TODO: Add multi-select
+          },
+          'features': _heroFeatures,
+        }
+      },
+      'policy_privacy': _policyPrivacyController.text,
+      'policy_terms': _policyTermsController.text,
+      'policy_cancellation': _policyCancellationController.text,
       // Note: limits and maintenance mode handled by specific switches/inputs instantly
     };
 
     try {
+      print('DEBUG: Saving Updates: $updates');
       await _settingsRepo.updateStoreSettings(_store!.id, updates);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Tüm ayarlar kaydedildi ✅'), backgroundColor: Colors.green),
-        );
-      }
+        if (mounted) {
+          await _saveFaqs(); // Save FAQs specifically
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Tüm ayarlar ve içerikler kaydedildi ✅'), backgroundColor: Colors.green),
+          );
+        }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -179,124 +315,384 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return const Center(child: Text('Mağaza bulunamadı veya yetkiniz yok.'));
     }
 
-    return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _saveAll,
-        icon: const Icon(LucideIcons.save),
-        label: const Text('Kaydet'),
-        backgroundColor: AppColors.primary,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return DefaultTabController(
+      length: 5, // Now 5 tabs
+      child: Scaffold(
+        appBar: AppBar(
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('MAĞAZA AYARLARI', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.green.shade400)),
+              Text(_store!.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            ],
+          ),
+          bottom: const TabBar(
+            isScrollable: true,
+            tabs: [
+              Tab(text: 'Genel'),
+              Tab(text: 'Görünüm'),
+              Tab(text: 'İçerik'), // New Tab
+              Tab(text: 'Sistem & API'),
+              Tab(text: 'Yasal'),
+            ],
+          ),
+          actions: [
+             Padding(
+               padding: const EdgeInsets.only(right: 16),
+               child: IconButton(
+                 onPressed: _saveAll,
+                 icon: const Icon(LucideIcons.save),
+                 tooltip: 'Kaydet',
+               ),
+             )
+          ],
+        ),
+        body: TabBarView(
           children: [
-             Row(
-               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-               children: [
-                 Column(
-                   crossAxisAlignment: CrossAxisAlignment.start,
-                   children: [
-                      Text('MAĞAZA AYARLARI',
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.green.shade400)),
-                      Text(_store!.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                   ],
-                 ),
-                 // Theme Toggle (Quick Action)
-                 IconButton(
-                   icon: Icon(Provider.of<ThemeProvider>(context).isDarkMode ? LucideIcons.sun : LucideIcons.moon),
-                   onPressed: () => Provider.of<ThemeProvider>(context, listen: false).toggleTheme(),
-                 ),
-               ],
-             ),
-            
-            const SizedBox(height: 32),
-            
-            // 1. Basic Info
-            _buildSection(context, 'Temel Bilgiler', LucideIcons.store, [
-               _buildInput('Mağaza Adı (Site Başlığı)', _nameController),
-               _buildInput('Domain (Salt Okunur)', _domainController, readOnly: true),
-               _buildInput('Logo URL', _logoController, hint: 'https://...'),
-            ]),
-            const SizedBox(height: 24),
-
-            // 2. Contact
-            _buildSection(context, 'İletişim', LucideIcons.contact, [
-               _buildInput('Telefon', _phoneController, icon: LucideIcons.phone),
-               _buildInput('E-posta (İletişim)', _emailController, icon: LucideIcons.mail),
-               _buildInput('Adres', _addressController, icon: LucideIcons.mapPin, maxLines: 2),
-            ]),
-            const SizedBox(height: 24),
-
-            // 3. Social Media
-            _buildSection(context, 'Sosyal Medya', LucideIcons.share2, [
-               _buildInput('Instagram URL', _instagramController, icon: LucideIcons.instagram),
-               _buildInput('Facebook URL', _facebookController, icon: LucideIcons.facebook),
-               _buildInput('Twitter / X URL', _twitterController, icon: LucideIcons.twitter),
-               _buildInput('YouTube URL', _youtubeController, icon: LucideIcons.youtube),
-            ]),
-            const SizedBox(height: 24),
-
-            // 4. SEO
-            _buildSection(context, 'SEO Ayarları', LucideIcons.search, [
-               _buildInput('Meta Başlık (Title)', _seoTitleController),
-               _buildInput('Meta Açıklama (Description)', _seoDescController, maxLines: 2),
-            ]),
-            const SizedBox(height: 24),
-
-            // 5. Switches / Operations
-            _buildSection(context, 'Operasyonel', LucideIcons.settings, [
-              SwitchListTile(
-                title: const Text('Bakım Modu'),
-                subtitle: const Text('Mağazayı geçici olarak kapatır'),
-                value: _store!.maintenanceMode,
-                onChanged: (val) {
-                   setState(() {
-                     _updateSingleField('maintenance_mode', val);
-                     _store = Store(
-                       id: _store!.id, name: _store!.name, domain: _store!.domain, 
-                       maintenanceMode: val,
-                       socialMedia: _store!.socialMedia, contactInfo: _store!.contactInfo, seoSettings: _store!.seoSettings, workingHours: _store!.workingHours,
-                       minOrderAmount: _store!.minOrderAmount, maxItemsPerOrder: _store!.maxItemsPerOrder, logoUrl: _store!.logoUrl, integrations: _store!.integrations,
-                     );
-                   });
-                },
+            // TAB 1: GENEL (Basic, Contact, Social, SEO)
+            SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                   _buildSection(context, 'Temel Bilgiler', LucideIcons.store, [
+                      _buildInput('Mağaza Adı (Site Başlığı)', _nameController),
+                      _buildInput('Domain (Salt Okunur)', _domainController, readOnly: true),
+                      _buildInput('Logo URL', _logoController, hint: 'https://...'),
+                   ]),
+                   const SizedBox(height: 24),
+                   _buildSection(context, 'İletişim', LucideIcons.phone, [
+                      _buildInput('Telefon', _phoneController, icon: LucideIcons.phone),
+                      _buildInput('E-posta (İletişim)', _emailController, icon: LucideIcons.mail),
+                      _buildInput('Adres', _addressController, icon: LucideIcons.mapPin, maxLines: 2),
+                   ]),
+                   const SizedBox(height: 24),
+                   _buildSection(context, 'Sosyal Medya', LucideIcons.share2, [
+                      _buildInput('Instagram URL', _instagramController, icon: LucideIcons.instagram),
+                      _buildInput('Facebook URL', _facebookController, icon: LucideIcons.facebook),
+                      _buildInput('Twitter / X URL', _twitterController, icon: LucideIcons.twitter),
+                      _buildInput('YouTube URL', _youtubeController, icon: LucideIcons.youtube),
+                   ]),
+                   const SizedBox(height: 24),
+                   _buildSection(context, 'SEO Ayarları', LucideIcons.search, [
+                      _buildInput('Meta Başlık (Title)', _seoTitleController),
+                      _buildInput('Meta Açıklama (Description)', _seoDescController, maxLines: 2),
+                   ]),
+                ],
               ),
-              const Divider(),
-              _buildNumberInput('Minimum Sipariş Tutarı', _store!.minOrderAmount.toString(), (val) {
-                 final v = double.tryParse(val) ?? 0.0;
-                 _updateSingleField('min_order_amount', v);
-              }),
-            ]),
-            const SizedBox(height: 24),
+            ),
 
-            // 6. Integrations
-            _buildSection(context, 'Entegrasyonlar & API', LucideIcons.webhook, [
-               const Text('Bu anahtarlar yalnızca mağaza yöneticisi tarafından görülmelidir.', style: TextStyle(fontSize: 12, color: Colors.orange)),
-               const SizedBox(height: 16),
-               
-               // OneSignal
-               const Text('OneSignal (Bildirim)', style: TextStyle(fontWeight: FontWeight.bold)),
-               const SizedBox(height: 8),
-               _buildInput('OneSignal App ID', _onesignalAppIdController, hint: 'Dosya ayarlarından alınır'),
-               _buildInput('OneSignal REST API Key', _onesignalApiKeyController, obscureText: true, hint: 'Gizli Anahtar'),
-               
-               const Divider(height: 32),
+            // TAB 2: GÖRÜNÜM (Theme Engine, Homepage)
+            SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                   _buildSection(context, 'Tema Ayarları', LucideIcons.palette, [
+                      const Text('Mağazanızın renk ve düzen seçeneklerini özelleştirin.', style: TextStyle(color: Colors.grey)),
+                      const SizedBox(height: 16),
+                      DropdownButtonFormField<String>(
+                        value: _baseTheme,
+                        decoration: const InputDecoration(labelText: 'Temel Tema (Base Theme)', border: OutlineInputBorder(), helperText: 'Shadcn UI renk paleti'),
+                        items: const [
+                          DropdownMenuItem(value: 'halloween', child: Text('Halloween (Varsayılan)')),
+                          DropdownMenuItem(value: 'zinc', child: Text('Zinc')),
+                          DropdownMenuItem(value: 'slate', child: Text('Slate')),
+                          DropdownMenuItem(value: 'stone', child: Text('Stone')),
+                          DropdownMenuItem(value: 'gray', child: Text('Gray')),
+                          DropdownMenuItem(value: 'neutral', child: Text('Neutral')),
+                          DropdownMenuItem(value: 'red', child: Text('Red (Kırmızı)')),
+                          DropdownMenuItem(value: 'rose', child: Text('Rose (Gül)')),
+                          DropdownMenuItem(value: 'orange', child: Text('Orange (Turuncu)')),
+                          DropdownMenuItem(value: 'green', child: Text('Green (Yeşil)')),
+                          DropdownMenuItem(value: 'blue', child: Text('Blue (Mavi)')),
+                          DropdownMenuItem(value: 'yellow', child: Text('Yellow (Sarı)')),
+                          DropdownMenuItem(value: 'violet', child: Text('Violet (Mor)')),
+                        ],
+                        onChanged: (val) => setState(() => _baseTheme = val ?? 'halloween'),
+                      ),
+                      const SizedBox(height: 16),
+                      const SizedBox(height: 24),
+                      const Text('Marka Rengi (Butonlar & Vurgular)', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: _brandColors.map((color) {
+                           final isSelected = _useCustomColor && _themePrimaryColorController.text.toUpperCase() == color['color']!.toUpperCase();
+                           return InkWell(
+                             onTap: () {
+                               setState(() {
+                                 _useCustomColor = true;
+                                 _themePrimaryColorController.text = color['color']!;
+                               });
+                             },
+                             borderRadius: BorderRadius.circular(50),
+                             child: Container(
+                               width: 48,
+                               height: 48,
+                               decoration: BoxDecoration(
+                                 color: _parseColor(color['color']!),
+                                 shape: BoxShape.circle,
+                                 border: isSelected 
+                                   ? Border.all(color: Colors.black, width: 3)
+                                   : Border.all(color: Colors.grey.withOpacity(0.3), width: 1),
+                                 boxShadow: isSelected ? [BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 4))] : null,
+                               ),
+                               child: isSelected ? const Icon(LucideIcons.check, color: Colors.white, size: 20) : null,
+                             ),
+                           );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 16),
+                      // Custom Color Toggle/Input
+                      ExpansionTile(
+                        title: const Text('Veya özel bir renk kodu girin', style: TextStyle(fontSize: 14)),
+                        trailing: Icon(_useCustomColor ? LucideIcons.chevronDown : LucideIcons.chevronRight, size: 16),
+                        children: [
+                             Padding(
+                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                               child: Row(
+                                 children: [
+                                    Expanded(child: _buildInput('HEX Kodu', _themePrimaryColorController, hint: '#BC1254', icon: LucideIcons.palette)),
+                                    const SizedBox(width: 12),
+                                    TextButton(
+                                      onPressed: () => setState(() => _useCustomColor = false),
+                                      child: const Text('Sıfırla (Temayı Kullan)'),
+                                    )
+                                 ],
+                               ),
+                             ),
+                        ],
+                      ),
+                      const Divider(),
+                      const Text('Mobil Görünüm', style: TextStyle(fontWeight: FontWeight.bold)),
+                      SwitchListTile(
+                        title: const Text('2 Sütunlu Ürün Listesi'),
+                        subtitle: const Text('Mobilde ürünleri yan yana ikişerli göster'),
+                        value: _themeMobileGrid,
+                        onChanged: (val) => setState(() => _themeMobileGrid = val),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                      SwitchListTile(
+                        title: const Text('Sepete Ekle Butonu Göster'),
+                        subtitle: const Text('Liste görünümünde direkt sepete ekle butonu olsun'),
+                        value: _themeShowCartBtn,
+                        onChanged: (val) => setState(() => _themeShowCartBtn = val),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                   ]),
+                   const SizedBox(height: 24),
+                   _buildSection(context, 'Anasayfa Düzeni', LucideIcons.layoutTemplate, [
+                      const Text('Anasayfa bileşenlerini yönetin.', style: TextStyle(color: Colors.grey)),
+                      const SizedBox(height: 16),
+                      DropdownButtonFormField<String>(
+                        value: _themeHeaderStyle,
+                        decoration: const InputDecoration(labelText: 'Header (Üst Menü) Stili', border: OutlineInputBorder()),
+                        items: const [
+                          DropdownMenuItem(value: 'default', child: Text('Varsayılan (Logo Solda)')),
+                          DropdownMenuItem(value: 'centered', child: Text('Ortalanmış Logo')),
+                          DropdownMenuItem(value: 'minimal', child: Text('Minimal')),
+                        ],
+                        onChanged: (val) => setState(() => _themeHeaderStyle = val ?? 'default'),
+                      ),
+                      const SizedBox(height: 16),
+                      SwitchListTile(
+                        title: const Text('Hero Slider Göster'),
+                        subtitle: const Text('Anasayfa en üstte büyük banner alanı'),
+                        value: _themeShowHero,
+                        onChanged: (val) => setState(() => _themeShowHero = val),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                      const Divider(),
+                      const Text('Kategori Vitrini', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<String>(
+                        value: _themeCategoryMode,
+                        decoration: const InputDecoration(labelText: 'Görünüm Modu', border: OutlineInputBorder()),
+                        items: const [
+                          DropdownMenuItem(value: 'grid', child: Text('Izgara (Grid)')),
+                          DropdownMenuItem(value: 'carousel', child: Text('Kaydırmalı (Carousel)')),
+                        ],
+                        onChanged: (val) => setState(() => _themeCategoryMode = val ?? 'grid'),
+                      ),
+                      const SizedBox(height: 8),
+                      _buildInput('Bölüm Başlığı', _themeCategoryTitleController, hint: 'Popüler Kategoriler'),
+                      const Divider(),
+                      const Text('Gelişmiş Görseller', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
+                      _buildInput('Büyük Logo URL (Masaüstü Header)', _logoLargeController, hint: 'https://...'),
+                      const Text('Varsa, masaüstü menüde bu logo kullanılır. Yoksa normal logo + metin görünür.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                   ]),
+                ],
+              ),
+            ),
 
-               // Resend
-               const Text('Resend (E-posta)', style: TextStyle(fontWeight: FontWeight.bold)),
-               const SizedBox(height: 8),
-               _buildInput('Resend API Key', _resendApiKeyController, obscureText: true, hint: 're_123...'),
+            // TAB 3: İÇERİK (CMS)
+            SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                   _buildSection(context, 'Vitrin Özellikleri (Hero Stats)', LucideIcons.star, [
+                      const Text('Anasayfa banner altında görünen 3-4 maddelik özellikler.', style: TextStyle(color: Colors.grey)),
+                      const SizedBox(height: 16),
+                      ..._heroFeatures.map((f) {
+                        final idx = _heroFeatures.indexOf(f);
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          child: ListTile(
+                            leading: Icon(LucideIcons.getIcon(f['icon'] ?? 'star'), color: AppColors.primary),
+                            title: Text(f['title'] ?? ''),
+                            subtitle: Text(f['desc'] ?? ''),
+                            trailing: IconButton(icon: const Icon(LucideIcons.trash, size: 16), onPressed: () => setState(() => _heroFeatures.removeAt(idx))),
+                          ),
+                        );
+                      }).toList(),
+                      ElevatedButton.icon(
+                        icon: const Icon(LucideIcons.plus, size: 16),
+                        label: const Text('Özellik Ekle'),
+                        onPressed: () => _addHeroFeatureDialog(),
+                      )
+                   ]),
+                   const SizedBox(height: 24),
+                   _buildSection(context, 'Sıkça Sorulan Sorular', LucideIcons.helpCircle, [
+                      const Text('/sss sayfasında görünecek soru ve cevaplar.', style: TextStyle(color: Colors.grey)),
+                      const SizedBox(height: 16),
+                      ReorderableListView(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        onReorder: (oldIdx, newIdx) {
+                           setState(() {
+                             if (oldIdx < newIdx) newIdx -= 1;
+                             final item = _faqs.removeAt(oldIdx);
+                             _faqs.insert(newIdx, item);
+                           });
+                        },
+                        children: [
+                          for (int i = 0; i < _faqs.length; i++)
+                            Card(
+                              key: ValueKey(_faqs[i]['id'] ?? i), // Use ID if available, else index
+                              margin: const EdgeInsets.only(bottom: 8),
+                              child: ListTile(
+                                handleColor: Colors.grey,
+                                title: Text(_faqs[i]['question']),
+                                subtitle: Text(_faqs[i]['answer'], maxLines: 1, overflow: TextOverflow.ellipsis),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(icon: const Icon(LucideIcons.edit, size: 16), onPressed: () => _editFaqDialog(i)),
+                                    IconButton(icon: const Icon(LucideIcons.trash, size: 16, color: Colors.red), onPressed: () => setState(() => _faqs.removeAt(i))),
+                                  ],
+                                ),
+                              ),
+                            )
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      ElevatedButton.icon(
+                        icon: const Icon(LucideIcons.plus, size: 16),
+                        label: const Text('Soru Ekle'),
+                        onPressed: () => _editFaqDialog(null),
+                      )
+                   ]),
+                ],
+              ),
+            ),
 
-               const Divider(height: 32),
+            // TAB 3: SİSTEM & API (Integrations, Operations)
+            SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                   _buildSection(context, 'Operasyonel', LucideIcons.settings, [
+                      SwitchListTile(
+                        title: const Text('Bakım Modu'),
+                        subtitle: const Text('Mağazayı geçici olarak kapatır'),
+                        value: _store!.maintenanceMode,
+                        onChanged: (val) => _updateSingleField('maintenance_mode', val), // Simplified Optimistic UI handled by reload usually
+                      ),
+                      const Divider(),
+                      _buildNumberInput('Minimum Sipariş Tutarı', _store!.minOrderAmount.toString(), (val) {
+                         final v = double.tryParse(val) ?? 0.0;
+                         _updateSingleField('min_order_amount', v);
+                      }),
+                      if (Provider.of<UserProvider>(context).isSuperAdmin) ...[
+                        const Divider(),
+                         Padding(
+                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                           child: Row(
+                             children: [
+                               const Expanded(child: Text("Komisyon Tipi", style: TextStyle(fontWeight: FontWeight.w500))),
+                               DropdownButton<String>(
+                                 value: _store!.commissionType,
+                                 onChanged: (String? newVal) {
+                                   if (newVal != null) _updateSingleField('commission_type', newVal);
+                                 },
+                                 items: const [
+                                   DropdownMenuItem(value: 'percentage', child: Text('Yüzde (%)')),
+                                   DropdownMenuItem(value: 'fixed', child: Text('Sabit Tutar')),
+                                 ],
+                               ),
+                             ],
+                           ),
+                         ),
+                         _buildNumberInput(
+                           _store!.commissionType == 'percentage' ? 'Komisyon Oranı (%)' : 'Komisyon Tutarı', 
+                           _store!.commissionRate.toString(), 
+                           (val) {
+                             final v = double.tryParse(val) ?? 0.0;
+                             _updateSingleField('commission_rate', v);
+                           }
+                         ),
+                         const Divider(color: Colors.red),
+                         SwitchListTile(
+                            title: const Text('Mağaza Erişimi (Yetkili)', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                            subtitle: const Text('Ödeme yapılmadığında mağazayı askıya al.'),
+                            value: !_store!.isSuspended,
+                            activeColor: Colors.green,
+                            inactiveThumbColor: Colors.red,
+                            onChanged: (val) => _updateSingleField('is_suspended', !val),
+                         ),
+                      ],
+                   ]),
+                   const SizedBox(height: 24),
+                   _buildSection(context, 'Entegrasyonlar & API', LucideIcons.webhook, [
+                      const Text('Bu anahtarlar yalnızca mağaza yöneticisi tarafından görülmelidir.', style: TextStyle(fontSize: 12, color: Colors.orange)),
+                      const SizedBox(height: 16),
+                      const Text('OneSignal (Bildirim)', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
+                      _buildInput('OneSignal App ID', _onesignalAppIdController, hint: 'Dosya ayarlarından alınır'),
+                      _SecretInputField(label: 'OneSignal REST API Key', controller: _onesignalApiKeyController, hint: 'Gizli Anahtar'),
+                      const Divider(height: 32),
+                      const Text('Resend (E-posta)', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
+                      _SecretInputField(label: 'Resend API Key', controller: _resendApiKeyController, hint: 're_123...'),
+                      const Divider(height: 32),
+                      const Text('Cloudflare R2 (Depolama)', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
+                      _buildInput('R2 Account ID', _r2AccountIdController, hint: 'Cloudflare Hesap ID'),
+                      _buildInput('R2 Bucket Name', _r2BucketNameController, hint: 'images-bucket'),
+                      _buildInput('R2 Public Domain', _r2PublicUrlController, hint: 'https://pub-xxxx.r2.dev'),
+                      _buildInput('R2 Access Key ID', _r2AccessKeyIdController, hint: 'Görünür Anahtar'),
+                      _SecretInputField(label: 'R2 Secret Access Key', controller: _r2SecretAccessKeyController, hint: 'Gizli Anahtar'),
+                   ]),
+                ],
+              ),
+            ),
 
-               // Cloudflare
-               const Text('Cloudflare R2 (Depolama)', style: TextStyle(fontWeight: FontWeight.bold)),
-               const SizedBox(height: 8),
-               _buildInput('R2 Public Bucket URL', _r2PublicUrlController, hint: 'https://pub-xxxx.r2.dev'),
-            ]),
-            
-            const SizedBox(height: 80), // Space for fab
+            // TAB 4: YASAL (Policies)
+            SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                   _buildSection(context, 'Yasal Metinler', LucideIcons.fileText, [
+                      const Text('Mağazanız için geçerli yasal metinleri buraya giriniz.', style: TextStyle(color: Colors.grey)),
+                      const SizedBox(height: 16),
+                      _buildInput('Mesafeli Satış Sözleşmesi & İptal İade', _policyCancellationController, maxLines: 15),
+                      _buildInput('Gizlilik Politikası', _policyPrivacyController, maxLines: 15),
+                      _buildInput('Kullanım Koşulları', _policyTermsController, maxLines: 15),
+                   ]),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -328,13 +724,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _buildInput(String label, TextEditingController controller, {IconData? icon, bool readOnly = false, String? hint, int maxLines = 1}) {
+  Widget _buildInput(String label, TextEditingController controller, {IconData? icon, bool readOnly = false, String? hint, int maxLines = 1, bool obscureText = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: TextField(
         controller: controller,
         readOnly: readOnly,
         maxLines: maxLines,
+        obscureText: obscureText,
         decoration: InputDecoration(
           labelText: label,
           hintText: hint,
@@ -363,6 +760,152 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+  // FAQ & CMS Helpers
+  Future<void> _loadFaqs() async {
+    if (_store == null) return;
+    try {
+      final res = await Supabase.instance.client
+          .from('store_faqs')
+          .select()
+          .eq('store_id', _store!.id)
+          .order('display_order');
+      if (mounted) setState(() => _faqs = List<Map<String, dynamic>>.from(res));
+    } catch (e) {
+      print('FAQ Load Error: $e');
+    }
+  }
+
+  Future<void> _saveFaqs() async {
+    if (_store == null) return;
+    // 1. Delete all for this store (simplest sync strategy given low volume) -> Or Upsert.
+    // Better: Upsert existing, Delete removed?
+    // Simplified: Delete all and re-insert is risky for huge data but fine for <50 items.
+    // Let's do: Upsert logic manually.
+    
+    // Actually simpler: Just loop and upsert. If ID is present update, else insert.
+    // And handle deletions? Tracking deletions is complex in this UI state.
+    // Strategy: Delete not in current List?
+    // Simplest robust way for small list: Sync local list to DB.
+    
+    final db = Supabase.instance.client;
+    // Get existing IDs
+    final existingParams = await db.from('store_faqs').select('id').eq('store_id', _store!.id);
+    final existingIds = (existingParams as List).map((e) => e['id']).toSet();
+    
+    final currentIds = _faqs.where((e) => e['id'] != null).map((e) => e['id']).toSet();
+    final toDelete = existingIds.difference(currentIds);
+
+    if (toDelete.isNotEmpty) {
+      await db.from('store_faqs').delete().in_('id', toDelete.toList());
+    }
+
+    for (int i = 0; i < _faqs.length; i++) {
+       final faq = _faqs[i];
+       final data = {
+         'store_id': _store!.id,
+         'question': faq['question'],
+         'answer': faq['answer'],
+         'display_order': i,
+         'is_active': true
+       };
+       if (faq['id'] != null) {
+         await db.from('store_faqs').update(data).eq('id', faq['id']);
+       } else {
+         final res = await db.from('store_faqs').insert(data).select().single();
+         setState(() {
+           _faqs[i]['id'] = res['id'];
+         });
+       }
+    }
+  }
+
+  void _addHeroFeatureDialog() {
+    String title = '', desc = '', icon = 'star';
+    showDialog(context: context, builder: (ctx) => AlertDialog(
+       title: const Text('Özellik Ekle'),
+       content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(decoration: const InputDecoration(labelText: 'Başlık (Örn: Hızlı Kargo)'), onChanged: (v) => title = v),
+          TextField(decoration: const InputDecoration(labelText: 'Açıklama (Örn: 24 Saatte...)'), onChanged: (v) => desc = v),
+          TextField(decoration: const InputDecoration(labelText: 'İkon (Lucide adı: truck, star...)'), onChanged: (v) => icon = v),
+       ]),
+       actions: [
+         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
+         ElevatedButton(onPressed: () {
+           setState(() => _heroFeatures.add({'title': title, 'desc': desc, 'icon': icon}));
+           Navigator.pop(ctx);
+         }, child: const Text('Ekle')),
+       ],
+    ));
+  }
+
+  void _editFaqDialog(int? index) {
+    // Controller instead of string vars for editing
+    final qCtrl = TextEditingController(text: index != null ? _faqs[index]['question'] : '');
+    final aCtrl = TextEditingController(text: index != null ? _faqs[index]['answer'] : '');
+    
+    showDialog(context: context, builder: (ctx) => AlertDialog(
+       title: Text(index != null ? 'Soru Düzenle' : 'Yeni Soru'),
+       content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: qCtrl, decoration: const InputDecoration(labelText: 'Soru')),
+          const SizedBox(height: 8),
+          TextField(controller: aCtrl, decoration: const InputDecoration(labelText: 'Cevap'), maxLines: 3),
+       ]),
+       actions: [
+         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
+         ElevatedButton(onPressed: () {
+           final newItem = {
+             if (index != null) 'id': _faqs[index]['id'], // Preserve ID
+             'question': qCtrl.text, 
+             'answer': aCtrl.text
+           };
+           setState(() {
+             if (index != null) _faqs[index] = newItem; else _faqs.add(newItem);
+           });
+           Navigator.pop(ctx);
+         }, child: const Text('Kaydet')),
+       ],
+    ));
+  }
+}
+
+class _SecretInputField extends StatefulWidget {
+  final String label;
+  final TextEditingController controller;
+  final String? hint;
+
+  const _SecretInputField({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.hint,
+  });
+
+  @override
+  State<_SecretInputField> createState() => _SecretInputFieldState();
+}
+
+class _SecretInputFieldState extends State<_SecretInputField> {
+  bool _obscure = true;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: TextField(
+        controller: widget.controller,
+        obscureText: _obscure,
+        decoration: InputDecoration(
+          labelText: widget.label,
+          hintText: widget.hint,
+          border: const OutlineInputBorder(),
+          suffixIcon: IconButton(
+            icon: Icon(_obscure ? LucideIcons.eye : LucideIcons.eyeOff),
+            onPressed: () => setState(() => _obscure = !_obscure),
+          ),
+        ),
       ),
     );
   }

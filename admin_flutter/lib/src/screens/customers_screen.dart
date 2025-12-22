@@ -497,7 +497,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                 icon: const Icon(LucideIcons.messageCircle, size: 14),
                                 label: const Text('WhatsApp', style: TextStyle(fontSize: 12)),
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.green,
+                                  backgroundColor: AppColors.whatsapp,
                                   foregroundColor: Colors.white,
                                   padding: const EdgeInsets.symmetric(horizontal: 12),
                                 ),

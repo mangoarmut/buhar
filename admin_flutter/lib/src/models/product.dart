@@ -22,8 +22,12 @@ class Product {
   final Map<String, dynamic>? dimensions;
   final bool isActive;
   final bool isFeatured;
+  final bool isNew;
+  final bool isBestSeller;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+  final String? seoTitle;
+  final String? seoDescription;
 
   Product({
     required this.id,
@@ -47,8 +51,12 @@ class Product {
     this.dimensions,
     this.isActive = true,
     this.isFeatured = false,
+    this.isNew = false,
+    this.isBestSeller = false,
     this.createdAt,
     this.updatedAt,
+    this.seoTitle,
+    this.seoDescription,
   });
 
   factory Product.fromJson(Map<String, dynamic> json) {
@@ -78,8 +86,12 @@ class Product {
       dimensions: json['dimensions'] as Map<String, dynamic>?,
       isActive: json['is_active'] as bool? ?? true,
       isFeatured: json['is_featured'] as bool? ?? false,
+      isNew: json['is_new'] as bool? ?? false,
+      isBestSeller: json['is_bestseller'] as bool? ?? false,
       createdAt: json['created_at'] != null ? DateTime.parse(json['created_at']) : null,
       updatedAt: json['updated_at'] != null ? DateTime.parse(json['updated_at']) : null,
+      seoTitle: json['seo_title'] as String?,
+      seoDescription: json['seo_description'] as String?,
     );
   }
 
@@ -101,13 +113,15 @@ class Product {
       'brand_id': brandId,
       'image_url': imageUrl,
       'gallery_urls': galleryUrls,
-      // Variants not usually sent back in single product update, but good for completeness generally?
-      // Actually, we usually update variants separately. But let's include it if present.
       'variants': variants?.map((e) => e.toJson()).toList(),
       'weight': weight,
       'dimensions': dimensions,
       'is_active': isActive,
       'is_featured': isFeatured,
+      'is_new': isNew,
+      'is_bestseller': isBestSeller,
+      'seo_title': seoTitle,
+      'seo_description': seoDescription,
     };
   }
 

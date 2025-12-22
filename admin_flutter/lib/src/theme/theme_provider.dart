@@ -4,68 +4,63 @@ import 'package:google_fonts/google_fonts.dart';
 
 class ThemeProvider extends ChangeNotifier {
   static const String _themeKey = 'theme_mode';
-  ThemeMode _themeMode = ThemeMode.dark;
+  // Force Light Mode always
+  final ThemeMode _themeMode = ThemeMode.light;
 
   ThemeMode get themeMode => _themeMode;
-  bool get isDarkMode => _themeMode == ThemeMode.dark;
+  bool get isDarkMode => false;
 
   ThemeProvider() {
-    _loadTheme();
+    // No need to load theme, always light
   }
 
   Future<void> _loadTheme() async {
-    final prefs = await SharedPreferences.getInstance();
-    final isDark = prefs.getBool(_themeKey) ?? true; // Default to dark
-    _themeMode = isDark ? ThemeMode.dark : ThemeMode.light;
-    notifyListeners();
+    // No-op
   }
 
   Future<void> toggleTheme() async {
-    _themeMode = _themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_themeKey, _themeMode == ThemeMode.dark);
+    // No-op: Dark mode disabled
     notifyListeners();
   }
 
   Future<void> setTheme(ThemeMode mode) async {
-    _themeMode = mode;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_themeKey, mode == ThemeMode.dark);
-    notifyListeners();
+    // No-op
   }
 }
 
 // Shadcn UI Color Palette (OKLCH Converted)
-// Shadcn UI Color Palette (OKLCH Converted) - Corporate Edit
+// Shadcn UI Color Palette (Zinc/Slate Version) - Corporate Edit
 class AppColors {
-  // Primary (Reverted to Purple as requested)
-  static const primary = Color(0xFFF97316); // HLW Orange
+  // Primary (Deep Orange - Brand)
+  static const primary = Color(0xFFF97316); 
   
-  // Dark Theme Colors
-  static const darkBackground = Color(0xFF000000); // Pure Black
-  static const darkSurface = Color(0xFF09090B);    // Zinc 950 (Very Dark)
-  static const darkBorder = Color(0xFF3F3F46);     // Zinc 700 (Lighter for visibility)
-  static const darkInput = Color(0xFF18181B);      // Zinc 900 (Lighter than Surface for visibility)
-  static const darkSidebar = Color(0xFF000000);    // Match Background
+  // Dark Theme Colors (Zinc Scale - Soft Dark)
+  static const darkBackground = Color(0xFF0F172A); // Zinc 900
+  static const darkSurface = Color(0xFF1E293B);    // Zinc 800 (Cards/Sidebar)
+  static const darkBorder = Color(0xFF334155);     // Zinc 700
+  static const darkInput = Color(0xFF1E293B);      // Zinc 800
+  static const darkSidebar = Color(0xFF1E293B);    // Zinc 800 (Matches Surface, lighter than BG)
   
-  // Light Theme Colors
-  static const lightBackground = Color(0xFFF8FAFC); // Slate 50
+  // Light Theme Colors (Neutral Scale - Standard Clean)
+  static const lightBackground = Color(0xFFF9FAFB); // Gray 50 (Warm/Neutral, no blue tint)
   static const lightSurface = Color(0xFFFFFFFF);    // White
-  static const lightBorder = Color(0xFFE2E8F0);     // Slate 200
-  static const lightInput = Color(0xFFF1F5F9);      // Slate 100
-  static const lightSidebar = Color(0xFF0F172A);    // Slate 900 (Dark Sidebar for Light Mode)
+  static const lightBorder = Color(0xFFE5E7EB);     // Gray 200 (Subtle Border)
+  static const lightInput = Color(0xFFFFFFFF);      // White inputs for clean look (or Gray 50)
+  static const lightSidebar = Color(0xFFFFFFFF);    // White Sidebar
+  static const lightSidebarBorder = Color(0xFFE5E7EB); // Gray 200
 
   // Text Colors
-  static const darkText = Color(0xFFF8FAFC);
-  static const darkTextSecondary = Color(0xFF94A3B8);
-  static const lightText = Color(0xFF0F172A);
-  static const lightTextSecondary = Color(0xFF64748B);
+  static const darkText = Color(0xFFF9FAFB);
+  static const darkTextSecondary = Color(0xFF9CA3AF);
+  static const lightText = Color(0xFF111827);       // Gray 900 (Sharp black-ish)
+  static const lightTextSecondary = Color(0xFF6B7280); // Gray 500
 
-  // Status Colors
+  // Status Colors (Standardized)
   static const success = Color(0xFF10B981); // Emerald 500
   static const warning = Color(0xFFF59E0B); // Amber 500
   static const error = Color(0xFFEF4444);   // Red 500
   static const info = Color(0xFF3B82F6);    // Blue 500
+  static const whatsapp = Color(0xFF25D366); // WhatsApp Brand
 }
 
 // Theme Data Factory
@@ -130,15 +125,14 @@ class AppTheme {
       ),
       dividerColor: AppColors.lightBorder,
       iconTheme: const IconThemeData(color: AppColors.lightTextSecondary),
-      // Set NavigationRailTheme to use Dark Sidebar colors even in Light Mode
       navigationRailTheme: const NavigationRailThemeData(
         backgroundColor: AppColors.lightSidebar,
-        selectedIconTheme: IconThemeData(color: Colors.white),
-        unselectedIconTheme: IconThemeData(color: AppColors.darkTextSecondary),
-        selectedLabelTextStyle: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        unselectedLabelTextStyle: TextStyle(color: AppColors.darkTextSecondary),
+        selectedIconTheme: IconThemeData(color: AppColors.primary),
+        unselectedIconTheme: IconThemeData(color: AppColors.lightTextSecondary),
+        selectedLabelTextStyle: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
+        unselectedLabelTextStyle: TextStyle(color: AppColors.lightTextSecondary),
         useIndicator: true,
-        indicatorColor: AppColors.primary,
+        indicatorColor: Color(0xFFFFF7ED), 
       ),
     );
   }

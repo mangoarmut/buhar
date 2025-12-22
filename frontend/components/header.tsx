@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useMemo } from "react"
 import { ShoppingCart, Menu, X, Search, ChevronDown, Heart, BarChart3, User as UserIcon, Bell, LogOut, Package, Settings } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -37,11 +37,11 @@ export function Header() {
   const siteConfig = useSiteConfig()
 
   // Initialize Fuse instance
-  const fuse = new Fuse(searchIndex, {
-    keys: ['name', 'category', 'brand.name'],
+  const fuse = useMemo(() => new Fuse(searchIndex, {
+    keys: ['name', 'category', 'category.name', 'brand.name'],
     threshold: 0.3, // 0.0 = exact match, 1.0 = match anything
     includeScore: true
-  })
+  }), [searchIndex])
 
   // Fetch categories and search index
   useEffect(() => {
@@ -84,7 +84,7 @@ export function Header() {
       setSearchResults([])
       setShowSearch(false)
     }
-  }, [searchQuery, searchIndex])
+  }, [searchQuery, fuse, searchIndex])
 
   // Close search on click outside
   useEffect(() => {
@@ -124,301 +124,377 @@ export function Header() {
     window.location.href = '/'
   }
 
+  const headerStyle = siteConfig.themeConfig?.layout?.header_style || 'default'
+
+  const largeLogo = siteConfig.themeConfig?.layout?.large_logo
+
+  const Logo = ({ size = 'normal' }: { size?: 'normal' | 'large' }) => {
+    if (largeLogo) {
+      return (
+        <Link href="/" className="flex items-center">
+          <img
+            src={largeLogo}
+            alt={siteConfig.name}
+            className={`${size === 'large' ? "h-14" : "h-10"} w-auto object-contain`}
+          />
+        </Link>
+      )
+    }
+    return (
+      <Link href="/" className="flex items-center gap-2">
+        <img src={siteConfig.logo || "/android-chrome-192x192.png"} alt={siteConfig.name} className={size === 'large' ? "w-12 h-12" : "w-10 h-10"} />
+        <span className={`${size === 'large' ? 'text-2xl' : 'text-xl'} font-bold text-foreground`}>{siteConfig.name}</span>
+      </Link>
+    )
+  }
+
+  // Common Nav Links
+  const NavLinks = () => (
+    <nav className="hidden items-center gap-6 lg:flex">
+      <Link href="/" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
+        Ana Sayfa
+      </Link>
+      <DropdownMenu>
+        <DropdownMenuTrigger className="flex items-center gap-1 text-sm font-medium text-foreground hover:text-primary transition-colors">
+          Kategoriler <ChevronDown className="h-4 w-4" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="center" className="w-48">
+          {categories.map((category) => (
+            <DropdownMenuItem key={category.id} asChild>
+              <Link href={`/urunler?kategori=${category.slug}`}>{category.name}</Link>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Link href="/urunler" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
+        Ürünler
+      </Link>
+      <Link href="/hakkimizda" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
+        Hakkımızda
+      </Link>
+      <Link href="/blog" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
+        Blog
+      </Link>
+      <Link href="/iletisim" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
+        İletişim
+      </Link>
+    </nav>
+  )
+
+  const SearchBar = ({ className = "" }: { className?: string }) => (
+    <div className={`hidden items-center gap-2 md:flex relative ${className}`} ref={searchRef}>
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          placeholder="Ürün ara..."
+          className="w-64 pl-9 bg-secondary border-border"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          onFocus={() => searchQuery.length > 1 && setShowSearch(true)}
+        />
+      </div>
+      {/* Search Suggestions Dropdown */}
+      {showSearch && searchResults.length > 0 && (
+        <div className="absolute top-full left-0 right-0 mt-2 bg-card border border-border rounded-lg shadow-lg overflow-hidden z-50">
+          {searchResults.map((product) => (
+            <Link
+              key={product.id}
+              href={`/urun/${product.slug || product.id}`}
+              className="flex items-center gap-3 p-3 hover:bg-secondary transition-colors"
+              onClick={() => { setShowSearch(false); setSearchQuery("") }}
+            >
+              <div className="h-10 w-10 rounded bg-secondary overflow-hidden shrink-0">
+                <img src={product.image || "/placeholder.svg"} alt={product.name} className="h-full w-full object-cover" />
+              </div>
+              <div className="flex flex-col">
+                <span className="font-medium text-foreground">{product.name}</span>
+                <span className="text-xs text-muted-foreground">{typeof product.category === 'object' ? (product.category as any)?.name : product.category}</span>
+              </div>
+              <span className="text-sm font-bold text-primary">₺{product.price}</span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+
+  const Actions = () => (
+    <div className="flex items-center gap-2">
+      <ThemeToggle />
+
+      {/* Favoriler */}
+      <Button variant="ghost" size="icon" className="hidden md:flex relative" asChild>
+        <Link href="/favoriler">
+          <Heart className="h-5 w-5" />
+          {favorites.length > 0 && (
+            <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full p-0 text-xs flex items-center justify-center bg-red-500 text-white">
+              {favorites.length}
+            </Badge>
+          )}
+        </Link>
+      </Button>
+
+      {/* Karşılaştırma */}
+      <Button variant="ghost" size="icon" className="hidden md:flex relative" asChild>
+        <Link href="/karsilastir">
+          <BarChart3 className="h-5 w-5" />
+          {compareList.length > 0 && (
+            <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full p-0 text-xs flex items-center justify-center bg-primary text-primary-foreground">
+              {compareList.length}
+            </Badge>
+          )}
+        </Link>
+      </Button>
+
+      {/* Bildirimler */}
+      {user && (
+        <Button variant="ghost" size="icon" className="relative" asChild>
+          <Link href="/hesabim/bildirimler">
+            <Bell className="h-5 w-5" />
+            {unreadCount > 0 && (
+              <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full p-0 text-xs flex items-center justify-center bg-red-500 text-white">
+                {unreadCount}
+              </Badge>
+            )}
+          </Link>
+        </Button>
+      )}
+
+      {/* Kullanıcı Menüsü */}
+      {user ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" className="relative">
+              <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
+                <span className="text-sm font-medium text-primary">
+                  {user.user_metadata?.full_name?.[0]?.toUpperCase() || user.email?.[0]?.toUpperCase()}
+                </span>
+              </div>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <div className="px-3 py-2">
+              <p className="text-sm font-medium">{user.user_metadata?.full_name || 'Kullanıcı'}</p>
+              <p className="text-xs text-muted-foreground">{user.email}</p>
+            </div>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link href="/hesabim" className="cursor-pointer">
+                <UserIcon className="mr-2 h-4 w-4" />
+                Hesabım
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/hesabim/siparislerim" className="cursor-pointer">
+                <Package className="mr-2 h-4 w-4" />
+                Siparişlerim
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/hesabim/bildirimler" className="cursor-pointer">
+                <Bell className="mr-2 h-4 w-4" />
+                Bildirimler
+                {unreadCount > 0 && (
+                  <Badge className="ml-auto bg-red-500 text-white">{unreadCount}</Badge>
+                )}
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={handleSignOut} className="text-red-500 cursor-pointer">
+              <LogOut className="mr-2 h-4 w-4" />
+              Çıkış Yap
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : (
+        <Button variant="ghost" size="icon" asChild>
+          <Link href="/giris">
+            <UserIcon className="h-5 w-5" />
+          </Link>
+        </Button>
+      )}
+
+      {/* Sepet */}
+      <Button variant="ghost" size="icon" className="relative" asChild>
+        <Link href="/sepet">
+          <ShoppingCart className="h-5 w-5" />
+          {totalItems > 0 && (
+            <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full p-0 text-xs flex items-center justify-center bg-primary text-primary-foreground">
+              {totalItems}
+            </Badge>
+          )}
+        </Link>
+      </Button>
+
+      <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
+        {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+      </Button>
+    </div>
+  )
+
+  // Secondary Nav for Centered Layout (Below main header)
+  const BottomNav = () => (
+    <div className="hidden lg:flex justify-center py-3 border-t border-border">
+      <nav className="flex items-center gap-8">
+        <Link href="/" className="text-sm font-medium text-foreground hover:text-primary transition-colors">Ana Sayfa</Link>
+        <DropdownMenu>
+          <DropdownMenuTrigger className="flex items-center gap-1 text-sm font-medium text-foreground hover:text-primary transition-colors outline-none">
+            Kategoriler <ChevronDown className="h-4 w-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="center" className="w-48">
+            {categories.map((category) => (
+              <DropdownMenuItem key={category.id} asChild>
+                <Link href={`/urunler?kategori=${category.slug}`}>{category.name}</Link>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Link href="/urunler" className="text-sm font-medium text-foreground hover:text-primary transition-colors">Ürünler</Link>
+        <Link href="/hakkimizda" className="text-sm font-medium text-foreground hover:text-primary transition-colors">Hakkımızda</Link>
+        <Link href="/blog" className="text-sm font-medium text-foreground hover:text-primary transition-colors">Blog</Link>
+        <Link href="/iletisim" className="text-sm font-medium text-foreground hover:text-primary transition-colors">İletişim</Link>
+      </nav>
+    </div>
+  )
+
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="container mx-auto px-4">
-        <div className="flex h-16 items-center justify-between">
-          {/* Logo */}
-          <Link href="/" className="flex items-center gap-2">
-            <img src="/android-chrome-192x192.png" alt="HLW Likit" className="w-10 h-10" />
-            <span className="text-xl font-bold text-foreground">{siteConfig.name}</span>
-          </Link>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden items-center gap-6 lg:flex">
-            <Link href="/" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
-              Ana Sayfa
-            </Link>
-            <DropdownMenu>
-              <DropdownMenuTrigger className="flex items-center gap-1 text-sm font-medium text-foreground hover:text-primary transition-colors">
-                Kategoriler <ChevronDown className="h-4 w-4" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="center" className="w-48">
-                {categories.map((category) => (
-                  <DropdownMenuItem key={category.id} asChild>
-                    <Link href={`/urunler?kategori=${category.slug}`}>{category.name}</Link>
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <Link href="/urunler" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
-              Ürünler
-            </Link>
-            <Link
-              href="/hakkimizda"
-              className="text-sm font-medium text-foreground hover:text-primary transition-colors"
-            >
-              Hakkımızda
-            </Link>
-            <Link href="/blog" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
-              Blog
-            </Link>
-            <Link href="/iletisim" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
-              İletişim
-            </Link>
-          </nav>
-
-          {/* Search and Actions */}
-          <div className="flex items-center gap-2">
-            <div className="hidden items-center gap-2 md:flex relative" ref={searchRef}>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  placeholder="Ürün ara..."
-                  className="w-64 pl-9 bg-secondary border-border"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onFocus={() => searchQuery.length > 1 && setShowSearch(true)}
-                />
+      {/* === CENTERED LAYOUT (Luxury / Magazine Style) === */}
+      {headerStyle === 'centered' && (
+        <div className="flex flex-col w-full">
+          <div className="container mx-auto px-4 h-20 flex items-center justify-between relative">
+            {/* Left: Search (Desktop) / Menu (Mobile) */}
+            <div className="flex-1 flex justify-start items-center">
+              <Button variant="ghost" size="icon" className="lg:hidden mr-2" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
+                <Menu className="h-6 w-6" />
+              </Button>
+              <div className="hidden lg:block w-64">
+                <SearchBar />
               </div>
+            </div>
 
-              {/* Search Suggestions Dropdown */}
+            {/* Center: Logo */}
+            <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+              <Logo size="large" />
+            </div>
+
+            {/* Right: Actions */}
+            <div className="flex-1 flex justify-end items-center gap-2">
+              <Actions />
+            </div>
+          </div>
+          {/* Navigation Row (Desktop Only) */}
+          <BottomNav />
+        </div>
+      )}
+
+      {/* === MINIMAL LAYOUT (Search Focused / Marketplace Style) === */}
+      {headerStyle === 'minimal' && (
+        <div className="container mx-auto px-4 h-16 flex items-center gap-4 justify-between">
+          {/* Logo Left */}
+          <div className="shrink-0">
+            <Logo />
+          </div>
+
+          {/* Search Center (Max Width) */}
+          <div className="flex-1 max-w-2xl hidden md:block px-4">
+            <div className="relative group">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <Search className="h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+              </div>
+              <Input
+                placeholder="Aradığınız ürün nedir?"
+                className="w-full pl-10 bg-secondary/50 border-transparent focus:bg-background focus:border-primary transition-all rounded-full"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onFocus={() => searchQuery.length > 1 && setShowSearch(true)}
+              />
+              {/* Reuse existing search dropdown logic if needed, or keeping minimal w/o dropdown for now */}
               {showSearch && searchResults.length > 0 && (
-                <div className="absolute top-full left-0 right-0 mt-2 bg-card border border-border rounded-lg shadow-lg overflow-hidden z-50">
+                <div className="absolute top-full left-0 right-0 mt-2 bg-card border border-border rounded-lg shadow-xl overflow-hidden z-50">
                   {searchResults.map((product) => (
-                    <Link
-                      key={product.id}
-                      href={`/urun/${product.slug || product.id}`}
-                      className="flex items-center gap-3 p-3 hover:bg-secondary transition-colors"
-                      onClick={() => {
-                        setShowSearch(false)
-                        setSearchQuery("")
-                      }}
-                    >
-                      <div className="h-10 w-10 rounded bg-secondary overflow-hidden shrink-0">
-                        <img
-                          src={product.image || "/placeholder.svg"}
-                          alt={product.name}
-                          className="h-full w-full object-cover"
-                        />
+                    <Link key={product.id} href={`/urun/${product.slug || product.id}`} onClick={() => { setShowSearch(false); setSearchQuery("") }} className="flex items-center gap-3 p-3 hover:bg-secondary/50">
+                      <img src={product.image || "/placeholder.svg"} className="h-8 w-8 rounded object-cover" alt="" />
+                      <div className="flex-1 min-w-0">
+                        <div className="font-medium truncate">{product.name}</div>
                       </div>
-                      <div className="flex flex-col">
-                        <span className="font-medium text-foreground">{product.name}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {product.brand?.name ? `${product.brand.name} • ` : ''}
-                          {product.category}
-                        </span>
-                      </div>
-                      <span className="text-sm font-bold text-primary">₺{product.price}</span>
+                      <span className="font-bold text-primary">₺{product.price}</span>
                     </Link>
                   ))}
-                  <Link
-                    href={`/urunler?arama=${searchQuery}`}
-                    className="block p-3 text-center text-sm text-primary hover:bg-secondary transition-colors border-t border-border"
-                    onClick={() => {
-                      setShowSearch(false)
-                      setSearchQuery("")
-                    }}
-                  >
-                    Tüm sonuçları gör
-                  </Link>
                 </div>
               )}
             </div>
+          </div>
 
-            <ThemeToggle />
-
-            <Button variant="ghost" size="icon" className="hidden md:flex relative" asChild>
-              <Link href="/favoriler">
-                <Heart className="h-5 w-5" />
-                {favorites.length > 0 && (
-                  <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full p-0 text-xs flex items-center justify-center bg-red-500 text-white">
-                    {favorites.length}
-                  </Badge>
-                )}
-              </Link>
-            </Button>
-
-            <Button variant="ghost" size="icon" className="hidden md:flex relative" asChild>
-              <Link href="/karsilastir">
-                <BarChart3 className="h-5 w-5" />
-                {compareList.length > 0 && (
-                  <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full p-0 text-xs flex items-center justify-center bg-primary text-primary-foreground">
-                    {compareList.length}
-                  </Badge>
-                )}
-              </Link>
-            </Button>
-
-            {/* Notification Bell - only show when logged in */}
-            {user && (
-              <Button variant="ghost" size="icon" className="relative" asChild>
-                <Link href="/hesabim/bildirimler">
-                  <Bell className="h-5 w-5" />
-                  {unreadCount > 0 && (
-                    <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full p-0 text-xs flex items-center justify-center bg-red-500 text-white">
-                      {unreadCount}
-                    </Badge>
-                  )}
-                </Link>
-              </Button>
-            )}
-
-            {/* User Profile Dropdown */}
-            {user ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="relative">
-                    <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
-                      <span className="text-sm font-medium text-primary">
-                        {user.user_metadata?.full_name?.[0]?.toUpperCase() || user.email?.[0]?.toUpperCase()}
-                      </span>
-                    </div>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <div className="px-3 py-2">
-                    <p className="text-sm font-medium">{user.user_metadata?.full_name || 'Kullanıcı'}</p>
-                    <p className="text-xs text-muted-foreground">{user.email}</p>
-                  </div>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild>
-                    <Link href="/hesabim" className="cursor-pointer">
-                      <UserIcon className="mr-2 h-4 w-4" />
-                      Hesabım
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link href="/hesabim/siparislerim" className="cursor-pointer">
-                      <Package className="mr-2 h-4 w-4" />
-                      Siparişlerim
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link href="/hesabim/bildirimler" className="cursor-pointer">
-                      <Bell className="mr-2 h-4 w-4" />
-                      Bildirimler
-                      {unreadCount > 0 && (
-                        <Badge className="ml-auto bg-red-500 text-white">{unreadCount}</Badge>
-                      )}
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={handleSignOut} className="text-red-500 cursor-pointer">
-                    <LogOut className="mr-2 h-4 w-4" />
-                    Çıkış Yap
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : (
-              <Button variant="ghost" size="icon" asChild>
-                <Link href="/giris">
-                  <UserIcon className="h-5 w-5" />
-                </Link>
-              </Button>
-            )}
-
-            <Button variant="ghost" size="icon" className="relative" asChild>
-              <Link href="/sepet">
-                <ShoppingCart className="h-5 w-5" />
-                {totalItems > 0 && (
-                  <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full p-0 text-xs flex items-center justify-center bg-primary text-primary-foreground">
-                    {totalItems}
-                  </Badge>
-                )}
-              </Link>
-            </Button>
-
-            {/* Mobile Menu Button */}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="lg:hidden"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            >
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          {/* Actions Right */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="md:hidden">
+              <Button variant="ghost" size="icon" onClick={() => setShowSearch(!showSearch)}><Search className="h-5 w-5" /></Button>
+            </div>
+            <Actions />
+            <Button variant="ghost" size="icon" className="lg:hidden ml-1" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
+              <Menu className="h-5 w-5" />
             </Button>
           </div>
         </div>
+      )}
 
-        {/* Mobile Menu */}
-        {mobileMenuOpen && (
-          <div className="border-t border-border py-4 lg:hidden">
-            <div className="mb-4">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  placeholder="Ürün ara..."
-                  className="w-full pl-9 bg-secondary border-border"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-              </div>
+      {/* === DEFAULT LAYOUT (Classic E-commerce) === */}
+      {headerStyle === 'default' && (
+        <div className="container mx-auto px-4 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-8">
+            <Logo />
+            <NavLinks />
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="hidden xl:block w-64"><SearchBar /></div>
+            <Actions />
+            <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
+              <Menu className="h-5 w-5" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Search Bar (Expanded for Minimal/Default if needed) */}
+      {headerStyle === 'minimal' && showSearch && (
+        <div className="md:hidden px-4 pb-4 animate-in slide-in-from-top-1">
+          <Input
+            autoFocus
+            placeholder="Ürün ara..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          {/* Mobile Results... */}
+        </div>
+      )}
+
+      {/* Mobile Menu Overlay (Shared) */}
+      {mobileMenuOpen && (
+        <div className="border-t border-border py-4 lg:hidden animate-in slide-in-from-top-2 bg-background">
+          <div className="container px-4">
+            <div className="mb-4 relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input placeholder="Mobil arama..." className="w-full pl-9" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
             </div>
-            <nav className="flex flex-col gap-3">
-              <Link
-                href="/"
-                className="text-sm font-medium text-foreground hover:text-primary"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Ana Sayfa
-              </Link>
-              <Link
-                href="/urunler"
-                className="text-sm font-medium text-foreground hover:text-primary"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Ürünler
-              </Link>
+            <nav className="grid gap-2">
+              <Link href="/" className="px-2 py-2 hover:bg-secondary rounded font-medium" onClick={() => setMobileMenuOpen(false)}>Ana Sayfa</Link>
+              <Link href="/urunler" className="px-2 py-2 hover:bg-secondary rounded font-medium" onClick={() => setMobileMenuOpen(false)}>Ürünler</Link>
+              <div className="px-2 py-2 font-medium text-muted-foreground text-sm">Kategoriler</div>
               {categories.map((category) => (
-                <Link
-                  key={category.id}
-                  href={`/urunler?kategori=${category.slug}`}
-                  className="pl-4 text-sm text-muted-foreground hover:text-primary"
-                  onClick={() => setMobileMenuOpen(false)}
-                >
+                <Link key={category.id} href={`/urunler?kategori=${category.slug}`} className="px-4 py-2 hover:bg-secondary rounded font-medium text-sm" onClick={() => setMobileMenuOpen(false)}>
                   {category.name}
                 </Link>
               ))}
-              <Link
-                href="/favoriler"
-                className="text-sm font-medium text-foreground hover:text-primary"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Favorilerim ({favorites.length})
-              </Link>
-              <Link
-                href="/karsilastir"
-                className="text-sm font-medium text-foreground hover:text-primary"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Karşılaştır ({compareList.length})
-              </Link>
-              <Link
-                href="/hakkimizda"
-                className="text-sm font-medium text-foreground hover:text-primary"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Hakkımızda
-              </Link>
-              <Link
-                href="/blog"
-                className="text-sm font-medium text-foreground hover:text-primary"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Blog
-              </Link>
-              <Link
-                href="/iletisim"
-                className="text-sm font-medium text-foreground hover:text-primary"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                İletişim
-              </Link>
+              <div className="h-px bg-border my-2"></div>
+              <Link href="/hakkimizda" className="px-2 py-2 hover:bg-secondary rounded font-medium" onClick={() => setMobileMenuOpen(false)}>Hakkımızda</Link>
+              <Link href="/iletisim" className="px-2 py-2 hover:bg-secondary rounded font-medium" onClick={() => setMobileMenuOpen(false)}>İletişim</Link>
             </nav>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </header>
   )
 }

@@ -9,7 +9,12 @@ class Review {
   final String? comment;
   final String status; // pending, approved, rejected
   final DateTime? createdAt;
+
   final Profile? user; // Joined profile
+  final String? customerName;
+  final String? customerEmail;
+  final String? title;
+  final bool? isFeatured;
 
   Review({
     required this.id,
@@ -21,6 +26,10 @@ class Review {
     required this.status,
     this.createdAt,
     this.user,
+    this.customerName,
+    this.customerEmail,
+    this.title,
+    this.isFeatured,
   });
 
   factory Review.fromJson(Map<String, dynamic> json) {
@@ -33,7 +42,11 @@ class Review {
       comment: json['comment'],
       status: json['status'] ?? 'pending',
       createdAt: json['created_at'] != null ? DateTime.parse(json['created_at']) : null,
-      user: json['profiles'] != null ? Profile.fromJson(json['profiles']) : null,
+       user: json['profiles'] != null ? Profile.fromJson(json['profiles']) : null,
+       customerName: json['customer_name'],
+       customerEmail: json['customer_email'],
+       title: json['title'],
+       isFeatured: json['is_featured'],
     );
   }
 

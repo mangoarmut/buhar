@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:provider/provider.dart';
 import 'providers/user_provider.dart';
 import 'screens/login_screen.dart';
-import 'screens/fuse_dashboard.dart';
+import 'screens/dashboard_screen.dart';
 
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
@@ -19,7 +19,7 @@ class AuthGate extends StatelessWidget {
     }
 
     if (userProvider.userId != null) {
-      return const FuseDashboard();
+      return const DashboardScreen();
     }
 
     return const LoginScreen();

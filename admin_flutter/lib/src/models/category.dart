@@ -10,6 +10,8 @@ class Category {
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final List<String>? allowedRoles;
+  final String? seoTitle;
+  final String? seoDescription;
 
   Category({
     required this.id,
@@ -23,6 +25,8 @@ class Category {
     this.createdAt,
     this.updatedAt,
     this.allowedRoles,
+    this.seoTitle,
+    this.seoDescription,
   });
 
   factory Category.fromJson(Map<String, dynamic> json) {
@@ -40,6 +44,8 @@ class Category {
       allowedRoles: json['allowed_roles'] != null 
           ? List<String>.from(json['allowed_roles'])
           : null,
+      seoTitle: json['seo_title'] as String?,
+      seoDescription: json['seo_description'] as String?,
     );
   }
 
@@ -54,6 +60,8 @@ class Category {
       'is_active': isActive,
       'sort_order': sortOrder,
       'allowed_roles': allowedRoles,
+      'seo_title': seoTitle,
+      'seo_description': seoDescription,
     };
   }
 }

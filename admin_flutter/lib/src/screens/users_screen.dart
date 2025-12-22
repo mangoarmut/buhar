@@ -15,8 +15,10 @@ class _UsersScreenState extends State<UsersScreen> {
   final _userRepo = UserRepository();
   
   List<Profile> _users = [];
+  List<UserInvite> _invites = [];
   Map<String, int> _roleCounts = {};
   bool _isLoading = true;
+  bool _isLoadingInvites = false;
   String? _selectedRole;
   String _searchQuery = '';
   final _searchController = TextEditingController();
@@ -25,6 +27,7 @@ class _UsersScreenState extends State<UsersScreen> {
   void initState() {
     super.initState();
     _loadUsers();
+    _loadInvites();
     _loadRoleCounts();
     _loadStores();
   }
@@ -59,6 +62,32 @@ class _UsersScreenState extends State<UsersScreen> {
   Future<void> _loadRoleCounts() async {
     final counts = await _userRepo.getRoleCounts();
     setState(() => _roleCounts = counts);
+  }
+
+  Future<void> _loadInvites() async {
+    setState(() => _isLoadingInvites = true);
+    try {
+      final items = await _userRepo.getInvites();
+      setState(() {
+        _invites = items;
+        _isLoadingInvites = false;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoadingInvites = false);
+        // Silent error or small snackbar?
+      }
+    }
+  }
+
+  Future<void> _deleteInvite(String id) async {
+    try {
+      await _userRepo.deleteInvite(id);
+      _loadInvites();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Davet silindi')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e')));
+    }
   }
 
   // ... inside _UsersScreenState
@@ -139,106 +168,177 @@ class _UsersScreenState extends State<UsersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('KULLANICI YÖNETİMİ',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.red.shade400)),
-                    const Text('Kullanıcılar', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-                Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(LucideIcons.refreshCw),
-                      onPressed: () {
-                        _loadUsers();
-                        _loadRoleCounts();
-                      },
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          // Role Stats
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                _buildRoleChip('Tümü', null, _roleCounts.values.fold(0, (a, b) => a + b)),
-                _buildRoleChip('Süper Admin', 'super_admin', _roleCounts['super_admin'] ?? 0),
-                _buildRoleChip('Mağaza Yön.', 'store_admin', _roleCounts['store_admin'] ?? 0),
-                _buildRoleChip('Editör', 'editor', _roleCounts['editor'] ?? 0),
-                _buildRoleChip('Destek', 'support', _roleCounts['support'] ?? 0),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Search
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: 'Kullanıcı ara (isim veya e-posta)...',
-                prefixIcon: const Icon(LucideIcons.search, size: 20),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-                filled: true,
-                fillColor: Theme.of(context).cardColor,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              ),
-              onSubmitted: (value) {
-                setState(() => _searchQuery = value);
-                _loadUsers();
-              },
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Users List
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _users.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(LucideIcons.users, size: 64, color: Colors.grey.shade400),
-                            const SizedBox(height: 16),
-                            Text('Kullanıcı bulunamadı', style: TextStyle(color: Colors.grey.shade500)),
-                          ],
-                        ),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _loadUsers,
-                        child: ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          itemCount: _users.length,
-                          itemBuilder: (context, index) => _buildUserCard(_users[index]),
+      body: DefaultTabController(
+        length: 2,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('KULLANICI YÖNETİMİ',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blue.shade700)),
+                      const Text('Kullanıcılar', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: () => _showInviteDialog(),
+                        icon: const Icon(LucideIcons.mailPlus, size: 18),
+                        label: const Text('Davet Et'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.blue.shade700,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                         ),
                       ),
-          ),
-        ],
+                      const SizedBox(width: 8),
+                      IconButton(
+                        icon: const Icon(LucideIcons.refreshCw),
+                        onPressed: () {
+                          _loadUsers();
+                          _loadInvites();
+                          _loadRoleCounts();
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            
+            // Stats & Search (Only for Users, hide for invites? Or keep global?)
+            
+            Expanded(
+              child: Column(
+                children: [
+                  Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 24),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade200,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: TabBar(
+                      indicator: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4)],
+                      ),
+                      labelColor: Colors.black,
+                      unselectedLabelColor: Colors.grey,
+                      tabs: [
+                        Tab(text: 'Kullanıcılar (${_users.length})'), // Count could be total
+                        Tab(text: 'Bekleyen Davetler (${_invites.length})'),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  Expanded(
+                    child: TabBarView(
+                      children: [
+                        // Tab 1: Users List
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Role Filters
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 24),
+                              child: Wrap(
+                                spacing: 12,
+                                runSpacing: 12,
+                                children: [
+                                  _buildRoleChip('Tümü', null, _roleCounts.values.fold(0, (a, b) => a + b)),
+                                  _buildRoleChip('Süper Admin', 'super_admin', _roleCounts['super_admin'] ?? 0),
+                                  _buildRoleChip('Mağaza Yön.', 'store_admin', _roleCounts['store_admin'] ?? 0),
+                                  _buildRoleChip('Editör', 'editor', _roleCounts['editor'] ?? 0),
+                                  _buildRoleChip('Destek', 'support', _roleCounts['support'] ?? 0),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                             // Search
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 24),
+                              child: TextField(
+                                controller: _searchController,
+                                decoration: InputDecoration(
+                                  hintText: 'Kullanıcı ara (isim veya e-posta)...',
+                                  prefixIcon: const Icon(LucideIcons.search, size: 20),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: BorderSide.none,
+                                  ),
+                                  filled: true,
+                                  fillColor: Theme.of(context).cardColor,
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                ),
+                                onSubmitted: (value) {
+                                  setState(() => _searchQuery = value);
+                                  _loadUsers();
+                                },
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Expanded(child: _isLoading
+                              ? const Center(child: CircularProgressIndicator())
+                              : _users.isEmpty
+                                  ? const Center(child: Text('Kullanıcı bulunamadı'))
+                                  : ListView.builder(
+                                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                                      itemCount: _users.length,
+                                      itemBuilder: (context, index) => _buildUserCard(_users[index]),
+                                    ),
+                            ),
+                          ],
+                        ),
+
+                        // Tab 2: Invites List
+                        _isLoadingInvites 
+                          ? const Center(child: CircularProgressIndicator())
+                          : _invites.isEmpty
+                             ? const Center(child: Text('Bekleyen davet yok'))
+                             : ListView.builder(
+                                 padding: const EdgeInsets.symmetric(horizontal: 24),
+                                 itemCount: _invites.length,
+                                 itemBuilder: (context, index) {
+                                   final invite = _invites[index];
+                                   return Card(
+                                     margin: const EdgeInsets.only(bottom: 12),
+                                     child: ListTile(
+                                       leading: Container(
+                                          padding: const EdgeInsets.all(8),
+                                          decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(8)),
+                                          child: Icon(LucideIcons.mail, color: Colors.blue.shade700),
+                                       ),
+                                       title: Text(invite.email, style: const TextStyle(fontWeight: FontWeight.bold)),
+                                       subtitle: Text(
+                                         'Rol: ${_getRoleLabel(invite.role)} • Tarih: ${invite.createdAt.day}.${invite.createdAt.month}.${invite.createdAt.year}',
+                                         style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                                       ),
+                                       trailing: IconButton(
+                                         icon: const Icon(LucideIcons.trash2, color: Colors.red, size: 20),
+                                         onPressed: () => _deleteInvite(invite.id),
+                                       ),
+                                     ),
+                                   );
+                                 },
+                               ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -484,6 +584,105 @@ class _UsersScreenState extends State<UsersScreen> {
                   foregroundColor: Colors.white,
                 ),
                 child: const Text('Kaydet'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _showInviteDialog() {
+    final emailCtrl = TextEditingController();
+    String selectedRole = 'store_admin';
+    String? selectedStoreId;
+    bool isSending = false;
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: const Text('Kullanıcı Davet Et'),
+            content: SizedBox(
+              width: 400,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                   const Text('Davet edilecek kişinin e-posta adresi:', style: TextStyle(fontSize: 12)),
+                   const SizedBox(height: 8),
+                   TextField(
+                     controller: emailCtrl,
+                     decoration: const InputDecoration(
+                       labelText: 'E-posta',
+                       border: OutlineInputBorder(),
+                       prefixIcon: Icon(LucideIcons.mail),
+                     ),
+                   ),
+                   const SizedBox(height: 16),
+                   
+                   const Text('Atanacak Rol:', style: TextStyle(fontSize: 12)),
+                   DropdownButtonFormField<String>(
+                     value: selectedRole,
+                     decoration: const InputDecoration(border: OutlineInputBorder()),
+                     items: const [
+                       DropdownMenuItem(value: 'super_admin', child: Text('Süper Admin')),
+                       DropdownMenuItem(value: 'store_admin', child: Text('Mağaza Yöneticisi')),
+                       DropdownMenuItem(value: 'editor', child: Text('Editör')),
+                       DropdownMenuItem(value: 'support', child: Text('Destek')),
+                     ],
+                     onChanged: (val) {
+                       setDialogState(() {
+                         selectedRole = val!;
+                         if (selectedRole == 'super_admin' || selectedRole == 'support') {
+                           selectedStoreId = null;
+                         }
+                       });
+                     },
+                   ),
+                   
+                   if (selectedRole == 'store_admin' || selectedRole == 'editor') ...[
+                     const SizedBox(height: 16),
+                     const Text('Atanacak Mağaza:', style: TextStyle(fontSize: 12)),
+                     if (_stores.isEmpty)
+                        const Text('Mağaza bulunamadı.', style: TextStyle(color: Colors.red))
+                     else
+                       DropdownButtonFormField<String>(
+                         value: selectedStoreId,
+                         decoration: const InputDecoration(border: OutlineInputBorder()),
+                         hint: const Text('Mağaza Seçin'),
+                         items: _stores.map((s) => DropdownMenuItem<String>(value: s['id'], child: Text(s['name']))).toList(),
+                         onChanged: (val) => setDialogState(() => selectedStoreId = val),
+                       ),
+                   ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context), child: const Text('İptal')),
+              ElevatedButton(
+                onPressed: isSending ? null : () async {
+                  if (emailCtrl.text.isEmpty) return;
+                  if ((selectedRole == 'store_admin' || selectedRole == 'editor') && selectedStoreId == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Lütfen bir mağaza seçin')));
+                    return;
+                  }
+                  
+                  setDialogState(() => isSending = true);
+                  try {
+                    await _userRepo.createInvite(emailCtrl.text.trim(), selectedRole, storeId: selectedStoreId);
+                    if (context.mounted) {
+                      Navigator.pop(context);
+                      _loadInvites();
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Davet gönderildi')));
+                    }
+                  } catch (e) {
+                    setDialogState(() => isSending = false); // Error state
+                     // Show error snackbar? context might be dialog context or parent.
+                  }
+                },
+                child: isSending ? const CircularProgressIndicator() : const Text('Davet Gönder'),
               ),
             ],
           );

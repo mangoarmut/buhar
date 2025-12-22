@@ -8,6 +8,8 @@ class UserProvider extends ChangeNotifier {
   String? _email;
   String? _fullName;
 
+  String? _storeLogoUrl;
+
   bool _isLoading = true;
 
   // Getters
@@ -16,6 +18,7 @@ class UserProvider extends ChangeNotifier {
   String? get assignedStoreId => _assignedStoreId;
   String? get email => _email;
   String? get fullName => _fullName;
+  String? get storeLogoUrl => _storeLogoUrl;
   bool get isLoading => _isLoading;
 
   bool get isSuperAdmin => _role == 'super_admin';
@@ -65,6 +68,18 @@ class UserProvider extends ChangeNotifier {
         _fullName = response['full_name'];
         _role = response['role'] ?? 'editor'; // Default to editor if null
         _assignedStoreId = response['assigned_store_id'];
+
+        // Usage: Load Store Logo if assigned
+        if (_assignedStoreId != null) {
+          final storeRes = await Supabase.instance.client
+              .from('stores')
+              .select('logo_url')
+              .eq('id', _assignedStoreId!)
+              .maybeSingle();
+          if (storeRes != null) {
+            _storeLogoUrl = storeRes['logo_url'];
+          }
+        }
       }
     } catch (e, stack) {
       debugPrint('Error loading profile: $e');

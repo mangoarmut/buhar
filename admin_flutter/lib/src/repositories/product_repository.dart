@@ -66,7 +66,35 @@ class ProductRepository {
     }
 
     final response = await query;
+
     return (response as List).length;
+  }
+
+  /// Get all product IDs matching filters (for bulk selection)
+  Future<List<String>> getAllIds({
+    String? search,
+    String? categoryId,
+    String? brandId,
+    String? stockStatus,
+  }) async {
+    var query = _client.from('products').select('id');
+
+    // Apply filters matching getProducts
+    if (search != null && search.isNotEmpty) {
+      query = query.or('name.ilike.%$search%,sku.ilike.%$search%');
+    }
+    if (categoryId != null) {
+      query = query.eq('category_id', categoryId);
+    }
+    if (brandId != null) {
+      query = query.eq('brand_id', brandId);
+    }
+    if (stockStatus != null) {
+      query = query.eq('stock_status', stockStatus);
+    }
+
+    final response = await query;
+    return (response as List).map((e) => e['id'] as String).toList();
   }
 
   /// Get low stock products with variants
@@ -116,6 +144,7 @@ class ProductRepository {
 
   /// Update product
   Future<void> update(String id, Map<String, dynamic> data) async {
+    data['updated_at'] = DateTime.now().toIso8601String();
     await _client.from('products').update(data).eq('id', id);
   }
 
@@ -195,6 +224,147 @@ class ProductRepository {
     await _client.from('products')
         .update({'is_active': isActive})
         .filter('id', 'in', ids);
+  }
+
+  Future<void> bulkUpdateCategory(List<String> ids, String categoryId) async {
+    await _client.from('products')
+        .update({'category_id': categoryId})
+        .filter('id', 'in', ids);
+  }
+
+  Future<void> bulkUpdateStockStatus(List<String> ids, String status) async {
+    // If setting to 'out_of_stock', we might want to set qty to 0 too? 
+    // Usually yes. But if setting to 'in_stock', what qty? Maybe just status.
+    // For now, just status.
+    final Map<String, dynamic> data = {'stock_status': status};
+    if (status == 'out_of_stock') {
+      data['stock_quantity'] = 0;
+    }
+    
+    await _client.from('products')
+        .update(data)
+        .filter('id', 'in', ids);
+  }
+
+  /// Bulk Duplicate Products
+  /// Fetches products, creates a copy with new Category ID and SKU suffix, and inserts them.
+  Future<int> bulkDuplicate({
+    required List<String> ids,
+    required String targetCategoryId,
+    String skuSuffix = 'STK', // Treating this as PREFIX now
+    bool includeVariants = true,
+  }) async {
+    int successCount = 0;
+    
+    // 1. Fetch original products with variants
+    final response = await _client
+        .from('products')
+        .select('*, variants:product_variants(*)')
+        .filter('id', 'in', ids);
+        
+    final originals = (response as List).map((e) => Product.fromJson(e)).toList();
+
+    for (final original in originals) {
+      try {
+        // 2. Prepare new Product payload
+        // Generate Random SKU: PREFIX-ABC12 (5 chars)
+        final randomCode = DateTime.now().microsecondsSinceEpoch.toString().substring(8) + 
+                           (1000 + (original.sku.hashCode % 8999)).toString(); 
+        
+        final newSku = '$skuSuffix-${_generateRandomString(5)}'; 
+        
+        final newProductData = {
+          'name': original.name, 
+          'slug': '${original.slug}-${_generateRandomString(6)}',
+          'sku': newSku,
+          'description': original.description,
+          'short_description': original.shortDescription,
+          'price': original.price,
+          'compare_price': original.comparePrice, 
+          'cost_price': original.costPrice,
+          'stock_quantity': original.stockQuantity,
+          'stock_status': original.stockStatus,
+          'low_stock_threshold': original.lowStockThreshold,
+          'category_id': targetCategoryId, 
+          'brand_id': original.brandId,
+          'image_url': original.imageUrl,
+          'gallery_urls': original.galleryUrls,
+          'weight': original.weight,
+          'dimensions': original.dimensions,
+          'is_active': false, 
+          'is_featured': false,
+          'is_new': true,
+          'is_bestseller': false,
+          'seo_title': original.seoTitle,
+          'seo_description': original.seoDescription,
+        };
+
+        // 3. Insert new Product
+        final newProductRes = await _client.from('products').insert(newProductData).select().single();
+        final newProductId = newProductRes['id'];
+
+        // 4. Duplicate Variants (Only if requested)
+        if (includeVariants && original.variants != null && original.variants!.isNotEmpty) {
+          for (final variant in original.variants!) {
+             final newVariantSku = '$newSku-${variant.name.replaceAll(" ", "").substring(0, 3)}'; // Sku-Var
+             await _client.from('product_variants').insert({
+               'product_id': newProductId,
+               'name': variant.name,
+               'sku': newVariantSku,
+               'price': variant.price,
+               'stock_quantity': variant.stockQuantity,
+               'stock_status': variant.stockStatus,
+               'options': variant.options,
+             });
+          }
+        }
+        
+        successCount++;
+      } catch (e) {
+        print('Error duplicating product ${original.name}: $e');
+      }
+    }
+    
+    return successCount;
+  }
+
+  String _generateRandomString(int length) {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    return List.generate(length, (index) => chars[(DateTime.now().microsecond + index * 7) % chars.length]).join();
+  }
+
+  Future<void> bulkAddVariants({
+    required List<String> productIds,
+    required List<Map<String, dynamic>> variantsData,
+  }) async {
+    // For each product, add each variant in the list
+    for (final productId in productIds) {
+      try {
+        // Fetch product to get base SKU
+        final productRes = await _client.from('products').select('sku').eq('id', productId).maybeSingle();
+        if (productRes == null) continue;
+        final String baseSku = productRes['sku'];
+
+        for (final variant in variantsData) {
+          final String variantName = variant['name'];
+          // Generate SKU: BaseSKU-VariantName (cleaned)
+          final cleanName = variantName.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toUpperCase();
+          final String variantSku = '$baseSku-$cleanName';
+
+          await _client.from('product_variants').insert({
+            'product_id': productId,
+            'name': variantName,
+            'sku': variantSku,
+            'price': variant['price'],
+            'stock_quantity': variant['stock'],
+            'stock_status': (variant['stock'] as int) > 0 ? 'in_stock' : 'out_of_stock',
+            'options': {}, // Default empty options
+          });
+        }
+      } catch (e) {
+        print('Error adding variants to product $productId: $e');
+      }
+    }
   }
 
   // Stock Approval Workflow

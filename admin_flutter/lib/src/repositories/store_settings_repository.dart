@@ -25,7 +25,7 @@ class StoreSettingsRepository {
          
          // Fallback for Super Admin: Get first store if not assigned
          if (targetStoreId == null && profile['role'] == 'super_admin') {
-            final firstStore = await _client.from('stores').select('id').limit(1).maybeSingle();
+            final firstStore = await _client.from('stores').select('id').order('id', ascending: true).limit(1).maybeSingle();
             targetStoreId = firstStore?['id'];
          }
       }

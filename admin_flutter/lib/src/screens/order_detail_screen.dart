@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart'; // Added
 import '../models/models.dart';
 import '../repositories/repositories.dart';
 import '../services/notification_service.dart';
@@ -257,6 +258,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = MediaQuery.of(context).size.width > 900;
+
     // Embedded View - No AdminLayout or Scaffold
     return _isLoading 
         ? const Center(child: CircularProgressIndicator())
@@ -267,84 +270,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 child: Column(
                   children: [
                     // Custom Header with Nav and Actions
-                    Row(
-                      children: [
-                        IconButton(
-                          onPressed: widget.onBack,
-                          icon: const Icon(LucideIcons.arrowLeft, size: 20),
-                          style: IconButton.styleFrom(
-                            backgroundColor: Theme.of(context).cardColor,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: Theme.of(context).dividerColor)),
-                          ),
-                        ),
-                          const SizedBox(width: 16),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'SİPARİŞ YÖNETİMİ',
-                                style: TextStyle(
-                                  fontSize: 11, 
-                                  fontWeight: FontWeight.bold, 
-                                  color: Theme.of(context).primaryColor, 
-                                  letterSpacing: 1.0
-                                )
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Sipariş Detayı', 
-                                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, letterSpacing: -0.5)
-                              ),
-                            ],
-                          ),
-                          const Spacer(),
-                          if (_order != null) ...[
-                             OutlinedButton.icon(
-                              onPressed: _printInvoice,
-                              icon: const Icon(LucideIcons.printer, size: 16),
-                              label: const Text('Fatura Yazdır'),
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                backgroundColor: Theme.of(context).cardColor,
-                              ),
-                             ),
-                             const SizedBox(width: 12),
-                             PopupMenuButton<String>(
-                              offset: const Offset(0, 48),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primary,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: const Row(
-                                  children: [
-                                    Text('Durum Güncelle', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                                    SizedBox(width: 8),
-                                    Icon(LucideIcons.chevronDown, color: Colors.white, size: 16),
-                                  ],
-                                ),
-                              ),
-                              onSelected: _updateStatus,
-                              itemBuilder: (context) => [
-                                const PopupMenuItem(value: 'processing', child: Text('📦 Hazırla')),
-                                const PopupMenuItem(value: 'shipped', child: Text('🚚 Kargola')),
-                                const PopupMenuItem(value: 'delivered', child: Text('✅ Teslim edildi')),
-                                const PopupMenuItem(value: 'completed', child: Text('🎉 Tamamla')),
-                                const PopupMenuDivider(),
-                                const PopupMenuItem(value: 'cancelled', child: Text('❌ İptal et')),
-                                const PopupMenuItem(value: 'refunded', child: Text('💸 İade et')),
-                              ],
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 24),
+                    _buildHeader(isDesktop),
+                    const SizedBox(height: 24),
 
-                      // Header Card (Summary)
-                      _buildHeaderCard(),
-                      const SizedBox(height: 24),
-                      
+                    // Header Card (Summary)
+                    _buildHeaderCard(isDesktop),
+                    const SizedBox(height: 24),
+                    
+                    if (isDesktop)
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -372,57 +305,114 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                             ),
                           ),
                         ],
-                      ),
+                      )
+                    else 
+                       Column(
+                          children: [
+                            _buildCustomerSection(),
+                            const SizedBox(height: 16),
+                            _buildProductsSection(),
+                            const SizedBox(height: 16),
+                            _buildShippingSection(),
+                            const SizedBox(height: 16),
+                            _buildNotesSection(),
+                          ],
+                       ),
                     ],
                   ),
           );
   }
 
-  Widget _buildHeaderCard() {
+  Widget _buildHeaderCard(bool isDesktop) {
     return Card(
       elevation: 0,
       color: Theme.of(context).cardTheme.color,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Theme.of(context).dividerColor)),
       child: Padding(
         padding: const EdgeInsets.all(24),
-        child: Row(
-          children: [
-             Column(
-               crossAxisAlignment: CrossAxisAlignment.start,
-               children: [
-                 Text('Sipariş #${_order!.orderNumber}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                 const SizedBox(height: 4),
-                 Text('Oluşturulma: ${_formatDate(_order!.createdAt)}', style: TextStyle(color: Colors.grey.shade500)),
-               ],
-             ),
-             const Spacer(),
-             Container(
-               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-               decoration: BoxDecoration(
-                 color: _getStatusColor(_order!.status).withOpacity(0.1),
-                 borderRadius: BorderRadius.circular(20),
-                 border: Border.all(color: _getStatusColor(_order!.status).withOpacity(0.2)),
-               ),
-               child: Row(
+        child: isDesktop 
+          ? Row(
+            children: [
+               Column(
+                 crossAxisAlignment: CrossAxisAlignment.start,
                  children: [
-                   Icon(LucideIcons.activity, size: 16, color: _getStatusColor(_order!.status)),
-                   const SizedBox(width: 8),
-                   Text(_getStatusLabel(_order!.status), style: TextStyle(color: _getStatusColor(_order!.status), fontWeight: FontWeight.bold)),
+                   Text('Sipariş #${_order!.orderNumber}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                   const SizedBox(height: 4),
+                   Text('Oluşturulma: ${_formatDate(_order!.createdAt)}', style: TextStyle(color: Colors.grey.shade500)),
                  ],
                ),
-             ),
-             const SizedBox(width: 24),
-             Column(
-               crossAxisAlignment: CrossAxisAlignment.end,
-               children: [
-                 const Text('Toplam Tutar', style: TextStyle(color: Colors.grey)),
-                 Text(_formatCurrency(_order!.total), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-               ],
-             ),
-          ],
-        ),
+               const Spacer(),
+               Container(
+                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                 decoration: BoxDecoration(
+                   color: _getStatusColor(_order!.status).withValues(alpha: 0.1),
+                   borderRadius: BorderRadius.circular(20),
+                   border: Border.all(color: _getStatusColor(_order!.status).withValues(alpha: 0.2)),
+                 ),
+                 child: Row(
+                   children: [
+                     Icon(LucideIcons.activity, size: 16, color: _getStatusColor(_order!.status)),
+                     const SizedBox(width: 8),
+                     Text(_getStatusLabel(_order!.status), style: TextStyle(color: _getStatusColor(_order!.status), fontWeight: FontWeight.bold)),
+                   ],
+                 ),
+               ),
+               const SizedBox(width: 24),
+               Column(
+                 crossAxisAlignment: CrossAxisAlignment.end,
+                 children: [
+                   const Text('Toplam Tutar', style: TextStyle(color: Colors.grey)),
+                   Text(_formatCurrency(_order!.total), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                 ],
+               ),
+            ],
+          )
+          : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                    Text('Sipariş #${_order!.orderNumber}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                    Container(
+                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                     decoration: BoxDecoration(
+                       color: _getStatusColor(_order!.status).withValues(alpha: 0.1),
+                       borderRadius: BorderRadius.circular(20),
+                       border: Border.all(color: _getStatusColor(_order!.status).withValues(alpha: 0.2)),
+                     ),
+                     child: Text(
+                       _getStatusLabel(_order!.status), 
+                       style: TextStyle(color: _getStatusColor(_order!.status), fontWeight: FontWeight.bold, fontSize: 12)
+                    ),
+                   ),
+                ],
+              ),
+               const SizedBox(height: 8),
+               Text('Oluşturulma: ${_formatDate(_order!.createdAt)}', style: TextStyle(color: Colors.grey.shade500, fontSize: 13)),
+               const Divider(height: 32),
+               Row(
+                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                 children: [
+                   const Text('Toplam Tutar', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w600)),
+                   Text(_formatCurrency(_order!.total), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                 ],
+               ),
+            ],
+          ),
       ),
     );
+  }
+
+  Future<void> _launchWhatsApp(String phone) async {
+    // Clean phone number: Remove non-digits
+    final cleanPhone = phone.replaceAll(RegExp(r'\D'), '');
+    final url = Uri.parse('https://wa.me/$cleanPhone');
+    if (await canLaunchUrl(url)) {
+      await launchUrl(url, mode: LaunchMode.externalApplication);
+    } else {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('WhatsApp açılamadı')));
+    }
   }
 
   Widget _buildProductsSection() {
@@ -437,38 +427,44 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           children: [
             const Text('Sipariş İçeriği', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 16),
-            Table(
-              columnWidths: const {0: FlexColumnWidth(4), 1: FlexColumnWidth(1), 2: FlexColumnWidth(2), 3: FlexColumnWidth(2)},
-              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-              children: [
-                TableRow(
-                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor))),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 600),
+                child: Table(
+                  columnWidths: const {0: FlexColumnWidth(4), 1: FlexColumnWidth(1), 2: FlexColumnWidth(2), 3: FlexColumnWidth(2)},
+                  defaultVerticalAlignment: TableCellVerticalAlignment.middle,
                   children: [
-                    _buildTableHeader('ÜRÜN'),
-                    _buildTableHeader('ADET', align: TextAlign.center),
-                    _buildTableHeader('BİRİM', align: TextAlign.right),
-                    _buildTableHeader('TOPLAM', align: TextAlign.right),
+                    TableRow(
+                      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor))),
+                      children: [
+                        _buildTableHeader('ÜRÜN'),
+                        _buildTableHeader('ADET', align: TextAlign.center),
+                        _buildTableHeader('BİRİM', align: TextAlign.right),
+                        _buildTableHeader('TOPLAM', align: TextAlign.right),
+                      ],
+                    ),
+                    if (_order!.items != null)
+                      ..._order!.items!.map((item) => TableRow(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(item.productName, style: const TextStyle(fontWeight: FontWeight.w500)),
+                                if (item.variantName != null) Text(item.variantName!, style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                              ],
+                            ),
+                          ),
+                          Text('${item.quantity}', textAlign: TextAlign.center),
+                          Text(_formatCurrency(item.unitPrice), textAlign: TextAlign.right),
+                          Text(_formatCurrency(item.totalPrice), textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.bold)),
+                        ],
+                      )),
                   ],
                 ),
-                if (_order!.items != null)
-                  ..._order!.items!.map((item) => TableRow(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(item.productName, style: const TextStyle(fontWeight: FontWeight.w500)),
-                            if (item.variantName != null) Text(item.variantName!, style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
-                          ],
-                        ),
-                      ),
-                      Text('${item.quantity}', textAlign: TextAlign.center),
-                      Text(_formatCurrency(item.unitPrice), textAlign: TextAlign.right),
-                      Text(_formatCurrency(item.totalPrice), textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    ],
-                  )),
-              ],
+              ),
             ),
             const SizedBox(height: 16),
             const Divider(),
@@ -590,7 +586,27 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             ),
             const Divider(),
             _buildInfoRow(LucideIcons.mail, 'Email', _order!.customerEmail),
-            _buildInfoRow(LucideIcons.phone, 'Telefon', _order!.customerPhone),
+            _buildInfoRow(LucideIcons.mail, 'Email', _order!.customerEmail),
+            if (_order!.customerPhone.isNotEmpty) ...[
+               Row(
+                 children: [
+                   Expanded(child: _buildInfoRow(LucideIcons.phone, 'Telefon', _order!.customerPhone)),
+                   const SizedBox(width: 8),
+                   ElevatedButton.icon(
+                     onPressed: () => _launchWhatsApp(_order!.customerPhone),
+                     icon: const Icon(LucideIcons.messageCircle, size: 14),
+                     label: const Text('WhatsApp', style: TextStyle(fontSize: 12)),
+                     style: ElevatedButton.styleFrom(
+                       backgroundColor: AppColors.whatsapp,
+                       foregroundColor: Colors.white,
+                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                       minimumSize: Size.zero,
+                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                     ),
+                   ),
+                 ],
+               ),
+            ],
           ],
         ),
       ),
@@ -781,5 +797,142 @@ GENEL TOPLAM: ${_formatCurrency(_order!.total)}
         ],
       ),
     );
+  }
+
+  List<Widget> _buildActions(bool isDesktop) {
+     return [
+        OutlinedButton.icon(
+          onPressed: _printInvoice,
+          icon: const Icon(LucideIcons.printer, size: 16),
+          label: const Text('Fatura Yazdır'),
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            backgroundColor: Theme.of(context).cardColor,
+          ),
+        ),
+        const SizedBox(width: 12),
+        PopupMenuButton<String>(
+          offset: const Offset(0, 48),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: AppColors.primary,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Row(
+              children: [
+                Text('Durum Güncelle', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                SizedBox(width: 8),
+                Icon(LucideIcons.chevronDown, color: Colors.white, size: 16),
+              ],
+            ),
+          ),
+          onSelected: _updateStatus,
+          itemBuilder: (context) => [
+            const PopupMenuItem(value: 'processing', child: Text('📦 Hazırla')),
+            const PopupMenuItem(value: 'shipped', child: Text('🚚 Kargola')),
+            const PopupMenuItem(value: 'delivered', child: Text('✅ Teslim edildi')),
+            const PopupMenuItem(value: 'completed', child: Text('🎉 Tamamla')),
+            const PopupMenuDivider(),
+            const PopupMenuItem(value: 'cancelled', child: Text('❌ İptal et')),
+            const PopupMenuItem(value: 'refunded', child: Text('💸 İade et')),
+          ],
+        ),
+     ];
+  }
+
+  Widget _buildHeader(bool isDesktop) {
+    if (isDesktop) {
+      return Row(
+        children: [
+          IconButton(
+            onPressed: widget.onBack,
+            icon: const Icon(LucideIcons.arrowLeft, size: 20),
+            style: IconButton.styleFrom(
+              backgroundColor: Theme.of(context).cardColor,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: Theme.of(context).dividerColor)),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'SİPARİŞ YÖNETİMİ',
+                style: TextStyle(
+                  fontSize: 11, 
+                  fontWeight: FontWeight.bold, 
+                  color: Theme.of(context).primaryColor, 
+                  letterSpacing: 1.0
+                )
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Sipariş Detayı', 
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, letterSpacing: -0.5)
+              ),
+            ],
+          ),
+          const Spacer(),
+          if (_order != null) ..._buildActions(isDesktop),
+        ],
+      );
+    } else {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconButton(
+                onPressed: widget.onBack,
+                icon: const Icon(LucideIcons.arrowLeft, size: 20),
+                style: IconButton.styleFrom(
+                  backgroundColor: Theme.of(context).cardColor,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: Theme.of(context).dividerColor)),
+                ),
+              ),
+              if (_order != null)
+                PopupMenuButton<String>(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Row(
+                      children: [
+                        Text('İşlemler', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                        SizedBox(width: 4),
+                        Icon(LucideIcons.chevronDown, color: Colors.white, size: 16),
+                      ],
+                    ),
+                  ),
+                  onSelected: (val) {
+                    if (val == 'print') _printInvoice();
+                    else _updateStatus(val);
+                  },
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(value: 'print', child: Text('🖨️ Fatura Yazdır')),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem(value: 'processing', child: Text('📦 Hazırla')),
+                    const PopupMenuItem(value: 'shipped', child: Text('🚚 Kargola')),
+                    const PopupMenuItem(value: 'delivered', child: Text('✅ Teslim edildi')),
+                    const PopupMenuItem(value: 'completed', child: Text('🎉 Tamamla')),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem(value: 'cancelled', child: Text('❌ İptal et')),
+                    const PopupMenuItem(value: 'refunded', child: Text('💸 İade et')),
+                  ],
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Sipariş Detayı', 
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, letterSpacing: -0.5)
+          ),
+        ],
+      );
+    }
   }
 }

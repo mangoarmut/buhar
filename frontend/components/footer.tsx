@@ -83,13 +83,13 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="#" className="text-sm text-muted-foreground hover:text-primary transition-colors">
+                <Link href="/sss" className="text-sm text-muted-foreground hover:text-primary transition-colors">
                   Sıkça Sorulan Sorular
                 </Link>
               </li>
               <li>
-                <Link href="#" className="text-sm text-muted-foreground hover:text-primary transition-colors">
-                  Kargo ve İade
+                <Link href="/iptal-iade" className="text-sm text-muted-foreground hover:text-primary transition-colors">
+                  Kargo ve İade (İptal Koşulları)
                 </Link>
               </li>
             </ul>

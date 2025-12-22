@@ -51,14 +51,14 @@ export async function GET(request: NextRequest) {
     }
 }
 
-// POST: Create a new review (pending approval)
+// POST: Create a new review
 export async function POST(request: NextRequest) {
     try {
         const body = await request.json()
-        const { product_id, customer_name, customer_email, rating, title, comment, user_id } = body
+        const { product_id, customer_name, customer_email, rating, title, comment, user_id, store_id } = body
 
         // Validation
-        if (!product_id || !customer_name || !customer_email || !rating || !comment) {
+        if (!product_id || !customer_name || !rating || !comment) {
             return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
         }
 
@@ -66,9 +66,11 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'Rating must be between 1 and 5' }, { status: 400 })
         }
 
+        // Use 'reviews' table instead of 'product_reviews'
         const { data, error } = await supabase
-            .from('product_reviews')
+            .from('reviews')
             .insert({
+                store_id: store_id || null, // Optional if global, but recommended
                 product_id,
                 customer_name,
                 customer_email,
@@ -76,20 +78,21 @@ export async function POST(request: NextRequest) {
                 title: title || null,
                 comment,
                 user_id: user_id || null,
-                is_approved: false,
+                status: 'pending', // Use status enum instead of is_approved
                 is_featured: false
             })
             .select()
             .single()
 
         if (error) {
-            console.error('Supabase insert error:', error)
+            console.error('Supabase insert error (reviews):', error)
             throw error
         }
 
-        // Create admin notification for new review
+        // Create notification
         try {
             await supabase.from('notifications').insert({
+                store_id: store_id || null, // Store specific notification
                 title: 'Yeni Yorum Bekliyor',
                 message: `${customer_name} tarafından ${rating} yıldızlı yeni bir yorum gönderildi.`,
                 type: 'review',
@@ -98,7 +101,6 @@ export async function POST(request: NextRequest) {
             })
         } catch (notifError) {
             console.error('Failed to create notification:', notifError)
-            // Don't fail the request if notification fails
         }
 
         return NextResponse.json({ success: true, review: data })

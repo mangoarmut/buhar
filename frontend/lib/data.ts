@@ -9,7 +9,7 @@ export interface Product {
   fullDescription?: string // HTML content from WooCommerce
   price: number
   originalPrice?: number
-  category: string
+  category: string | { name: string; slug: string }
   image: string
   brand?: {
     name: string

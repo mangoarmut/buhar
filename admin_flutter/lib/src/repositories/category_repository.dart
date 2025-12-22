@@ -30,6 +30,7 @@ class CategoryRepository {
   }
 
   Future<void> update(String id, Map<String, dynamic> data) async {
+    data['updated_at'] = DateTime.now().toIso8601String();
     await _client.from('categories').update(data).eq('id', id);
   }
 

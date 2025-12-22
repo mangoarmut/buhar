@@ -4,7 +4,8 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'package:provider/provider.dart';
 import 'src/auth_gate.dart';
-import 'src/screens/fuse_dashboard.dart';
+import 'src/auth_gate.dart';
+import 'src/screens/dashboard_screen.dart';
 import 'src/screens/login_screen.dart';
 import 'src/theme/theme_provider.dart';
 import 'src/providers/badge_provider.dart';
@@ -99,9 +100,11 @@ class MyApp extends StatelessWidget {
         textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
       ),
       home: const AuthGate(),
+
+
       routes: {
         '/login': (context) => const LoginScreen(),
-        '/dashboard': (context) => const FuseDashboard(),
+        '/dashboard': (context) => const DashboardScreen(),
       },
     );
   }

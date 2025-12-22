@@ -7,6 +7,8 @@ class Brand {
   final bool isActive;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+  final String? seoTitle;
+  final String? seoDescription;
 
   Brand({
     required this.id,
@@ -17,6 +19,8 @@ class Brand {
     this.isActive = true,
     this.createdAt,
     this.updatedAt,
+    this.seoTitle,
+    this.seoDescription,
   });
 
   factory Brand.fromJson(Map<String, dynamic> json) {
@@ -29,6 +33,8 @@ class Brand {
       isActive: json['is_active'] as bool? ?? true,
       createdAt: json['created_at'] != null ? DateTime.parse(json['created_at']) : null,
       updatedAt: json['updated_at'] != null ? DateTime.parse(json['updated_at']) : null,
+      seoTitle: json['seo_title'] as String?,
+      seoDescription: json['seo_description'] as String?,
     );
   }
 
@@ -40,6 +46,8 @@ class Brand {
       'logo_url': logoUrl,
       'description': description,
       'is_active': isActive,
+      'seo_title': seoTitle,
+      'seo_description': seoDescription,
     };
   }
 }

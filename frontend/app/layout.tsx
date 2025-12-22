@@ -1,104 +1,67 @@
 import type React from "react"
-import type { Metadata } from "next"
 import { Inter, Geist_Mono } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
 import { Providers } from "@/lib/providers"
 import { InstallPrompt } from "@/components/pwa/install-prompt"
 import { generateOrganizationSchema, generateWebsiteSchema } from "@/lib/schema"
 import "./globals.css"
+import { headers } from "next/headers"
+import { getStoreByDomain } from "@/lib/api/stores"
+import { themes, type Theme } from "@/lib/themes"
+import type { Metadata } from 'next'
 
 const inter = Inter({ subsets: ["latin"] })
 const geistMono = Geist_Mono({ subsets: ["latin"] })
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://hlwlikit.com"
-
-export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL),
-  alternates: {
-    canonical: SITE_URL,
-    languages: {
-      'tr-TR': SITE_URL,
-    },
-  },
-  title: {
-    default: "HLW Likit - Premium Elektronik Sigara Mağazası",
-    template: "%s | HLW Likit",
-  },
-  description:
-    "Türkiye'nin en kaliteli vape ve elektronik sigara ürünleri. Pod sistemler, likitler, mod kitler ve aksesuarlar. Güvenli alışveriş, hızlı kargo.",
-  keywords: [
-    "elektronik sigara",
-    "vape",
-    "pod sistem",
-    "likit",
-    "e-sigara",
-    "mod kit",
-    "vape shop",
-    "türkiye",
-  ],
-  authors: [{ name: "HLW Likit" }],
-  creator: "HLW Likit",
-  publisher: "HLW Likit",
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      "max-video-preview": -1,
-      "max-image-preview": "large",
-      "max-snippet": -1,
-    },
-  },
-  openGraph: {
-    type: "website",
-    locale: "tr_TR",
-    url: SITE_URL,
-    siteName: "HLW Likit",
-    title: "HLW Likit - Premium Elektronik Sigara Mağazası",
-    description:
-      "Türkiye'nin en kaliteli vape ve elektronik sigara ürünleri. Pod sistemler, likitler ve aksesuarlar.",
-    images: [
-      {
-        url: "/android-chrome-512x512.png",
-        width: 1200,
-        height: 630,
-        alt: "HLW Likit",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "HLW Likit - Premium Elektronik Sigara Mağazası",
-    description: "Türkiye'nin en kaliteli vape ve elektronik sigara ürünleri.",
-    images: ["/android-chrome-512x512.png"],
-  },
-  icons: {
-    icon: [
-      { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
-      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
-    ],
-    apple: [
-      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
-    ],
-    other: [
-      { rel: "mask-icon", url: "/android-chrome-512x512.png" },
-    ],
-  },
-  manifest: "/manifest.json",
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "black-translucent",
-    title: "HLW Likit",
-  },
-  verification: {
-    // google: "your-google-verification-code",
-    // yandex: "your-yandex-verification-code",
-  },
+// Helper: Hex to HSL
+function hexToHsl(hex: string): string | null {
+  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  if (!result) return null;
+  let r = parseInt(result[1], 16) / 255;
+  let g = parseInt(result[2], 16) / 255;
+  let b = parseInt(result[3], 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0, s = 0, l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+      case g: h = (b - r) / d + 2; break;
+      case b: h = (r - g) / d + 4; break;
+    }
+    h /= 6;
+  }
+  return `${(h * 360).toFixed(1)} ${(s * 100).toFixed(1)}% ${(l * 100).toFixed(1)}%`;
 }
 
-import { headers } from "next/headers"
-import { getStoreByDomain } from "@/lib/api/stores"
+export async function generateMetadata(): Promise<Metadata> {
+  const headersList = await headers()
+  const domain = headersList.get("host") || ""
+  const store = await getStoreByDomain(domain)
+
+  if (!store) {
+    return {
+      title: 'Mağaza Bulunamadı',
+    }
+  }
+
+  const favicon = store.logo_url || '/favicon.ico'
+
+  return {
+    title: {
+      default: store.seo_settings?.meta_title || store.name,
+      template: `%s | ${store.name}`,
+    },
+    description: store.seo_settings?.meta_description || `Welcome to ${store.name}`,
+    icons: {
+      icon: favicon,
+      shortcut: favicon,
+      apple: favicon, // In a real app, you might want a specific apple icon field
+    },
+    manifest: '/manifest.json',
+  }
+}
 
 export default async function RootLayout({
   children,
@@ -112,12 +75,74 @@ export default async function RootLayout({
   // 2. Fetch Store Config
   const store = await getStoreByDomain(domain)
 
-  // 3. Fallback / Default Metadata logic could go here if needed
-  // For now, we trust Providers to handle null store by falling back to env config.
+  // 3. Theme Configuration
+  const baseTheme = (store?.theme_config?.base_theme as Theme) || 'halloween'
+  console.log('DEBUG: RootLayout Theme Config:', {
+    base: baseTheme,
+    primary: store?.theme_config?.colors?.primary,
+    fullConfig: store?.theme_config
+  })
+  const themeColors = themes[baseTheme] || themes.zinc
+
+  // Custom Color Overrides
+  // Fallback: If no config exists at all, default to HLW Orange (#F97316) to preserve legacy look.
+  // If config exists but primary is null, it means "Use Base Theme Colors".
+  const customPrimaryHex = store?.theme_config?.colors?.primary ?? (!store?.theme_config ? '#F97316' : null)
+  const customPrimaryHsl = customPrimaryHex ? hexToHsl(customPrimaryHex) : null
+
+  let overrideCss = ''
+  if (customPrimaryHsl) {
+    // We strictly use HSL syntax to match our updated themes.ts
+    // Simple logic: if lightness > 50%, foreground is black, else white
+    const lightness = parseFloat(customPrimaryHsl.split(' ')[2])
+    const fgColor = lightness > 60 ? 'hsl(240 5.9% 10%)' : 'hsl(0 0% 98%)'
+
+    overrideCss = `
+      :root {
+        --primary: hsl(${customPrimaryHsl});
+        --primary-foreground: ${fgColor};
+        --ring: hsl(${customPrimaryHsl});
+      }
+      .dark {
+        --primary: hsl(${customPrimaryHsl});
+        --primary-foreground: ${fgColor};
+        --ring: hsl(${customPrimaryHsl});
+      }
+    `
+  }
+
+  const themeCss = `
+    :root {
+      ${Object.entries(themeColors.light).map(([k, v]) => `${k}: ${v};`).join('')}
+    }
+    .dark {
+      ${Object.entries(themeColors.dark).map(([k, v]) => `${k}: ${v};`).join('')}
+    }
+    ${overrideCss}
+  `
+
+  // 4. Suspension Check
+  if (store && store.is_suspended) {
+    return (
+      <html lang="tr">
+        <body className="flex min-h-screen items-center justify-center bg-gray-50 text-gray-900">
+          <div className="text-center p-8 max-w-md bg-white shadow-lg rounded-2xl border border-gray-200">
+            <div className="mx-auto bg-red-100 p-4 rounded-full w-16 h-16 flex items-center justify-center mb-6">
+              <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-red-500"><circle cx="12" cy="12" r="10" /><line x1="12" x2="12" y1="8" y2="12" /><line x1="12" x2="12.01" y1="16" y2="16" /></svg>
+            </div>
+            <h1 className="text-2xl font-bold mb-2 text-gray-900">Mağaza Hizmete Kapalı</h1>
+            <p className="text-gray-500 mb-6">Bu mağaza geçici olarak servise kapatılmıştır. Lütfen mağaza sahibi ile iletişime geçiniz.</p>
+            <div className="text-sm text-gray-400">Store ID: {store.id.split('-')[0]}...</div>
+          </div>
+        </body>
+      </html>
+    )
+  }
 
   return (
     <html lang="tr" suppressHydrationWarning>
       <head>
+        <style dangerouslySetInnerHTML={{ __html: themeCss }} />
         {/* Schema.org JSON-LD */}
         <script
           type="application/ld+json"
@@ -132,7 +157,9 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className={`font-sans antialiased`}>
+      <body
+        className={`font-sans antialiased`}
+      >
         <Providers store={store}>
           <div className="relative flex min-h-screen flex-col">
             <InstallPrompt />

@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label"
 import { useToast } from "@/lib/toast-context"
 import { createClient } from "@/lib/supabase/client"
 import Link from "next/link"
+import { useSiteConfig } from "@/lib/site-config-context"
 
 interface ReviewFormProps {
     productId: string
@@ -26,6 +27,7 @@ interface User {
 
 export function ReviewForm({ productId, onSuccess }: ReviewFormProps) {
     const { addToast } = useToast()
+    const config = useSiteConfig()
     const [user, setUser] = useState<User | null>(null)
     const [authLoading, setAuthLoading] = useState(true)
     const [rating, setRating] = useState(0)
@@ -76,6 +78,7 @@ export function ReviewForm({ productId, onSuccess }: ReviewFormProps) {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
+                    store_id: config?.id, // Send Store ID
                     product_id: productId,
                     customer_name: name,
                     customer_email: user.email,

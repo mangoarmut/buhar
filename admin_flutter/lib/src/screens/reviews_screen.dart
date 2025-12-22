@@ -207,7 +207,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
                          Column(
                            crossAxisAlignment: CrossAxisAlignment.start,
                            children: [
-                             Text(review.user?.fullName ?? 'Bilinmeyen Kullanıcı', style: const TextStyle(fontWeight: FontWeight.bold)),
+                             Text(review.user?.fullName ?? review.customerName ?? 'Bilinmeyen Kullanıcı', style: const TextStyle(fontWeight: FontWeight.bold)),
                              Text(review.productName ?? 'Bilinmeyen Ürün', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
                            ],
                          ),

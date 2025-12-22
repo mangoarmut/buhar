@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:provider/provider.dart';
+import '../theme/theme_provider.dart';
 import '../repositories/repositories.dart';
 import '../models/models.dart';
+import '../widgets/widgets.dart';
 import '../widgets/admin_layout.dart';
 import 'orders_screen.dart';
 import 'analytics_screen.dart';
@@ -11,6 +14,23 @@ import 'products_screen.dart';
 import 'customers_screen.dart';
 import 'settings_screen.dart';
 import 'messages_screen.dart';
+import 'cms/pages_screen.dart';
+import 'cms/blog_screen.dart';
+import 'reviews_screen.dart';
+import 'brands_screen.dart';
+import 'categories_screen.dart';
+import 'stock_screen.dart'; // [NEW]
+import 'create_order_screen.dart';
+import 'product_detail_screen.dart';
+import 'stock_requests_screen.dart'; // [NEW]
+import 'coming_soon_screen.dart';
+import 'users_screen.dart';
+import 'notifications_screen.dart'; // [NEW]
+import 'coupons_screen.dart'; // [NEW]
+import 'promotions_screen.dart'; // [NEW]
+import 'payment_settings_screen.dart'; // [NEW]
+import 'shipping_settings_screen.dart'; // [NEW]
+import 'stores_screen.dart'; // [NEW]
 
 class DashboardScreen extends StatefulWidget {
   final int initialIndex;
@@ -108,8 +128,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       case 3: return 'Özellikler & Varyantlar';
       case 4: return 'Siparişler';
       case 5: return 'Müşteriler';
-      case 6: return 'Mesajlar';
-      case 7: return 'Ayarlar';
+      case 6: return 'Mağaza Ayarları';
+      case 7: return 'Kullanıcılar';
+      case 9: return 'Mesajlar';
+      case 19: return 'Sayfalar';
+      case 20: return 'Blog Yazıları';
       default: return 'Panel';
     }
   }
@@ -123,130 +146,429 @@ class _DashboardScreenState extends State<DashboardScreen> {
         setState(() => _selectedIndex = index);
       },
       title: _getTitle(),
+      actions: [
+        // Removed Dark Mode Toggle per user request
+        IconButton(
+          icon: const Icon(LucideIcons.messageSquare),
+          onPressed: () => setState(() => _selectedIndex = 9), // Messages
+        ),
+      ],
       body: _buildContent(),
     );
   }
 
   Widget _buildContent() {
     switch (_selectedIndex) {
-      case 1:
+      case 0: // Dashboard
+        return _buildDashboardOverview();
+      case 1: // Analytics
         return const AnalyticsScreen();
-      case 2:
-        return ProductsScreen();
-      case 3:
-        return const AttributeListScreen();
-      case 4:
+      case 2: // Orders
         return OrdersScreen();
-      case 5:
+      case 3: // Products
+        return ProductsScreen();
+      case 4: // Customers
         return CustomersScreen();
-      case 6:
-        return MessagesScreen();
-      case 7:
+      case 5: // Inventory
+        return const StockScreen();
+      case 6: // Settings
         return SettingsScreen();
-      case 0:
+      case 7: // Users
+        return UsersScreen();
+      case 8: // Notifications
+        return const NotificationsScreen(); 
+      case 9: // Messages
+        return MessagesScreen();
+      case 10: // Brands
+        return const BrandsScreen();
+      case 11: // Categories
+        return const CategoriesScreen();
+      case 12: // Payments
+        return const PaymentSettingsScreen();
+      case 13: // Coupons
+        return const CouponsScreen();
+      case 14: // Shipping
+        return const ShippingSettingsScreen();
+      case 15: // Reviews
+        return const ReviewsScreen();
+      case 16: // Campaigns
+        return const PromotionsScreen();
+      case 17: // Stores
+        return const StoresScreen();
+      case 18: // Stock Requests
+        return const StockRequestsScreen();
+      case 19: // Pages
+        return const PagesScreen();
+      case 20: // Blog
+        return const BlogScreen();
+      case 21: // Attributes
+        return const AttributeListScreen();
       default:
-        return Container(
+        return const Center(child: Text('Sayfa bulunamadı'));
+    }
+  }
+
+  Widget _buildDashboardOverview() {
+    final user = Supabase.instance.client.auth.currentUser;
+    final userName = user?.userMetadata?['first_name'] ?? 'Admin';
+
+    return Container(
           color: Theme.of(context).colorScheme.background,
           child: _isLoading
               ? const Center(child: CircularProgressIndicator())
               : RefreshIndicator(
                   onRefresh: _loadDashboardData,
-                  child: ListView( // Changed from CustomScrollView for simplicity inside Layout
-                    padding: const EdgeInsets.all(24),
-                    children: [
-                      // Header is handled by AdminLayout now, but we can add Title
-                      Text('Özet Durum', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 24),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Welcome Header
+                        _buildWelcomeHeader(userName),
+                        const SizedBox(height: 32),
 
-                      // Stats Grid
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          int crossAxisCount = constraints.maxWidth > 1200 ? 4 : constraints.maxWidth > 800 ? 2 : 1;
-                          return GridView.count(
-                            crossAxisCount: crossAxisCount,
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            childAspectRatio: 2.2,
-                            crossAxisSpacing: 16,
-                            mainAxisSpacing: 16,
-                            children: [
-                              _buildStatCard('TOPLAM SATIŞ', _formatCurrency(_totalRevenue), LucideIcons.trendingUp, Colors.blue, 'Toplam'),
-                              _buildStatCard('AKTİF SİPARİŞLER', '$_activeOrders', LucideIcons.shoppingBag, Colors.orange, 'Canlı'),
-                              _buildStatCard('KRİTİK STOK', '$_lowStockCount', LucideIcons.package, Colors.red, _lowStockCount > 0 ? 'Dikkat' : 'OK'),
-                              _buildStatCard('MÜŞTERİ', '$_customerCount', LucideIcons.users, Colors.green, 'Toplam'),
-                            ],
-                          );
-                        }
-                      ),
-                      
-                      const SizedBox(height: 32),
-                      
-                      // Recent Orders
-                         Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text('Son Siparişler', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-                              TextButton(onPressed: () { setState(() => _selectedIndex = 4); }, child: const Text('Tümünü Gör')),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          ..._recentOrders.map((order) => _buildOrderListItem(
-                            order.customerName,
-                            '#${order.orderNumber}',
-                            _formatTimeAgo(order.createdAt),
-                            _formatCurrency(order.total),
-                            order.statusLabel,
-                            _getStatusColor(order.status),
-                          )),
-                          if (_recentOrders.isEmpty)
-                            const Padding(
-                              padding: EdgeInsets.all(16),
-                              child: Text('Henüz sipariş yok', style: TextStyle(color: Colors.grey)),
-                            ),
-                    ],
+                        // Stat Cards Row
+                        _buildStatCardsGrid(),
+                        const SizedBox(height: 32),
+
+                        // Quick Actions & Recent Orders
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            if (constraints.maxWidth < 900) {
+                              return Column(
+                                children: [
+                                  _buildQuickActions(),
+                                  const SizedBox(height: 24),
+                                  _buildRecentOrdersCard(),
+                                ],
+                              );
+                            }
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  flex: 1,
+                                  child: _buildQuickActions(),
+                                ),
+                                const SizedBox(width: 24),
+                                Expanded(
+                                  flex: 2,
+                                  child: _buildRecentOrdersCard(),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ),
         );
-    }
   }
 
-  // Stat Card & List Item Templates (unchanged mostly)
-  Widget _buildStatCard(String title, String value, IconData icon, Color color, String trend) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
+  Widget _buildWelcomeHeader(String userName) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: color.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Hoşgeldin, $userName! 👋',
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).textTheme.bodyLarge?.color,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '$_activeOrders aktif sipariş ve ${_recentOrders.length} yeni güncelleme var',
+                        style: TextStyle(
+                          color: Colors.grey.shade600,
+                          fontSize: 15,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
                   ),
-                  child: Icon(icon, color: color, size: 22),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: color.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(trend, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold)),
                 ),
               ],
             ),
-            const Spacer(),
-            Text(title, style: TextStyle(fontSize: 12, color: Colors.grey.shade500, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
-            const SizedBox(height: 4),
-            Text(value, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: -0.5)),
           ],
+        );
+      },
+    );
+  }
+
+  Widget _buildStatCardsGrid() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Responsive grid logic
+        int crossAxisCount;
+        if (constraints.maxWidth < 600) {
+          crossAxisCount = 1; // Mobile
+        } else if (constraints.maxWidth < 1300) {
+          crossAxisCount = 2; // Tablet
+        } else {
+          crossAxisCount = 4; // Desktop (4 columns)
+        }
+
+        final gap = 24.0;
+        // Approximation for spacing
+        final availableWidth = constraints.maxWidth;
+        final cardWidth = (availableWidth - (gap * (crossAxisCount - 1))) / crossAxisCount;
+
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            SizedBox(
+              width: cardWidth,
+              height: 160,
+              child: FuseStatCard(
+                title: 'Toplam Satış',
+                value: _formatCurrency(_totalRevenue),
+                subtitle: 'Tüm zamanlar',
+                icon: LucideIcons.trendingUp,
+                color: AppColors.primary,
+                onTap: () => setState(() => _selectedIndex = 1), // Analytics
+              ),
+            ),
+            SizedBox(
+              width: cardWidth,
+              height: 160,
+              child: FuseStatCard(
+                title: 'Aktif Siparişler',
+                value: '$_activeOrders',
+                subtitle: 'İşlem bekliyor',
+                icon: LucideIcons.shoppingCart,
+                color: Colors.blue, 
+                onTap: () => setState(() => _selectedIndex = 2), // Orders
+              ),
+            ),
+            SizedBox(
+              width: cardWidth,
+              height: 160,
+              child: FuseStatCard(
+                title: 'Kritik Stok',
+                value: '$_lowStockCount',
+                subtitle: _lowStockCount > 0 ? 'Dikkat gerekiyor' : 'Stok yeterli',
+                icon: LucideIcons.alertTriangle,
+                color: _lowStockCount > 0 ? AppColors.error : AppColors.success,
+                onTap: () => setState(() => _selectedIndex = 5), // Stock
+              ),
+            ),
+            SizedBox(
+              width: cardWidth,
+              height: 160,
+              child: FuseStatCard(
+                title: 'Müşteriler',
+                value: '$_customerCount',
+                subtitle: 'Toplam kayıtlı',
+                icon: LucideIcons.users,
+                color: Colors.cyan,
+                onTap: () => setState(() => _selectedIndex = 4), // Customers
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildQuickActions() {
+    return FuseQuickActionCard(
+      title: 'Hızlı İşlemler',
+      description: 'Sık kullanılan işlemlere hızlı erişim',
+      icon: LucideIcons.zap,
+      color: Colors.amber,
+      actions: [
+        QuickAction(
+          label: 'Yeni Sipariş',
+          icon: LucideIcons.plus,
+          color: Colors.blue,
+          onTap: () {
+            Navigator.push(
+              context, 
+              MaterialPageRoute(builder: (context) => const CreateOrderScreen()),
+            );
+          },
+        ),
+        QuickAction(
+          label: 'Ürün Ekle',
+          icon: LucideIcons.package,
+          color: Colors.green,
+          onTap: () {
+             Navigator.push(
+              context, 
+              MaterialPageRoute(
+                builder: (context) => ProductDetailScreen(onBack: () => Navigator.pop(context)), 
+              ), 
+            );
+          },
+        ),
+        QuickAction(
+          label: 'Stok Güncelle',
+          icon: LucideIcons.refreshCw,
+          color: Colors.orange,
+          onTap: () => setState(() => _selectedIndex = 5), // Stock Screen
+        ),
+        QuickAction(
+          label: 'Rapor Al',
+          icon: LucideIcons.fileText,
+          color: Colors.cyan,
+          onTap: () => setState(() => _selectedIndex = 1), // Analytics Screen
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRecentOrdersCard() {
+    return Card(
+      elevation: 0,
+      color: Theme.of(context).cardTheme.color,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Son Siparişler',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                TextButton.icon(
+                  onPressed: () => setState(() => _selectedIndex = 2),
+                  icon: const Icon(LucideIcons.arrowRight, size: 16),
+                  label: const Text('Tümünü Gör'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (_recentOrders.isEmpty)
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Column(
+                    children: [
+                      Icon(LucideIcons.inbox, size: 48, color: Colors.grey.shade300),
+                      const SizedBox(height: 16),
+                      Text('Henüz sipariş yok', style: TextStyle(color: Colors.grey.shade500)),
+                    ],
+                  ),
+                ),
+              )
+            else
+              ...List.generate(
+                _recentOrders.length > 5 ? 5 : _recentOrders.length,
+                (index) => _buildOrderRow(_recentOrders[index]),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOrderRow(Order order) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: _getStatusColor(order.status).withOpacity(0.1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(LucideIcons.package, color: _getStatusColor(order.status), size: 18),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(order.customerName, style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text('#${order.orderNumber}', style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text('₺${order.total.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: _getStatusColor(order.status).withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  order.statusLabel,
+                  style: TextStyle(color: _getStatusColor(order.status), fontSize: 11, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Stat Card & List Item Templates (unchanged mostly)
+  Widget _buildStatCard(String title, String value, IconData icon, Color color, String trend, {VoidCallback? onTap}) {
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: color.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(icon, color: color, size: 22),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: color.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(trend, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              Text(title, style: TextStyle(fontSize: 12, color: Colors.grey.shade500, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+              const SizedBox(height: 4),
+              Text(value, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: -0.5)),
+            ],
+          ),
         ),
       ),
     );

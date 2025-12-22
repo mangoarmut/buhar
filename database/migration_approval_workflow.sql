@@ -21,12 +21,14 @@ ALTER TABLE stock_change_requests ENABLE ROW LEVEL SECURITY;
 -- Policies
 
 -- 1. Requesters can see their own requests
+DROP POLICY IF EXISTS "Users can view their own requests" ON stock_change_requests;
 CREATE POLICY "Users can view their own requests" 
 ON stock_change_requests FOR SELECT 
 TO authenticated 
 USING (auth.uid() = requester_id);
 
 -- 2. Admins can view all requests
+DROP POLICY IF EXISTS "Admins can view all requests" ON stock_change_requests;
 CREATE POLICY "Admins can view all requests" 
 ON stock_change_requests FOR SELECT 
 TO authenticated 
@@ -39,12 +41,14 @@ USING (
 );
 
 -- 3. Authenticated users (Editors) can insert requests
+DROP POLICY IF EXISTS "Users can create requests" ON stock_change_requests;
 CREATE POLICY "Users can create requests" 
 ON stock_change_requests FOR INSERT 
 TO authenticated 
 WITH CHECK (auth.uid() = requester_id);
 
 -- 4. Admins can update status (Approve/Reject)
+DROP POLICY IF EXISTS "Admins can update requests" ON stock_change_requests;
 CREATE POLICY "Admins can update requests" 
 ON stock_change_requests FOR UPDATE 
 TO authenticated 

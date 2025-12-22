@@ -4,6 +4,7 @@ export 'order_repository.dart';
 export 'customer_repository.dart';
 export 'user_repository.dart';
 export 'store_settings_repository.dart';
+export 'cms_repository.dart';
 export 'message_repository.dart';
 export 'notification_repository.dart';
 export 'brand_repository.dart';

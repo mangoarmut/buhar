@@ -37,7 +37,7 @@ class FuseStatCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -70,7 +70,7 @@ class FuseStatCard extends StatelessWidget {
                 value,
                 style: TextStyle(
                   color: color,
-                  fontSize: 36, // Slightly smaller for better fit
+                  fontSize: 28, // Fix overflow
                   fontWeight: FontWeight.bold,
                   letterSpacing: -1.0,
                   height: 1,

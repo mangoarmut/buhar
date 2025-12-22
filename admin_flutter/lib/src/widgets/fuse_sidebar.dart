@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import '../providers/badge_provider.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:provider/provider.dart';
 import '../theme/theme_provider.dart';
 import '../providers/user_provider.dart';
 
@@ -27,9 +25,15 @@ class FuseSidebar extends StatelessWidget {
     final email = userProvider.email ?? 'Loading...';
     final roleLabel = userProvider.isSuperAdmin ? 'Super Admin' : (userProvider.isStoreAdmin ? 'Mağaza Yöneticisi' : 'Personel');
 
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final sidebarColor = theme.navigationRailTheme.backgroundColor ?? (isDark ? AppColors.darkSidebar : AppColors.lightSidebar);
+    final textColor = isDark ? Colors.white : AppColors.lightText;
+    final subTextColor = isDark ? Colors.grey.shade400 : AppColors.lightTextSecondary;
+
     return Container(
       width: 280,
-      color: AppColors.darkSidebar,
+      color: sidebarColor,
       child: Column(
         children: [
           // Profile Section
@@ -52,23 +56,53 @@ class FuseSidebar extends StatelessWidget {
                       ),
                     ],
                   ),
-                  child: Center(
-                    child: Text(
-                      name.isNotEmpty ? name[0].toUpperCase() : 'A',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
+                  child: userProvider.storeLogoUrl != null && userProvider.storeLogoUrl!.isNotEmpty
+                      ? ClipOval(
+                          child: userProvider.storeLogoUrl!.startsWith('assets/')
+                              ? Image.asset(
+                                  userProvider.storeLogoUrl!,
+                                  fit: BoxFit.cover,
+                                  width: 64,
+                                  height: 64,
+                                  errorBuilder: (context, error, stackTrace) => Center(
+                                    child: Text(
+                                      name.isNotEmpty ? name[0].toUpperCase() : 'A',
+                                      style: const TextStyle(
+                                          color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                )
+                              : Image.network(
+                                  userProvider.storeLogoUrl!,
+                                  fit: BoxFit.cover,
+                                  width: 64,
+                                  height: 64,
+                                  errorBuilder: (context, error, stackTrace) => Center(
+                                    child: Text(
+                                      name.isNotEmpty ? name[0].toUpperCase() : 'A',
+                                      style: const TextStyle(
+                                          color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                ),
+                        )
+                      : Center(
+                          child: Text(
+                            name.isNotEmpty ? name[0].toUpperCase() : 'A',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
                 ),
                 const SizedBox(height: 16),
                 Text(
                   name,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: textColor,
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                   ),
@@ -86,7 +120,7 @@ class FuseSidebar extends StatelessWidget {
                 Text(
                   email,
                   style: TextStyle(
-                    color: Colors.grey.shade400,
+                    color: subTextColor,
                     fontSize: 11,
                   ),
                 ),
@@ -94,7 +128,7 @@ class FuseSidebar extends StatelessWidget {
             ),
           ),
 
-          const Divider(color: Color(0xFF334155), height: 1),
+          Divider(color: Theme.of(context).dividerColor, height: 1),
 
           // Menu Groups
           Expanded(
@@ -129,12 +163,22 @@ class FuseSidebar extends StatelessWidget {
                     _MenuItem(10, 'Markalar', LucideIcons.tag),
                     _MenuItem(11, 'Kategoriler', LucideIcons.layers),
                     _MenuItem(4, 'Müşteriler', LucideIcons.users),
-                    _MenuItem(5, 'Stok', LucideIcons.warehouse),
+                    _MenuItem(5, 'Stok Yönetimi', LucideIcons.warehouse),
+                    // _MenuItem(21, 'Özellikler & Varyantlar', LucideIcons.server), // Moved attributes here if needed, or keep under products? Plan said 21 is Attributes.
+                     _MenuItem(21, 'Özellikler', LucideIcons.list),
                     if (userProvider.isSuperAdmin || userProvider.isStoreAdmin) 
                       _MenuItem(18, 'Stok Talepleri', LucideIcons.clipboardList),
                     _MenuItem(15, 'Değerlendirmeler', LucideIcons.star),
                     _MenuItem(13, 'Kuponlar', LucideIcons.ticket),
                     _MenuItem(16, 'Kampanyalar', LucideIcons.gift),
+                  ]),
+
+                  const SizedBox(height: 24),
+
+                  // CONTENT Group
+                  _buildMenuGroup(context, 'İÇERİK', [
+                    _MenuItem(19, 'Sayfalar', LucideIcons.fileText),
+                    _MenuItem(20, 'Blog Yazıları', LucideIcons.newspaper),
                   ]),
 
                   const SizedBox(height: 24),
@@ -210,15 +254,22 @@ class FuseSidebar extends StatelessWidget {
     int badgeCount = 0;
     try {
       final badges = Provider.of<BadgeProvider>(context);
-      if (item.index == 2) badgeCount = badges.pendingOrders; // Orders
-      if (item.index == 15) badgeCount = badges.pendingReviews; // Reviews
-      if (item.index == 9) badgeCount = badges.unreadMessages; // Messages (Index 9)
+      if (item.index == 2) badgeCount = badges.pendingOrders; // Orders (now 2)
+      if (item.index == 15) badgeCount = badges.pendingReviews; // Reviews (15)
+      if (item.index == 9) badgeCount = badges.unreadMessages; // Messages (9)
     } catch (_) {}
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textColor = isSelected 
+        ? (isDark ? Colors.white : AppColors.primary) // Selected: White in Dark, Primary in Light
+        : (isDark ? Colors.grey.shade400 : AppColors.lightTextSecondary); // Unselected
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       child: Material(
-        color: isSelected ? AppColors.primary.withOpacity(0.1) : Colors.transparent,
+        color: isSelected 
+            ? AppColors.primary.withOpacity(isDark ? 0.2 : 0.1) 
+            : Colors.transparent,
         borderRadius: BorderRadius.circular(8), 
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
@@ -230,14 +281,14 @@ class FuseSidebar extends StatelessWidget {
                 Icon(
                   item.icon,
                   size: 18, 
-                  color: isSelected ? AppColors.primary : Colors.grey.shade400,
+                  color: textColor, // Icon matches text color logic usually
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     item.label,
                     style: TextStyle(
-                      color: isSelected ? Colors.white : Colors.grey.shade400,
+                      color: textColor,
                       fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                       fontSize: 14,
                     ),

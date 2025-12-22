@@ -1,19 +1,14 @@
 
-import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:flutter/material.dart'; // Already imported but ensuring top
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/models.dart';
-import '../repositories/repositories.dart';
 import '../repositories/repositories.dart';
 import '../theme/theme_provider.dart';
 import 'package:provider/provider.dart';
 import '../providers/user_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../models/warehouse.dart'; // Determine if we use Warehouse model for stores or create new Store model? Usually 'stores' table maps to Warehouse or separate? 
-// Actually 'stores' table exists. We might need a Store model or just Map.
-// Let's assume we can fetch stores via WarehouseRepository if it maps, OR just use generic Supabase query.
-// 'stores' table -> 'warehouses' table?
-// Migration 2737 added store_id REFERENCES stores(id).
-// So we need to fetch from 'stores'.
 
 class PromotionsScreen extends StatefulWidget {
   const PromotionsScreen({super.key});
@@ -22,38 +17,109 @@ class PromotionsScreen extends StatefulWidget {
   State<PromotionsScreen> createState() => _PromotionsScreenState();
 }
 
-class _PromotionsScreenState extends State<PromotionsScreen> {
+class _PromotionsScreenState extends State<PromotionsScreen> with SingleTickerProviderStateMixin {
+  late TabController _tabController;
   final _promoRepo = PromotionRepository();
+  final _settingsRepo = StoreSettingsRepository();
+  
   List<Promotion> _promotions = [];
   bool _isLoading = true;
+
+  // Notification State
+  final _notifTitleCtrl = TextEditingController();
+  final _notifMsgCtrl = TextEditingController();
+  bool _isSending = false;
+  String? _selectedSegment = 'Subscribed Users'; // OneSignal segment
 
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(length: 2, vsync: this);
     _loadPromotions();
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    _notifTitleCtrl.dispose();
+    _notifMsgCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _loadPromotions() async {
     try {
       final promos = await _promoRepo.getPromotions();
-      setState(() {
-        _promotions = promos;
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _promotions = promos;
+          _isLoading = false;
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _isLoading = false);
-      print('Promo load error: $e');
+    }
+  }
+
+  Future<void> _sendPushNotification() async {
+    if (_notifTitleCtrl.text.isEmpty || _notifMsgCtrl.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Başlık ve Mesaj zorunludur')));
+      return;
+    }
+
+    setState(() => _isSending = true);
+
+    try {
+      // 1. Get Store Keys
+      final store = await _settingsRepo.getStoreSettings(); // Gets current store
+      if (store == null) throw Exception('Mağaza ayarları bulunamadı');
+
+      final appId = store.integrations['onesignal_app_id'];
+      final apiKey = store.integrations['onesignal_api_key'];
+
+      if (appId == null || apiKey == null || appId.isEmpty || apiKey.isEmpty) {
+        throw Exception('OneSignal ayarları eksik. Lütfen Ayarlar > Entegrasyonlar kısmından yapılandırın.');
+      }
+
+      // 2. Send Request
+      final url = Uri.parse('https://onesignal.com/api/v1/notifications');
+      final headers = {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Authorization': 'Basic $apiKey',
+      };
+
+      final body = jsonEncode({
+        'app_id': appId,
+        'included_segments': [_selectedSegment],
+        'headings': {'en': _notifTitleCtrl.text}, // OneSignal uses 'en' as default if others not present
+        'contents': {'en': _notifMsgCtrl.text},
+        // 'url': 'https://hlwlikit.com', // Optional: Deep link
+      });
+
+      final response = await http.post(url, headers: headers, body: body);
+
+      if (response.statusCode == 200) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bildirim gönderildi! 🚀'), backgroundColor: Colors.green));
+          _notifTitleCtrl.clear();
+          _notifMsgCtrl.clear();
+        }
+      } else {
+        throw Exception('OneSignal Error: ${response.body}');
+      }
+
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red));
+      }
+    } finally {
+      if (mounted) setState(() => _isSending = false);
     }
   }
   
   Future<void> _toggleActive(Promotion p, bool val) async {
-    // Optimistic
-    final index = _promotions.indexOf(p);
     setState(() {
-      // Create copy with new status? Or just reload. 
-      // Reload is safer but slower. 
+       // Optimistic update handled by rebuild usually, but let's re-fetch to be safe
     });
-    
     await _promoRepo.update(p.id, {'is_active': val});
     _loadPromotions();
   }
@@ -116,125 +182,254 @@ class _PromotionsScreenState extends State<PromotionsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Header
-         Padding(
+         Container(
             padding: const EdgeInsets.all(32),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
+            ),
+            child: Column(
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('KAMPANYALAR',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 1.0)),
-                    const SizedBox(height: 4),
-                    const Text('Özel Fırsatlar', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: -0.5)),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('PAZARLAMA',
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 1.0)),
+                        const SizedBox(height: 4),
+                        const Text('Kampanya & Bildirim', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: -0.5)),
+                      ],
+                    ),
+                    if (_tabController.index == 0) // Only show add button on promotions tab logic (reactive handled by listener optimally, but let's keep simple)
+                    ElevatedButton.icon(
+                      onPressed: () => _openCreateDialog(),
+                      icon: const Icon(LucideIcons.plus, size: 18),
+                      label: const Text('Yeni Kampanya'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
                   ],
                 ),
-                ElevatedButton.icon(
-                  onPressed: () => _openCreateDialog(),
-                  icon: const Icon(LucideIcons.plus, size: 18),
-                  label: const Text('Yeni Kampanya'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
+                const SizedBox(height: 24),
+                TabBar(
+                  controller: _tabController,
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  labelColor: AppColors.primary,
+                  unselectedLabelColor: Colors.grey,
+                  indicatorColor: AppColors.primary,
+                  onTap: (index) => setState(() {}), // Rebuild to toggle button visibility
+                  tabs: const [
+                    Tab(text: 'Kampanyalar', icon: Icon(LucideIcons.ticket)),
+                    Tab(text: 'Bildirim Gönder (Push)', icon: Icon(LucideIcons.bellRing)),
+                  ],
                 ),
               ],
             ),
           ),
           
           Expanded(
-            child: _isLoading 
-              ? const Center(child: CircularProgressIndicator())
-              : _promotions.isEmpty 
-                  ? Center(child: Text('Henüz kampanya yok', style: TextStyle(color: Colors.grey.shade500)))
-                  : ListView.separated(
-                      padding: const EdgeInsets.symmetric(horizontal: 32),
-                      itemCount: _promotions.length,
-                      separatorBuilder: (context, index) => const SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        final p = _promotions[index];
-                        return Card(
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            side: BorderSide(color: Theme.of(context).dividerColor),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Row(
-                              children: [
-                                // Icon
-                                Container(
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primary.withOpacity(0.1),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Icon(
-                                    p.type == 'app_download_bonus' ? LucideIcons.smartphone : 
-                                    p.type == 'percentage_discount' ? LucideIcons.percent : LucideIcons.gift,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                                const SizedBox(width: 16),
-                                
-                                // Info
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                                      const SizedBox(height: 4),
-                                      Text(p.description ?? p.typeLabel, style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
-                                      const SizedBox(height: 8),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                        decoration: BoxDecoration(
-                                          color: Colors.blue.shade50,
-                                          borderRadius: BorderRadius.circular(6),
-                                          border: Border.all(color: Colors.blue.shade100),
-                                        ),
-                                        child: Text(
-                                          _getReadableConfig(p),
-                                          style: TextStyle(fontSize: 12, color: Colors.blue.shade800, fontWeight: FontWeight.w500),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                
-                                // Actions
-                                Row(
-                                  children: [
-                                    IconButton(
-                                      icon: const Icon(LucideIcons.edit2, size: 18, color: Colors.grey),
-                                      onPressed: () => _openCreateDialog(p),
-                                      tooltip: 'Düzenle',
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(LucideIcons.trash2, size: 18, color: Colors.red),
-                                      onPressed: () => _deletePromotion(p),
-                                      tooltip: 'Sil',
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Switch(
-                                      value: p.isActive,
-                                      onChanged: (val) => _toggleActive(p, val),
-                                      activeColor: AppColors.primary,
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                // 1. Promotions Tab
+                _isLoading 
+                  ? const Center(child: CircularProgressIndicator())
+                  : _promotions.isEmpty 
+                      ? Center(child: Text('Henüz kampanya yok', style: TextStyle(color: Colors.grey.shade500)))
+                      : ListView.separated(
+                          padding: const EdgeInsets.all(32),
+                          itemCount: _promotions.length,
+                          separatorBuilder: (context, index) => const SizedBox(height: 12),
+                          itemBuilder: (context, index) {
+                            final p = _promotions[index];
+                            return _buildPromotionCard(p);
+                          },
+                        ),
+
+                // 2. Notifications Tab
+                SingleChildScrollView(
+                  padding: const EdgeInsets.all(32),
+                  child: Center(
+                    child: Container(
+                      constraints: const BoxConstraints(maxWidth: 600),
+                      padding: const EdgeInsets.all(32),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Theme.of(context).dividerColor),
+                        boxShadow: [
+                          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 20, offset: const Offset(0, 10)),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                           Row(
+                             children: [
+                               Container(
+                                 padding: const EdgeInsets.all(12),
+                                 decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(8)),
+                                 child: Icon(LucideIcons.radio, color: Colors.orange.shade700),
+                               ),
+                               const SizedBox(width: 16),
+                               const Expanded(
+                                 child: Column(
+                                   crossAxisAlignment: CrossAxisAlignment.start,
+                                   children: [
+                                     Text('Anlık Bildirim Gönder', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                                     Text('Tüm müşterilere anında ulaşın', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                                   ],
+                                 ),
+                               ),
+                             ],
+                           ),
+                           const Divider(height: 48),
+                           
+                           const Text('Başlık', style: TextStyle(fontWeight: FontWeight.bold)),
+                           const SizedBox(height: 8),
+                           TextField(
+                             controller: _notifTitleCtrl,
+                             decoration: const InputDecoration(
+                               hintText: 'Örn: Fırsatları Kaçırma! 🎁',
+                               border: OutlineInputBorder(),
+                             ),
+                           ),
+                           const SizedBox(height: 24),
+                           
+                           const Text('Mesaj', style: TextStyle(fontWeight: FontWeight.bold)),
+                           const SizedBox(height: 8),
+                           TextField(
+                             controller: _notifMsgCtrl,
+                             maxLines: 4,
+                             decoration: const InputDecoration(
+                               hintText: 'Örn: Bu hafta sonuna özel tüm likitlerde %20 indirim başladı...',
+                               border: OutlineInputBorder(),
+                             ),
+                           ),
+                           const SizedBox(height: 24),
+                           
+                           const Text('Hedef Kitle', style: TextStyle(fontWeight: FontWeight.bold)),
+                           const SizedBox(height: 8),
+                           DropdownButtonFormField<String>(
+                             value: _selectedSegment,
+                             decoration: const InputDecoration(border: OutlineInputBorder()),
+                             items: const [
+                               DropdownMenuItem(value: 'Subscribed Users', child: Text('Tüm Kayıtlı Kullanıcılar')),
+                               DropdownMenuItem(value: 'Active Users', child: Text('Son 24 Saat Aktif Olanlar')),
+                               DropdownMenuItem(value: 'Inactive Users', child: Text('Uzun Süredir Girmeyenler')),
+                             ],
+                             onChanged: (val) => setState(() => _selectedSegment = val),
+                           ),
+                           
+                           const SizedBox(height: 32),
+                           
+                           SizedBox(
+                             width: double.infinity,
+                             height: 50,
+                             child: ElevatedButton.icon(
+                               onPressed: _isSending ? null : _sendPushNotification,
+                               icon: _isSending ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(LucideIcons.send),
+                               label: Text(_isSending ? 'Gönderiliyor...' : 'Bildirimi Gönder'),
+                               style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primary,
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                               ),
+                             ),
+                           ),
+                        ],
+                      ),
                     ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPromotionCard(Promotion p) {
+    return Card(
+      elevation: 0,
+       shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: Theme.of(context).dividerColor),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            // Icon
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(
+                p.type == 'app_download_bonus' ? LucideIcons.smartphone : 
+                p.type == 'percentage_discount' ? LucideIcons.percent : LucideIcons.gift,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(width: 16),
+            
+            // Info
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  const SizedBox(height: 4),
+                  Text(p.description ?? p.typeLabel, style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.blue.shade50,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: Colors.blue.shade100),
+                    ),
+                    child: Text(
+                      _getReadableConfig(p),
+                      style: TextStyle(fontSize: 12, color: Colors.blue.shade800, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            
+            // Actions
+            Row(
+              children: [
+                IconButton(
+                  icon: const Icon(LucideIcons.edit2, size: 18, color: Colors.grey),
+                  onPressed: () => _openCreateDialog(p),
+                  tooltip: 'Düzenle',
+                ),
+                IconButton(
+                  icon: const Icon(LucideIcons.trash2, size: 18, color: Colors.red),
+                  onPressed: () => _deletePromotion(p),
+                  tooltip: 'Sil',
+                ),
+                const SizedBox(width: 8),
+                Switch(
+                  value: p.isActive,
+                  onChanged: (val) => _toggleActive(p, val),
+                  activeColor: AppColors.primary,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -262,10 +457,9 @@ class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
   late TextEditingController _spendingAmountCtrl;
   late TextEditingController _spendingDiscountCtrl;
 
-  String? _selectedStoreId; // null = Global
+  String? _selectedStoreId;
   List<Map<String, dynamic>> _stores = [];
   bool _isLoadingStores = false;
-
   bool _isSaving = false;
 
   @override
@@ -286,7 +480,6 @@ class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
     _spendingAmountCtrl = TextEditingController(text: config['amount']?.toString() ?? '1000');
     _spendingDiscountCtrl = TextEditingController(text: config['discount_amount']?.toString() ?? '100');
 
-    // Load stores if Super Admin
     WidgetsBinding.instance.addPostFrameCallback((_) {
        final userProvider = Provider.of<UserProvider>(context, listen: false);
        if (userProvider.isSuperAdmin) {
@@ -343,9 +536,7 @@ class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
       String? storeId;
       
       if (userProvider.isSuperAdmin) {
-        // Use selected store from dropdown (to be added)
-        // storeId = _selectedStoreId; 
-        storeId = _selectedStoreId; // We need to define this var and UI
+        storeId = _selectedStoreId; 
       } else {
         storeId = userProvider.assignedStoreId;
       }
@@ -398,7 +589,6 @@ class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
                 ),
                 const SizedBox(height: 20),
                 
-                 // Store Selector (Super Admin Only)
                 Consumer<UserProvider>(
                   builder: (context, user, child) {
                     if (!user.isSuperAdmin) return const SizedBox.shrink();
@@ -433,7 +623,6 @@ class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
                 ),
                 const SizedBox(height: 20),
                 
-                // Dynamic Fields
                 if (_selectedType == 'buy_x_get_y') ...[
                    Row(
                      children: [

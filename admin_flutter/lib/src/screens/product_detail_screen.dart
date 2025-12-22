@@ -35,12 +35,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   late TextEditingController _priceController;
   late TextEditingController _comparePriceController;
   late TextEditingController _stockController;
+  late TextEditingController _seoTitleController;
+  late TextEditingController _seoDescController;
   
   String? _selectedBrandId;
   String? _selectedCategoryId;
   String? _imageUrl;
   bool _isActive = true;
   bool _isFeatured = false;
+  bool _isNew = false;
+  bool _isBestSeller = false;
   
   List<Brand> _brands = [];
   List<Category> _categories = [];
@@ -74,6 +78,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     _priceController = TextEditingController(text: p?.price.toString());
     _comparePriceController = TextEditingController(text: p?.comparePrice?.toString());
     _stockController = TextEditingController(text: p?.stockQuantity.toString() ?? '0');
+    _seoTitleController = TextEditingController(text: p?.seoTitle ?? '');
+    _seoDescController = TextEditingController(text: p?.seoDescription ?? '');
     
     _selectedBrandId = p?.brandId;
     _selectedCategoryId = p?.categoryId;
@@ -82,6 +88,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     _variants = List.from(p?.variants ?? []);
     _isActive = p?.isActive ?? true;
     _isFeatured = p?.isFeatured ?? false;
+    _isNew = p?.isNew ?? false;
+    _isBestSeller = p?.isBestSeller ?? false;
 
     // Auto-generate slug listener
     // Auto-generate slug and SKU listener
@@ -157,6 +165,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         'gallery_urls': _galleryUrls,
         'is_active': _isActive,
         'is_featured': _isFeatured,
+        'is_new': _isNew,
+        'is_bestseller': _isBestSeller,
+        'seo_title': _seoTitleController.text.isEmpty ? null : _seoTitleController.text,
+        'seo_description': _seoDescController.text.isEmpty ? null : _seoDescController.text,
       };
 
       // Auto update stock status
@@ -760,6 +772,60 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               activeColor: AppColors.primary,
               contentPadding: EdgeInsets.zero,
             ),
+            const Divider(),
+            SwitchListTile(
+              title: const Text('Yeni Ürün'),
+              subtitle: const Text('Yeni etiketi göster'),
+              value: _isNew,
+              onChanged: (v) => setState(() => _isNew = v),
+              activeColor: Colors.blue,
+              contentPadding: EdgeInsets.zero,
+            ),
+             const Divider(),
+            SwitchListTile(
+              title: const Text('Çok Satan'),
+              subtitle: const Text('Çok Satan etiketi göster'),
+              value: _isBestSeller,
+              onChanged: (v) => setState(() => _isBestSeller = v),
+              activeColor: Colors.orange,
+              contentPadding: EdgeInsets.zero,
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+            _buildSectionCard(
+          title: 'Gelişmiş SEO Ayarları',
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.blue.withOpacity(0.05),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.blue.withOpacity(0.2)),
+              ),
+              child: Column(
+                children: [
+                  const Text('Bu alanlar isteğe bağlıdır. Boş bırakılırsa sistem otomatik oluşturur.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  const SizedBox(height: 16),
+                  _buildTextField(
+                    controller: _seoTitleController,
+                    label: 'SEO Başlığı (Meta Title)',
+                    helperText: 'Örn: Vaporesso GTX One | 40W Pod Mod - HLW Likit',
+                    filled: true,
+                    fillColor: Colors.white,
+                  ),
+                  const SizedBox(height: 16),
+                  _buildTextField(
+                    controller: _seoDescController,
+                    label: 'Meta Açıklaması (Description)',
+                    helperText: 'Google sonuçlarında görünecek açıklama (Max 160 karakter)',
+                    maxLines: 3,
+                    filled: true,
+                    fillColor: Colors.white,
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 24),
@@ -829,23 +895,27 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     bool required = false,
     int maxLines = 1,
     String? helperText,
+    bool filled = false,
+    Color? fillColor,
   }) {
     return TextFormField(
       controller: controller,
       keyboardType: isNumber ? TextInputType.number : TextInputType.text,
       maxLines: maxLines,
       validator: required ? (v) => v?.isEmpty == true ? 'Gerekli alan' : null : null,
-      decoration: _inputDecoration(label).copyWith(helperText: helperText),
+      decoration: _inputDecoration(label).copyWith(
+        helperText: helperText,
+        filled: filled,
+        fillColor: fillColor,
+      ),
     );
   }
 
   InputDecoration _inputDecoration(String label) {
     return InputDecoration(
       labelText: label,
-      border: const OutlineInputBorder(), // Theme handles styling
-      enabledBorder: const OutlineInputBorder(), // Theme handles styling
-      // focusedBorder handled by theme
-      // filled/fillColor handled by theme
+      border: const OutlineInputBorder(),
+      enabledBorder: const OutlineInputBorder(),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     );
   }

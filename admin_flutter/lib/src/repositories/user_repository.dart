@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/profile.dart';
+import '../models/user_invite.dart';
 
 class UserRepository {
   final _client = Supabase.instance.client;
@@ -119,5 +120,30 @@ class UserRepository {
       'count': e.value,
     }).toList()
       ..sort((a, b) => (a['date'] as String).compareTo(b['date'] as String));
+  }
+
+  // Invite System
+  Future<List<UserInvite>> getInvites() async {
+    final response = await _client
+        .from('user_invites')
+        .select()
+        .eq('status', 'pending')
+        .order('created_at', ascending: false);
+    
+    return (response as List).map((e) => UserInvite.fromJson(e)).toList();
+  }
+
+  Future<void> createInvite(String email, String role, {String? storeId}) async {
+    await _client.from('user_invites').insert({
+      'email': email,
+      'role': role,
+      'assigned_store_id': storeId,
+      'status': 'pending',
+      'created_by': _client.auth.currentUser?.id,
+    });
+  }
+
+  Future<void> deleteInvite(String id) async {
+    await _client.from('user_invites').delete().eq('id', id);
   }
 }
