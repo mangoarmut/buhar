@@ -36,31 +36,41 @@ function hexToHsl(hex: string): string | null {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const headersList = await headers()
-  const domain = headersList.get("host") || ""
-  const store = await getStoreByDomain(domain)
+  try {
+    const headersList = await headers()
+    const domain = headersList.get("host")?.replace('www.', '').split(':')[0] || ""
 
-  if (!store) {
+    // Use Safe Server Client
+    const supabase = await getSupabaseClient()
+    const { data: store } = await supabase.from('stores').select('*').eq('domain', domain).maybeSingle()
+
+    if (!store) return { title: 'Mağaza Bulunamadı' }
+
     return {
-      title: 'Mağaza Bulunamadı',
+      title: {
+        default: store.seo_settings?.meta_title || store.name,
+        template: `%s | ${store.name}`,
+      },
+      description: store.seo_settings?.meta_description || `Welcome to ${store.name}`,
+      icons: {
+        icon: store.logo_url || '/favicon.ico',
+        shortcut: store.logo_url || '/favicon.ico',
+      },
     }
+  } catch (e) {
+    console.error('Metadata Error:', e)
+    return { title: 'Hallowen Market' }
   }
+}
 
-  const favicon = store.logo_url || '/favicon.ico'
-
-  return {
-    title: {
-      default: store.seo_settings?.meta_title || store.name,
-      template: `%s | ${store.name}`,
-    },
-    description: store.seo_settings?.meta_description || `Welcome to ${store.name}`,
-    icons: {
-      icon: favicon,
-      shortcut: favicon,
-      apple: favicon, // In a real app, you might want a specific apple icon field
-    },
-    manifest: '/manifest.json',
-  }
+// Helper to reliably get client
+import { createClient } from "@/lib/supabase/server"
+async function getSupabaseClient() {
+  return createClient().catch(() => {
+    // Fallback Mock for critical failures? No, better to fail safely.
+    // We return a dummy client or let it throw but handled above.
+    return { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => ({ data: null }) }) }) }) } as any
+  })
 }
 
 export default async function RootLayout({
@@ -68,20 +78,25 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  // 1. Detect Domain
-  const headersList = await headers()
-  const domain = headersList.get("host") || ""
+  let store = null
+  let baseTheme: Theme = 'halloween'
 
-  // 2. Fetch Store Config
-  const store = await getStoreByDomain(domain)
+  try {
+    const headersList = await headers()
+    const domain = headersList.get("host")?.replace('www.', '').split(':')[0] || ""
 
-  // 3. Theme Configuration
-  const baseTheme = (store?.theme_config?.base_theme as Theme) || 'halloween'
-  console.log('DEBUG: RootLayout Theme Config:', {
-    base: baseTheme,
-    primary: store?.theme_config?.colors?.primary,
-    fullConfig: store?.theme_config
-  })
+    const supabase = await getSupabaseClient()
+    const { data } = await supabase.from('stores').select('*').eq('domain', domain).maybeSingle()
+    store = data
+
+    if (store?.theme_config?.base_theme) {
+      baseTheme = store.theme_config.base_theme as Theme
+    }
+  } catch (error) {
+    console.error("RootLayout Critical Error:", error)
+    // Fallback to default theme if DB fails
+  }
+
   const themeColors = themes[baseTheme] || themes.zinc
 
   // Custom Color Overrides
