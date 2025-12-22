@@ -1,23 +1,50 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../models/store_settings.dart';
+import '../models/store.dart';
 
 class StoreSettingsRepository {
   final SupabaseClient _client = Supabase.instance.client;
 
-  Future<StoreSettings> getSettings() async {
-    // Singleton row id=1
-    final response = await _client.from('store_settings').select().eq('id', 1).maybeSingle();
-    
-    if (response == null) {
-      // Create if not exists (should be handled by SQL default insert, but safe fallback)
-      await _client.from('store_settings').insert({'id': 1});
-      return StoreSettings(id: 1, minOrderAmount: 0, maxItemsPerOrder: 100, maintenanceMode: false, reviewsRequirePurchase: true);
+  /// Fetches settings for a specific store. 
+  /// If [storeId] is null, attempts to find the user's assigned store.
+  Future<Store?> getStoreSettings({String? storeId}) async {
+    String? targetStoreId = storeId;
+
+    if (targetStoreId == null) {
+      final user = _client.auth.currentUser;
+      if (user == null) return null;
+
+      // Check profile for assigned_store_id
+      final profile = await _client
+          .from('profiles')
+          .select('assigned_store_id, role')
+          .eq('id', user.id)
+          .maybeSingle();
+      
+      if (profile != null) {
+         targetStoreId = profile['assigned_store_id'];
+         
+         // Fallback for Super Admin: Get first store if not assigned
+         if (targetStoreId == null && profile['role'] == 'super_admin') {
+            final firstStore = await _client.from('stores').select('id').limit(1).maybeSingle();
+            targetStoreId = firstStore?['id'];
+         }
+      }
     }
+
+    if (targetStoreId == null) return null;
+
+    final response = await _client
+        .from('stores')
+        .select()
+        .eq('id', targetStoreId)
+        .maybeSingle();
     
-    return StoreSettings.fromJson(response);
+    if (response == null) return null;
+    
+    return Store.fromJson(response);
   }
 
-  Future<void> updateSettings(Map<String, dynamic> updates) async {
-    await _client.from('store_settings').update(updates).eq('id', 1);
+  Future<void> updateStoreSettings(String storeId, Map<String, dynamic> updates) async {
+    await _client.from('stores').update(updates).eq('id', storeId);
   }
 }

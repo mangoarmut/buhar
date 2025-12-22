@@ -26,6 +26,7 @@ import 'promotions_screen.dart';
 import 'create_order_screen.dart';
 import 'stores_screen.dart';
 import 'stock_requests_screen.dart';
+import 'product_detail_screen.dart';
 
 class FuseDashboard extends StatefulWidget {
   const FuseDashboard({super.key});
@@ -309,7 +310,7 @@ class _FuseDashboardState extends State<FuseDashboard> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        '${_activeOrders} aktif sipariş ve ${_recentOrders.length} yeni güncelleme var',
+                        '\${_activeOrders} aktif sipariş ve \${_recentOrders.length} yeni güncelleme var',
                         style: TextStyle(
                           color: Colors.grey.shade600,
                           fontSize: 15,
@@ -338,13 +339,10 @@ class _FuseDashboardState extends State<FuseDashboard> {
                     ],
                   ),
                 ),
-                  // RealTimeHeader removed (moved to Global Header)
-
               ],
             ),
             if (isSmallScreen) ...[
               const SizedBox(height: 24),
-              // Mobile specific header elements if needed
             ],
           ],
         );
@@ -366,8 +364,6 @@ class _FuseDashboardState extends State<FuseDashboard> {
       ),
     );
   }
-
-
 
   Widget _buildStatCardsGrid() {
     return LayoutBuilder(
@@ -398,11 +394,8 @@ class _FuseDashboardState extends State<FuseDashboard> {
                 value: _formatCurrency(_totalRevenue),
                 subtitle: 'Tüm zamanlar',
                 icon: LucideIcons.trendingUp,
-                color: AppColors.primary, // Use Primary
-                menuItems: [
-                  const PopupMenuItem(value: 'export', child: Text('Dışa Aktar')),
-                  const PopupMenuItem(value: 'details', child: Text('Detaylar')),
-                ],
+                color: AppColors.primary,
+                onTap: () => setState(() => _selectedIndex = 1), // Navigate to Analytics
               ),
             ),
             SizedBox(
@@ -410,10 +403,10 @@ class _FuseDashboardState extends State<FuseDashboard> {
               height: 160,
               child: FuseStatCard(
                 title: 'Aktif Siparişler',
-                value: '$_activeOrders',
+                value: '\$_activeOrders',
                 subtitle: 'İşlem bekliyor',
                 icon: LucideIcons.shoppingCart,
-                color: Colors.blue, // Keep distinct colors for identification
+                color: Colors.blue, 
                 onTap: () => setState(() => _selectedIndex = 2),
               ),
             ),
@@ -422,7 +415,7 @@ class _FuseDashboardState extends State<FuseDashboard> {
               height: 160,
               child: FuseStatCard(
                 title: 'Kritik Stok',
-                value: '$_lowStockCount',
+                value: '\$_lowStockCount',
                 subtitle: _lowStockCount > 0 ? 'Dikkat gerekiyor' : 'Stok yeterli',
                 icon: LucideIcons.alertTriangle,
                 color: _lowStockCount > 0 ? AppColors.error : AppColors.success,
@@ -434,7 +427,7 @@ class _FuseDashboardState extends State<FuseDashboard> {
               height: 160,
               child: FuseStatCard(
                 title: 'Aktif Kampanyalar',
-                value: '$_activePromosCount',
+                value: '\$_activePromosCount',
                 subtitle: 'Yayımda olanlar',
                 icon: LucideIcons.megaphone,
                 color: Colors.purple,
@@ -446,7 +439,7 @@ class _FuseDashboardState extends State<FuseDashboard> {
               height: 160,
               child: FuseStatCard(
                 title: 'Bekleyen Yorumlar',
-                value: '$_pendingReviewsCount',
+                value: '\$_pendingReviewsCount',
                 subtitle: _pendingReviewsCount > 0 ? 'Onay bekliyor' : 'Tümü incelendi',
                 icon: LucideIcons.star,
                 color: _pendingReviewsCount > 0 ? Colors.orange : Colors.grey,
@@ -458,7 +451,7 @@ class _FuseDashboardState extends State<FuseDashboard> {
               height: 160,
               child: FuseStatCard(
                 title: 'Müşteriler',
-                value: '$_customerCount',
+                value: '\$_customerCount',
                 subtitle: 'Toplam kayıtlı',
                 icon: LucideIcons.users,
                 color: Colors.cyan,
@@ -493,19 +486,26 @@ class _FuseDashboardState extends State<FuseDashboard> {
           label: 'Ürün Ekle',
           icon: LucideIcons.package,
           color: Colors.green,
-          onTap: () {},
+          onTap: () {
+             Navigator.push(
+              context, 
+              MaterialPageRoute(
+                builder: (context) => ProductDetailScreen(onBack: () => Navigator.pop(context)), 
+              ), 
+            );
+          },
         ),
         QuickAction(
           label: 'Stok Güncelle',
           icon: LucideIcons.refreshCw,
           color: Colors.orange,
-          onTap: () {},
+          onTap: () => setState(() => _selectedIndex = 5), // Stock Screen
         ),
         QuickAction(
           label: 'Rapor Al',
           icon: LucideIcons.fileText,
           color: Colors.cyan,
-          onTap: () {},
+          onTap: () => setState(() => _selectedIndex = 1), // Analytics Screen
         ),
       ],
     );
@@ -582,14 +582,14 @@ class _FuseDashboardState extends State<FuseDashboard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(order.customerName, style: const TextStyle(fontWeight: FontWeight.w600)),
-                Text('#${order.orderNumber}', style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                Text('#\${order.orderNumber}', style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
               ],
             ),
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text('₺${order.total.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text('₺\${order.total.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
@@ -621,7 +621,6 @@ class _FuseDashboardState extends State<FuseDashboard> {
     }
   }
 
-
   String _getPageTitle(int index) {
     switch (index) {
       case 0: return 'Dashboard';
@@ -640,12 +639,9 @@ class _FuseDashboardState extends State<FuseDashboard> {
       case 13: return 'Kuponlar';
       case 14: return 'Kargo Ayarları';
       case 15: return 'Değerlendirmeler';
-      case 16: // Kampanyalar
-        return 'Kampanyalar';
-      case 17: // Mağazalar
-        return 'Mağaza Yönetimi';
-      case 18: // Stok Talepleri
-        return 'Stok Talepleri';
+      case 16: return 'Kampanyalar';
+      case 17: return 'Mağaza Yönetimi';
+      case 18: return 'Stok Talepleri';
       default: return 'Panel';
     }
   }

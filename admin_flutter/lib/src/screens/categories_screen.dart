@@ -395,47 +395,54 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                                       child: Row(
                                         children: [
-                                          SizedBox(
-                                            width: 48,
-                                            height: 48,
-                                            child: category.imageUrl != null
-                                                ? ClipRRect(
-                                                    borderRadius: BorderRadius.circular(6),
-                                                    child: NetworkImageWrapper(imageUrl: category.imageUrl, fit: BoxFit.cover, borderRadius: 8),
-                                                  )
-                                                : Container(
-                                                    decoration: BoxDecoration(
-                                                      color: Colors.orange.shade50,
-                                                      borderRadius: BorderRadius.circular(6),
-                                                    ),
-                                                    child: Icon(LucideIcons.folder, size: 20, color: Colors.orange.shade700),
+                                          // Column 1: Image + Name (Flex 3)
+                                          Expanded(
+                                            flex: 3,
+                                            child: Row(
+                                              children: [
+                                                SizedBox(
+                                                  width: 48,
+                                                  height: 48,
+                                                  child: category.imageUrl != null
+                                                      ? ClipRRect(
+                                                          borderRadius: BorderRadius.circular(6),
+                                                          child: NetworkImageWrapper(imageUrl: category.imageUrl, fit: BoxFit.cover, borderRadius: 8),
+                                                        )
+                                                      : Container(
+                                                          decoration: BoxDecoration(
+                                                            color: Colors.orange.shade50,
+                                                            borderRadius: BorderRadius.circular(6),
+                                                          ),
+                                                          child: Icon(LucideIcons.folder, size: 20, color: Colors.orange.shade700),
+                                                        ),
+                                                ),
+                                                const SizedBox(width: 12),
+                                                Expanded(
+                                                  child: Text(
+                                                    category.name, 
+                                                    style: const TextStyle(fontWeight: FontWeight.w500),
+                                                    overflow: TextOverflow.ellipsis,
                                                   ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
-                                          const SizedBox(width: 12),
-                                          Text(category.name, style: const TextStyle(fontWeight: FontWeight.w500)),
+                                          
+                                          // Column 2: Description (Flex 4)
                                           Expanded(
                                             flex: 4,
-                                            child: Text(
-                                              category.description ?? '-',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(color: Colors.grey.shade600),
+                                            child: Padding(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                                              child: Text(
+                                                category.description ?? '-',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(color: Colors.grey.shade600),
+                                              ),
                                             ),
                                           ),
-                                          if (category.allowedRoles != null && category.allowedRoles!.isNotEmpty)
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                              margin: const EdgeInsets.symmetric(horizontal: 8),
-                                              decoration: BoxDecoration(
-                                                color: Colors.purple.shade50,
-                                                borderRadius: BorderRadius.circular(4),
-                                                border: Border.all(color: Colors.purple.shade200),
-                                              ),
-                                              child: Text(
-                                                'Kısıtlı: ${category.allowedRoles!.length} Rol',
-                                                style: TextStyle(fontSize: 10, color: Colors.purple.shade700),
-                                              ),
-                                            ),
+
+                                          // Column 3: Actions (Fixed 100)
                                           SizedBox(
                                             width: 100,
                                             child: Row(

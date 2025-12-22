@@ -112,62 +112,84 @@ class _StockRequestsScreenState extends State<StockRequestsScreen> {
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(16),
-                            child: Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: Colors.amber.withOpacity(0.1),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: const Icon(LucideIcons.alertTriangle, color: Colors.amber),
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(product?['name'] ?? 'Silinmiş Ürün', style: const TextStyle(fontWeight: FontWeight.bold)),
-                                      const SizedBox(height: 4),
-                                      Text('Talep Eden: $requesterName', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
-                                      Text('Depo: ${warehouse?['name'] ?? 'Genel'}', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
-                                      if (req['reason'] != null)
-                                        Padding(
-                                          padding: const EdgeInsets.only(top: 4),
-                                          child: Text('Sebep: ${req['reason']}', style: const TextStyle(fontStyle: FontStyle.italic, fontSize: 13)),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                final isSmall = constraints.maxWidth < 600;
+                                
+                                return Row(
                                   children: [
-                                    Text('Mevcut: ${req['current_quantity']}', style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                                    Container(
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: Colors.amber.withOpacity(0.1),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Icon(LucideIcons.alertTriangle, color: Colors.amber),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            product?['name'] ?? 'Silinmiş Ürün', 
+                                            style: const TextStyle(fontWeight: FontWeight.bold),
+                                            maxLines: 1, 
+                                            overflow: TextOverflow.ellipsis
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text('Talep Eden: $requesterName', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+                                          Text('Depo: ${warehouse?['name'] ?? 'Genel'}', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+                                          if (req['reason'] != null)
+                                            Padding(
+                                              padding: const EdgeInsets.only(top: 4),
+                                              child: Text(
+                                                'Sebep: ${req['reason']}', 
+                                                style: const TextStyle(fontStyle: FontStyle.italic, fontSize: 13),
+                                                maxLines: 2, 
+                                                overflow: TextOverflow.ellipsis
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (!isSmall) ...[
+                                      const SizedBox(width: 16),
+                                      Column(
+                                        crossAxisAlignment: CrossAxisAlignment.end,
+                                        children: [
+                                          Text('Mevcut: ${req['current_quantity'] ?? 0}', style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                                          Row(
+                                            children: [
+                                              const Icon(LucideIcons.arrowRight, size: 14, color: Colors.grey),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                '${req['requested_quantity'] ?? 0}', 
+                                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                    const SizedBox(width: 24),
                                     Row(
                                       children: [
-                                        const Icon(LucideIcons.arrowRight, size: 14, color: Colors.grey),
-                                        const SizedBox(width: 4),
-                                        Text('${req['requested_quantity']}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                                        IconButton(
+                                          onPressed: () => _handleAction(req['id'], false),
+                                          icon: const Icon(LucideIcons.xCircle, color: Colors.red),
+                                          tooltip: 'Reddet',
+                                        ),
+                                        IconButton(
+                                          onPressed: () => _handleAction(req['id'], true),
+                                          icon: const Icon(LucideIcons.checkCircle, color: Colors.green),
+                                          tooltip: 'Onayla',
+                                        ),
                                       ],
                                     ),
                                   ],
-                                ),
-                                const SizedBox(width: 24),
-                                Row(
-                                  children: [
-                                    IconButton(
-                                      onPressed: () => _handleAction(req['id'], false),
-                                      icon: const Icon(LucideIcons.xCircle, color: Colors.red),
-                                      tooltip: 'Reddet',
-                                    ),
-                                    IconButton(
-                                      onPressed: () => _handleAction(req['id'], true),
-                                      icon: const Icon(LucideIcons.checkCircle, color: Colors.green),
-                                      tooltip: 'Onayla',
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                );
+                              }
                             ),
                           ),
                         );
