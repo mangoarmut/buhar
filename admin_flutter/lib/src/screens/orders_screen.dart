@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:provider/provider.dart';
+import '../providers/user_provider.dart';
 import '../theme/theme_provider.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
@@ -167,12 +169,17 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 
   void _subscribeToOrders() {
-    _ordersSubscription = Supabase.instance.client
-        .channel('public:orders')
-        .onPostgresChanges(
+    final userProvider = Provider.of<UserProvider>(context, listen: false);
+    final storeId = userProvider.assignedStoreId;
+
+    var channel = Supabase.instance.client.channel('public:orders');
+    
+    // Setup subscription with filter if storeId exists
+    _ordersSubscription = channel.onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
           table: 'orders',
+          filter: storeId != null ? 'store_id=eq.$storeId' : null,
           callback: (payload) {
             if (!mounted) return;
             
@@ -207,11 +214,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
     }
     
     try {
+      final userProvider = Provider.of<UserProvider>(context, listen: false);
+      final storeId = userProvider.assignedStoreId;
+
       final orders = await _orderRepo.getOrders(
         page: loadMore ? _currentPage + 1 : 1,
         limit: _pageSize,
         status: _selectedStatus,
         search: _searchQuery.isNotEmpty ? _searchQuery : null,
+        storeId: storeId,
       );
       
       setState(() {
@@ -239,7 +250,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 
   Future<void> _loadStatusCounts() async {
-    final counts = await _orderRepo.getStatusCounts();
+    final userProvider = Provider.of<UserProvider>(context, listen: false);
+    final storeId = userProvider.assignedStoreId;
+    
+    final counts = await _orderRepo.getStatusCounts(storeId: storeId);
     setState(() => _statusCounts = counts);
   }
 

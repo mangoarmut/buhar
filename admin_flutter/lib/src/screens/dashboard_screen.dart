@@ -68,11 +68,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _loadDashboardData() async {
     try {
-      final revenue = await _orderRepo.getTotalRevenue();
-      final activeOrders = await _orderRepo.getActiveCount();
-      final lowStock = await _productRepo.getLowStock();
-      final customerCount = await _customerRepo.getCount();
-      final recentOrders = await _orderRepo.getRecent(limit: 5);
+      final userProvider = Provider.of<UserProvider>(context, listen: false);
+      final storeId = userProvider.assignedStoreId;
+      
+      final revenue = await _orderRepo.getTotalRevenue(storeId: storeId);
+      final activeOrders = await _orderRepo.getActiveCount(storeId: storeId);
+      final lowStock = await _productRepo.getLowStock(); // TODO: Add storeId to ProductRepo
+      final customerCount = await _customerRepo.getCount(); // TODO: Add storeId to CustomerRepo
+      final recentOrders = await _orderRepo.getRecent(limit: 5, storeId: storeId);
 
       if (mounted) {
         setState(() {

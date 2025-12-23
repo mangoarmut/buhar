@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../theme/theme_provider.dart';
 import 'dart:ui';
+import 'package:provider/provider.dart';
+import '../providers/user_provider.dart';
 import '../repositories/order_repository.dart';
 import '../repositories/user_repository.dart';
 
@@ -34,10 +36,13 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   Future<void> load() async {
     setState(() => _isLoading = true);
     try {
-      final dailySales = await _orderRepo.getDailySales(days: _selectedDays);
+      final userProvider = Provider.of<UserProvider>(context, listen: false);
+      final storeId = userProvider.assignedStoreId;
+      
+      final dailySales = await _orderRepo.getDailySales(days: _selectedDays, storeId: storeId);
       final dailyRegistrations = await _userRepo.getDailyRegistrations(days: _selectedDays);
-      final statusCounts = await _orderRepo.getStatusCounts();
-      final topProducts = await _orderRepo.getTopSellingProducts();
+      final statusCounts = await _orderRepo.getStatusCounts(storeId: storeId);
+      final topProducts = await _orderRepo.getTopSellingProducts(storeId: storeId);
       
       if (mounted) {
         setState(() {

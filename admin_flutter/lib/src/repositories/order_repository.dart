@@ -12,10 +12,14 @@ class OrderRepository {
     String? search,
     String orderBy = 'created_at',
     bool ascending = false,
+    String? storeId,
   }) async {
     var query = _client.from('orders').select('*, order_items(*)');
 
     // Apply filters
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
+    }
     if (status != null && status.isNotEmpty) {
       query = query.eq('status', status);
     }
@@ -33,12 +37,18 @@ class OrderRepository {
   }
 
   /// Get recent orders (for dashboard)
-  Future<List<Order>> getRecent({int limit = 5}) async {
-    final response = await _client
+  Future<List<Order>> getRecent({int limit = 5, String? storeId}) async {
+    var query = _client
         .from('orders')
         .select('*, order_items(*)')
         .order('created_at', ascending: false)
         .limit(limit);
+
+    if (storeId != null) {
+       query = query.eq('store_id', storeId);
+    }
+
+    final response = await query;
 
     return (response as List).map((e) => Order.fromJson(e)).toList();
   }
@@ -56,7 +66,13 @@ class OrderRepository {
 
   /// Get order counts by status
   Future<Map<String, int>> getStatusCounts() async {
-    final response = await _client.from('orders').select('status');
+    /// Get order counts by status
+  Future<Map<String, int>> getStatusCounts({String? storeId}) async {
+    var query = _client.from('orders').select('status');
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
+    }
+    final response = await query;
     
     final Map<String, int> counts = {
       'pending': 0,
@@ -76,17 +92,26 @@ class OrderRepository {
   }
 
   /// Get active orders count
-  Future<int> getActiveCount() async {
-    final response = await _client
+  Future<int> getActiveCount({String? storeId}) async {
+    var query = _client
         .from('orders')
-        .select('id')
-        .inFilter('status', ['pending', 'confirmed', 'processing', 'shipped']);
+        .select('id');
+    
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
+    }
+    
+    final response = await query.inFilter('status', ['pending', 'confirmed', 'processing', 'shipped']);
 
     return (response as List).length;
   }
 
-  Future<int> getCount({String? status}) async {
+  Future<int> getCount({String? status, String? storeId}) async {
     PostgrestFilterBuilder query = _client.from('orders').select('*'); // or .count(CountOption.exact)
+    
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
+    }
     
     if (status != null) {
       query = query.eq('status', status);
@@ -123,10 +148,16 @@ class OrderRepository {
   }
 
   /// Get total revenue
-  Future<double> getTotalRevenue() async {
-    final response = await _client
+  Future<double> getTotalRevenue({String? storeId}) async {
+    var query = _client
         .from('orders')
-        .select('total')
+        .select('total');
+    
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
+    }
+
+    final response = await query
         .neq('status', 'cancelled')
         .neq('status', 'refunded');
 
@@ -137,13 +168,19 @@ class OrderRepository {
     return total;
   }
   /// Get daily sales for the last [days] days
-  Future<List<Map<String, dynamic>>> getDailySales({int days = 7}) async {
+  Future<List<Map<String, dynamic>>> getDailySales({int days = 7, String? storeId}) async {
     final startDate = DateTime.now().subtract(Duration(days: days));
     
-    final response = await _client
+    var query = _client
         .from('orders')
         .select('total, created_at')
-        .gte('created_at', startDate.toIso8601String())
+        .gte('created_at', startDate.toIso8601String());
+
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
+    }
+
+    final response = await query
         .neq('status', 'cancelled')
         .neq('status', 'refunded')
         .order('created_at');
@@ -177,11 +214,17 @@ class OrderRepository {
   }
 
   /// Get top selling products (calculated from last 100 orders)
-  Future<List<Map<String, dynamic>>> getTopSellingProducts({int limit = 5}) async {
+  Future<List<Map<String, dynamic>>> getTopSellingProducts({int limit = 5, String? storeId}) async {
     // Fetch last 100 orders with items
-    final response = await _client
+    var query = _client
         .from('orders')
-        .select('order_items(product_name, quantity, total_price)')
+        .select('order_items(product_name, quantity, total_price)');
+    
+    if (storeId != null) {
+       query = query.eq('store_id', storeId);
+    }
+
+    final response = await query
         .order('created_at', ascending: false)
         .limit(100);
 
