@@ -431,58 +431,93 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       const SizedBox(height: 16),
                       const SizedBox(height: 24),
+                      const SizedBox(height: 24),
                       const Text('Marka Rengi (Butonlar & Vurgular)', style: TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
-                        children: _brandColors.map((color) {
-                           final isSelected = _useCustomColor && _themePrimaryColorController.text.toUpperCase() == color['color']!.toUpperCase();
-                           return InkWell(
-                             onTap: () {
-                               setState(() {
-                                 _useCustomColor = true;
-                                 _themePrimaryColorController.text = color['color']!;
-                               });
-                             },
-                             borderRadius: BorderRadius.circular(50),
-                             child: Container(
-                               width: 48,
-                               height: 48,
-                               decoration: BoxDecoration(
-                                 color: _parseColor(color['color']!),
-                                 shape: BoxShape.circle,
-                                 border: isSelected 
-                                   ? Border.all(color: Colors.black, width: 3)
-                                   : Border.all(color: Colors.grey.withOpacity(0.3), width: 1),
-                                 boxShadow: isSelected ? [BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 4))] : null,
-                               ),
-                               child: isSelected ? const Icon(LucideIcons.check, color: Colors.white, size: 20) : null,
+                      const SizedBox(height: 4),
+                      // Role-based Color Picking
+                      if (Provider.of<UserProvider>(context).isSuperAdmin) ...[
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 12,
+                            children: _brandColors.map((color) {
+                               final isSelected = _useCustomColor && _themePrimaryColorController.text.toUpperCase() == color['color']!.toUpperCase();
+                               return InkWell(
+                                 onTap: () {
+                                   setState(() {
+                                     _useCustomColor = true;
+                                     _themePrimaryColorController.text = color['color']!;
+                                   });
+                                 },
+                                 borderRadius: BorderRadius.circular(50),
+                                 child: Container(
+                                   width: 48,
+                                   height: 48,
+                                   decoration: BoxDecoration(
+                                     color: _parseColor(color['color']!),
+                                     shape: BoxShape.circle,
+                                     border: isSelected 
+                                       ? Border.all(color: Colors.black, width: 3)
+                                       : Border.all(color: Colors.grey.withOpacity(0.3), width: 1),
+                                     boxShadow: isSelected ? [BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 4))] : null,
+                                   ),
+                                   child: isSelected ? const Icon(LucideIcons.check, color: Colors.white, size: 20) : null,
+                                 ),
+                               );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 16),
+                          // Custom Color Toggle/Input
+                          ExpansionTile(
+                            title: const Text('Veya özel bir renk kodu girin', style: TextStyle(fontSize: 14)),
+                            trailing: Icon(_useCustomColor ? LucideIcons.chevronDown : LucideIcons.chevronRight, size: 16),
+                            children: [
+                                 Padding(
+                                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                   child: Row(
+                                     children: [
+                                        Expanded(child: _buildInput('HEX Kodu', _themePrimaryColorController, hint: '#BC1254', icon: LucideIcons.palette)),
+                                        const SizedBox(width: 12),
+                                        TextButton(
+                                          onPressed: () => setState(() => _useCustomColor = false),
+                                          child: const Text('Sıfırla (Temayı Kullan)'),
+                                        )
+                                     ],
+                                   ),
+                                 ),
+                            ],
+                          ),
+                      ] else ...[
+                          // Read-Only Display for Store Admins
+                          Container(
+                             margin: const EdgeInsets.only(top: 8),
+                             padding: const EdgeInsets.all(12),
+                             decoration: BoxDecoration(color: Colors.grey.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                             child: Row(
+                               children: [
+                                  Container(
+                                    width: 32, height: 32,
+                                    decoration: BoxDecoration(
+                                      color: _useCustomColor ? _parseColor(_themePrimaryColorController.text) : Colors.grey,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: Colors.grey.shade300)
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(_useCustomColor ? 'Özel Renk Seçili: ${_themePrimaryColorController.text}' : 'Varsayılan Tema Rengi Kullanılıyor', style: const TextStyle(fontWeight: FontWeight.bold)),
+                                        const Text('Bu ayar yalnızca Süper Yönetici tarafından değiştirilebilir.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                                      ],
+                                    ),
+                                  ),
+                                  const Icon(LucideIcons.lock, size: 16, color: Colors.grey),
+                               ],
                              ),
-                           );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 16),
-                      // Custom Color Toggle/Input
-                      ExpansionTile(
-                        title: const Text('Veya özel bir renk kodu girin', style: TextStyle(fontSize: 14)),
-                        trailing: Icon(_useCustomColor ? LucideIcons.chevronDown : LucideIcons.chevronRight, size: 16),
-                        children: [
-                             Padding(
-                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                               child: Row(
-                                 children: [
-                                    Expanded(child: _buildInput('HEX Kodu', _themePrimaryColorController, hint: '#BC1254', icon: LucideIcons.palette)),
-                                    const SizedBox(width: 12),
-                                    TextButton(
-                                      onPressed: () => setState(() => _useCustomColor = false),
-                                      child: const Text('Sıfırla (Temayı Kullan)'),
-                                    )
-                                 ],
-                               ),
-                             ),
-                        ],
-                      ),
+                          ),
+                      ],
                       const Divider(),
                       const Text('Mobil Görünüm', style: TextStyle(fontWeight: FontWeight.bold)),
                       SwitchListTile(
