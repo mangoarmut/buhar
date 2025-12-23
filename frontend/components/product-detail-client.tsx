@@ -78,6 +78,42 @@ export default function ProductDetailClient({
     const [reviews, setReviews] = useState<any[]>(initialReviews)
     const [reviewStats, setReviewStats] = useState<any>(initialReviewStats)
 
+    // Variant Selection State
+    const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({})
+    const [currentVariant, setCurrentVariant] = useState<any>(null)
+    const [displayPrice, setDisplayPrice] = useState(product.price)
+
+    // Initialize Variants
+    useEffect(() => {
+        if (product && product.variants && product.variants.length > 0) {
+            // Default to first variant's options
+            const defaultVariant = product.variants[0];
+            setSelectedOptions(defaultVariant.options);
+            setCurrentVariant(defaultVariant);
+            if (defaultVariant.price) setDisplayPrice(defaultVariant.price);
+        } else {
+            setDisplayPrice(product.price);
+        }
+    }, [product]);
+
+    // Update Variant when Options Change
+    useEffect(() => {
+        if (!product.variants || product.variants.length === 0) return;
+
+        const found = product.variants.find(v => {
+            return Object.entries(selectedOptions).every(([key, val]) => v.options[key] === val);
+        });
+
+        if (found) {
+            setCurrentVariant(found);
+            if (found.price) setDisplayPrice(found.price);
+        } else {
+            // Variant combination not found (maybe disabled combination)
+            setCurrentVariant(null);
+            // Keep price or fallback? Keep previous or base?
+        }
+    }, [selectedOptions, product]);
+
     // Add to recently viewed on mount
     useEffect(() => {
         if (product) {
@@ -87,8 +123,15 @@ export default function ProductDetailClient({
 
     const handleAddToCart = () => {
         if (!product) return
+
+        // Validate Variant Selection
+        if (product.variants && product.variants.length > 0 && !currentVariant) {
+            addToast({ type: "error", title: "Seçim Yapın", description: "Lütfen tüm seçenekleri belirleyin." })
+            return
+        }
+
         for (let i = 0; i < quantity; i++) {
-            addItem(product)
+            addItem(product, currentVariant)
         }
         addToast({
             type: "success",
@@ -99,8 +142,15 @@ export default function ProductDetailClient({
 
     const handleBuyNow = () => {
         if (!product) return
+
+        // Validate Variant Selection
+        if (product.variants && product.variants.length > 0 && !currentVariant) {
+            addToast({ type: "error", title: "Seçim Yapın", description: "Lütfen tüm seçenekleri belirleyin." })
+            return
+        }
+
         for (let i = 0; i < quantity; i++) {
-            addItem(product)
+            addItem(product, currentVariant)
         }
         router.push("/odeme")
     }
@@ -215,30 +265,83 @@ export default function ProductDetailClient({
                             </div>
 
                             <div className="flex items-baseline gap-3">
-                                <span className="text-4xl font-bold text-primary">₺{product.price}</span>
+                                <span className="text-4xl font-bold text-primary">₺{displayPrice}</span>
                                 {product.originalPrice && (
                                     <span className="text-xl text-muted-foreground line-through">₺{product.originalPrice}</span>
                                 )}
                             </div>
 
+                            {/* Salt Warning */}
+                            {product.productType === 'salt' && (
+                                <div className="rounded-lg border border-purple-200 bg-purple-50 p-4 text-purple-900">
+                                    <div className="flex items-center gap-2 font-medium">
+                                        <Zap className="h-5 w-5 text-purple-600" />
+                                        <span>Dikkat: Salt Likit</span>
+                                    </div>
+                                    <p className="mt-1 text-sm text-purple-800">
+                                        Bu ürün yüksek nikotin içerir ve sadece Pod Mod cihazlar ile kullanılmalıdır. Sub-Ohm cihazlar için uygun değildir.
+                                    </p>
+                                </div>
+                            )}
+
                             <p className="text-muted-foreground line-clamp-3">{product.description}</p>
 
                             {/* Product Attributes */}
-                            {(product.nicotine || product.flavor) && (
-                                <div className="flex flex-wrap gap-4">
-                                    {product.nicotine && (
-                                        <div className="rounded-lg bg-secondary px-4 py-2">
-                                            <span className="text-xs text-muted-foreground">Nikotin</span>
-                                            <p className="font-medium text-foreground">{product.nicotine}</p>
-                                        </div>
-                                    )}
-                                    {product.flavor && (
-                                        <div className="rounded-lg bg-secondary px-4 py-2">
-                                            <span className="text-xs text-muted-foreground">Aroma</span>
-                                            <p className="font-medium text-foreground">{product.flavor}</p>
-                                        </div>
-                                    )}
-                                </div>
+                            {/* Dynamic Variant Selector */}
+                            {product.variants && product.variants.length > 0 ? (() => {
+                                const optionKeys = Array.from(new Set(
+                                    product.variants.flatMap(v => Object.keys(v.options))
+                                ));
+
+                                return (
+                                    <div className="space-y-4">
+                                        {optionKeys.map(key => {
+                                            // Extract unique values for this key from ALL variants
+                                            const values = Array.from(new Set(product.variants!.map(v => v.options[key]))).filter(Boolean);
+
+                                            return (
+                                                <div key={key}>
+                                                    <span className="text-sm font-medium text-muted-foreground block mb-2">{key}</span>
+                                                    <div className="flex flex-wrap gap-2">
+                                                        {values.map(val => (
+                                                            <Button
+                                                                key={val}
+                                                                variant={selectedOptions[key] === val ? "default" : "outline"}
+                                                                className={selectedOptions[key] === val ? "bg-primary text-primary-foreground min-w-[3rem]" : "min-w-[3rem]"}
+                                                                onClick={() => setSelectedOptions(prev => ({ ...prev, [key]: val }))}
+                                                            >
+                                                                {val}
+                                                            </Button>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                        {/* Show Stock Status of Selection */}
+                                        {/* Checks if current selected combination is valid */}
+                                        {!currentVariant && Object.keys(selectedOptions).length === optionKeys.length && (
+                                            <p className="text-destructive text-sm font-medium">Bu kombinasyon mevcut değil.</p>
+                                        )}
+                                    </div>
+                                );
+                            })() : (
+                                // Fallback: Static Legacy Display
+                                (product.nicotine || product.flavor) && (
+                                    <div className="flex flex-wrap gap-4">
+                                        {product.nicotine && (
+                                            <div className="rounded-lg bg-secondary px-4 py-2">
+                                                <span className="text-xs text-muted-foreground">Nikotin</span>
+                                                <p className="font-medium text-foreground">{product.nicotine}</p>
+                                            </div>
+                                        )}
+                                        {product.flavor && (
+                                            <div className="rounded-lg bg-secondary px-4 py-2">
+                                                <span className="text-xs text-muted-foreground">Aroma</span>
+                                                <p className="font-medium text-foreground">{product.flavor}</p>
+                                            </div>
+                                        )}
+                                    </div>
+                                )
                             )}
 
                             {/* Quantity and Add to Cart Section */}
@@ -418,19 +521,28 @@ export default function ProductDetailClient({
                                             <span className="text-muted-foreground">Kategori</span>
                                             <span className="font-medium text-foreground">{category?.name}</span>
                                         </div>
-                                        {product.nicotine && (
+
+                                        {/* Dynamic Specifications */}
+                                        {product.specifications?.map((spec, index) => (
+                                            <div key={index} className="flex justify-between border-b border-border py-2">
+                                                <span className="text-muted-foreground">{spec.name}</span>
+                                                <span className="font-medium text-foreground">{spec.value}</span>
+                                            </div>
+                                        ))}
+
+                                        {/* Legacy Fields Fallback */}
+                                        {product.nicotine && !product.specifications?.some(s => s.code === 'nicotine') && (
                                             <div className="flex justify-between border-b border-border py-2">
                                                 <span className="text-muted-foreground">Nikotin</span>
                                                 <span className="font-medium text-foreground">{product.nicotine}</span>
                                             </div>
                                         )}
-                                        {product.flavor && (
+                                        {product.flavor && !product.specifications?.some(s => s.code === 'flavor') && (
                                             <div className="flex justify-between border-b border-border py-2">
                                                 <span className="text-muted-foreground">Aroma</span>
                                                 <span className="font-medium text-foreground">{product.flavor}</span>
                                             </div>
-                                        )}
-                                    </div>
+                                        )}    </div>
                                 </div>
                             </TabsContent>
                             <TabsContent value="reviews" className="mt-6">

@@ -89,6 +89,14 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
           </Badge>
         )}
 
+        {/* Product Type Badge */}
+        {product.productType === 'salt' && (
+          <Badge className="absolute right-2 bottom-2 bg-purple-600 text-white hover:bg-purple-700">SALT</Badge>
+        )}
+        {product.productType === 'disposable' && (
+          <Badge className="absolute right-2 bottom-2 bg-green-600 text-white hover:bg-green-700">PUFF</Badge>
+        )}
+
         {/* Action Buttons - Visible on Hover */}
         <div className="absolute right-2 top-12 flex flex-col gap-2 opacity-0 transition-opacity group-hover:opacity-100">
           <Button

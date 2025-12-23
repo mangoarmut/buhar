@@ -13,8 +13,17 @@ async function getProduct(idOrSlug: string): Promise<Product | null> {
 
   let query = supabase.from('products').select(`
     *,
-    category:categories(*),
-    brand:brands(*)
+    category:categories!products_category_id_fkey(*),
+    brand:brands(*),
+    product_attributes (
+      attribute_values (
+        value,
+        attributes (
+          name,
+          code
+        )
+      )
+    )
   `)
 
   if (isUuid) {
@@ -53,6 +62,11 @@ async function getProduct(idOrSlug: string): Promise<Product | null> {
     // SEO Fields
     // seoTitle: productData.seo_title,
     // seoDescription: productData.seo_description
+    specifications: productData.product_attributes?.map((pa: any) => ({
+      name: pa.attribute_values?.attributes?.name,
+      value: pa.attribute_values?.value,
+      code: pa.attribute_values?.attributes?.code
+    })).filter((s: any) => s.name && s.value) || []
   } as any // Cast to any to include extra SEO props if needed
 }
 

@@ -183,6 +183,49 @@ export default function SiparisDetayPage({ params }: { params: Promise<{ id: str
                         </Badge>
                     </div>
 
+                    {/* Order Timeline */}
+                    {!['cancelled', 'refunded'].includes(order.status) ? (
+                        <div className="mb-8">
+                            <Card>
+                                <CardContent className="p-6">
+                                    <div className="relative flex flex-col md:flex-row justify-between items-start md:items-center w-full">
+                                        {/* Progress Bar Background */}
+                                        <div className="absolute left-4 top-4 bottom-4 w-0.5 bg-gray-200 md:left-0 md:top-1/2 md:right-0 md:w-full md:h-0.5 md:bottom-auto -z-10" />
+
+                                        {[
+                                            { label: 'Sipariş Alındı', statuses: ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'completed'] },
+                                            { label: 'Hazırlanıyor', statuses: ['processing', 'shipped', 'delivered', 'completed'] },
+                                            { label: 'Kargoya Verildi', statuses: ['shipped', 'delivered', 'completed'] },
+                                            { label: 'Teslim Edildi', statuses: ['delivered', 'completed'] },
+                                        ].map((step, index) => {
+                                            const isCompleted = step.statuses.includes(order.status)
+                                            const isCurrent = order.status === step.statuses[0] && (index === 0 ? ['pending', 'confirmed'].includes(order.status) : true)
+
+                                            return (
+                                                <div key={index} className="relative flex md:flex-col items-center gap-4 md:gap-2 w-full md:w-auto p-2 bg-background md:bg-transparent">
+                                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 transition-colors ${isCompleted ? 'bg-primary border-primary text-primary-foreground' : 'bg-background border-muted-foreground/30 text-muted-foreground'
+                                                        }`}>
+                                                        {isCompleted ? <CheckCircle className="w-5 h-5" /> : <span className="text-xs font-semibold">{index + 1}</span>}
+                                                    </div>
+                                                    <span className={`text-sm font-medium ${isCompleted ? 'text-primary' : 'text-muted-foreground'}`}>
+                                                        {step.label}
+                                                    </span>
+                                                </div>
+                                            )
+                                        })}
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        </div>
+                    ) : (
+                        <div className="mb-8 p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 flex items-center gap-3">
+                            <XCircle className="h-5 w-5" />
+                            <p className="font-medium">
+                                Bu sipariş {order.status === 'cancelled' ? 'iptal edildi' : 'iade edildi'}.
+                            </p>
+                        </div>
+                    )}
+
                     {/* Review CTA Banner for Delivered Orders */}
                     {order.status === 'delivered' && (
                         <div className="mb-6 rounded-lg bg-gradient-to-r from-yellow-500/20 to-orange-500/20 border border-yellow-500/30 p-4">

@@ -5,7 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../theme/theme_provider.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
-import '../services/receipt_service.dart';
+import '../services/invoice_service.dart';
 import '../widgets/data_grid.dart';
 import 'order_detail_screen.dart';
 import 'create_order_screen.dart';
@@ -38,7 +38,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   String? _selectedOrderId;
   
   // Services
-  final _receiptService = ReceiptService();
+  // final _receiptService = ReceiptService(); // Removed
 
   // Bulk Selection State
   final Set<String> _selectedIds = {};
@@ -67,11 +67,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
       final selectedOrders = _orders.where((o) => _selectedIds.contains(o.id)).toList();
       if (selectedOrders.isEmpty) return;
       
-      await _receiptService.printBulkReceipts(selectedOrders);
+      final invoiceService = InvoiceService();
+      await invoiceService.printBulkInvoices(selectedOrders);
       
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Yazdırma işlemi başlatıldı'), backgroundColor: Colors.green),
+          const SnackBar(content: Text('Fatura yazdırma işlemi başlatıldı'), backgroundColor: Colors.green),
         );
       }
     } catch (e) {
@@ -651,7 +652,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                              icon: const Icon(LucideIcons.printer, size: 16, color: AppColors.slate400),
                              onPressed: () {
                                // Stop propagation?? Well, row tap opens detail. This is fine.
-                               _receiptService.printOrderReceipt(order);
+                               InvoiceService().printInvoice(order);
                              },
                              tooltip: 'Yazdır',
                            ),

@@ -70,11 +70,20 @@ async function getAllProductsFromDB() {
     const { data, error } = await supabase.from('products')
       .select(`
         id, name, slug, price, compare_price, image_url, stock_status, is_new, is_featured, created_at,
-        category:categories(id, name, slug), 
+        category:categories!products_category_id_fkey(id, name, slug), 
         categories:product_categories(
           category:categories(id, name, slug)
         ),
-        brand:brands(name, slug)
+        brand:brands(name, slug),
+        product_attributes (
+          attribute_values (
+            value,
+            attributes (
+              name,
+              code
+            )
+          )
+        )
       `)
       .eq('is_active', true)
       .order('created_at', { ascending: false })
@@ -124,7 +133,12 @@ async function getAllProductsFromDB() {
         reviewCount: 0,
         isNew: p.is_new,
         isBestSeller: p.is_featured,
-        createdAt: p.created_at
+        createdAt: p.created_at,
+        specifications: p.product_attributes?.map((pa: any) => ({
+          name: pa.attribute_values?.attributes?.name,
+          value: pa.attribute_values?.value,
+          code: pa.attribute_values?.attributes?.code
+        })).filter((s: any) => s.name && s.value) || []
       }
     }) || []
 

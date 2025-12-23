@@ -1,10 +1,8 @@
-
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/models.dart';
-import '../repositories/repositories.dart';
+import '../repositories/attribute_repository.dart';
 import '../theme/theme_provider.dart';
-import 'attribute_detail_screen.dart';
 
 class AttributeListScreen extends StatefulWidget {
   const AttributeListScreen({super.key});
@@ -14,13 +12,9 @@ class AttributeListScreen extends StatefulWidget {
 }
 
 class _AttributeListScreenState extends State<AttributeListScreen> {
-  final _repo = AttributeRepository();
+  final _repository = AttributeRepository();
   List<ProductAttribute> _attributes = [];
   bool _isLoading = true;
-
-  // SPA State
-  ProductAttribute? _selectedAttribute;
-  bool _isCreating = false;
 
   @override
   void initState() {
@@ -29,139 +23,190 @@ class _AttributeListScreenState extends State<AttributeListScreen> {
   }
 
   Future<void> _loadData() async {
+    setState(() => _isLoading = true);
     try {
-      final data = await _repo.getAttributes();
-      if (mounted) {
-        setState(() {
-          _attributes = data;
-          _isLoading = false;
-        });
-      }
+      final list = await _repository.getAttributes();
+      if (mounted) setState(() => _attributes = list);
     } catch (e) {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: $e')),
-        );
-      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e')));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  Future<void> _deleteAttribute(String id) async {
-    final confirmed = await showDialog<bool>(
+  Future<void> _showCreateDialog() async {
+    final nameCtrl = TextEditingController();
+    final codeCtrl = TextEditingController();
+
+    nameCtrl.addListener(() {
+      final slug = nameCtrl.text.toLowerCase().replaceAll(' ', '_').replaceAll(RegExp(r'[^a-z0-9_]'), '');
+      codeCtrl.text = slug;
+    });
+
+    await showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Özelliği Sil'),
-        content: const Text('Bu özelliği silmek istediğinize emin misiniz?'),
+        title: const Text('Yeni Özellik Tanımı'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Özellik Adı', hintText: 'Örn: VG/PG Oranı')),
+            const SizedBox(height: 12),
+            TextField(controller: codeCtrl, decoration: const InputDecoration(labelText: 'Kod (Slug)', hintText: 'vg_pg')),
+          ],
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('İptal')),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Sil'),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('İptal')),
+          ElevatedButton(
+            onPressed: () async {
+              if (nameCtrl.text.isNotEmpty && codeCtrl.text.isNotEmpty) {
+                try {
+                  await _repository.createAttribute(nameCtrl.text, codeCtrl.text);
+                  Navigator.pop(context);
+                  _loadData(); // Refresh
+                } catch (e) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e')));
+                }
+              }
+            },
+            child: const Text('Oluştur'),
           ),
         ],
       ),
     );
-
-    if (confirmed == true) {
-      await _repo.delete(id);
-    }
   }
 
-  void _openDetail([ProductAttribute? attr]) {
-    setState(() {
-      _selectedAttribute = attr;
-      _isCreating = attr == null;
-    });
-  }
-
-  void _closeDetail({bool refresh = false}) {
-    setState(() {
-      _selectedAttribute = null;
-      _isCreating = false;
-    });
-    if (refresh) _loadData();
+  Future<void> _showAddValueDialog(ProductAttribute attribute) async {
+    final valCtrl = TextEditingController();
+    
+    await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${attribute.name} için Değer Ekle'),
+        content: TextField(controller: valCtrl, decoration: const InputDecoration(labelText: 'Değer', hintText: 'Örn: 70/30')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('İptal')),
+          ElevatedButton(
+            onPressed: () async {
+              if (valCtrl.text.isNotEmpty) {
+                try {
+                  await _repository.createAttributeValue(attribute.id, valCtrl.text);
+                  Navigator.pop(context);
+                  _loadData();
+                } catch (e) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e')));
+                }
+              }
+            },
+            child: const Text('Ekle'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isCreating || _selectedAttribute != null) {
-      return AttributeDetailScreen(
-        attribute: _selectedAttribute,
-        onBack: () => _closeDetail(refresh: true),
-      );
-    }
-
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Özellik Yönetimi'),
-        actions: [
-          IconButton(
-            icon: const Icon(LucideIcons.plus),
-            onPressed: () => _openDetail(),
+      backgroundColor: Colors.transparent,
+      body: Column(
+        children: [
+          // Header
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Ürün Özellikleri', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                ElevatedButton.icon(
+                  onPressed: _showCreateDialog,
+                  icon: const Icon(LucideIcons.plus, size: 16),
+                  label: const Text('Yeni Özellik'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          
+          Expanded(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _attributes.isEmpty
+                    ? const Center(child: Text('Henüz özellik tanımlanmamış. "Yeni Özellik" butonuyla başlayın.'))
+                    : ListView.separated(
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 0),
+                        itemCount: _attributes.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 16),
+                        itemBuilder: (context, index) {
+                          final attr = _attributes[index];
+                          return Card(
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade200)),
+                            child: Padding(
+                              padding: const EdgeInsets.all(16.0),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.primary.withOpacity(0.1),
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: Icon(LucideIcons.list, color: AppColors.primary, size: 20),
+                                      ),
+                                      const SizedBox(width: 16),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(attr.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                                            const SizedBox(height: 2),
+                                            Text(attr.code, style: TextStyle(color: Colors.grey.shade500, fontSize: 13, fontFamily: 'monospace')),
+                                          ],
+                                        ),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(LucideIcons.plusCircle, size: 20),
+                                        tooltip: 'Değer Ekle',
+                                        onPressed: () => _showAddValueDialog(attr),
+                                        color: AppColors.primary,
+                                      )
+                                    ],
+                                  ),
+                                  const SizedBox(height: 16),
+                                  const Divider(height: 1),
+                                  const SizedBox(height: 16),
+                                  if (attr.values.isEmpty)
+                                    const Text('Henüz değer girilmemiş.', style: TextStyle(color: Colors.grey, fontStyle: FontStyle.italic, fontSize: 13))
+                                  else
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: attr.values.map((v) => Chip(
+                                        label: Text(v.value, style: const TextStyle(fontSize: 12)),
+                                        backgroundColor: Colors.white,
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6), side: BorderSide(color: Colors.grey.shade200)),
+                                        padding: const EdgeInsets.all(4),
+                                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      )).toList(),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
           ),
         ],
       ),
-      body: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: _attributes.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
-        itemBuilder: (context, index) {
-          final attr = _attributes[index];
-          return Card(
-            child: ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(_getIconForType(attr.displayType), color: AppColors.primary),
-              ),
-              title: Text(attr.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text(
-                'Tip: ${_getTypeLabel(attr.displayType)} | Değerler: ${attr.predefinedValues.length} adet',
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                   IconButton(
-                    icon: const Icon(LucideIcons.edit, size: 20),
-                    onPressed: () => _openDetail(attr),
-                  ),
-                  IconButton(
-                    icon: const Icon(LucideIcons.trash2, size: 20, color: Colors.red),
-                    onPressed: () => _deleteAttribute(attr.id),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
     );
-  }
-
-  IconData _getIconForType(String type) {
-    switch (type) {
-      case 'color': return LucideIcons.palette;
-      case 'button': return LucideIcons.mousePointer2; // Pointer icon as proxy for button
-      case 'dropdown': return LucideIcons.list;
-      default: return LucideIcons.box;
-    }
-  }
-  
-  String _getTypeLabel(String type) {
-    switch (type) {
-      case 'color': return 'Renk Paleti';
-      case 'button': return 'Buton Seçimi';
-      case 'dropdown': return 'Açılır Liste';
-      default: return type;
-    }
   }
 }

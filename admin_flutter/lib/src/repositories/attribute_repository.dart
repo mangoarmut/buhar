@@ -1,29 +1,67 @@
-
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../models/product_attribute.dart';
+import '../models/models.dart';
 
 class AttributeRepository {
   final SupabaseClient _client = Supabase.instance.client;
-  final String _table = 'product_attributes';
 
+  /// Fetches all attributes with their values
   Future<List<ProductAttribute>> getAttributes() async {
-    final response = await _client
-        .from(_table)
+    final response = await _client.from('attributes').select('*, attribute_values(*)').order('name');
+    
+    // Values need sorting manually if not done by Supabase (or we can use order params in subquery if supported, but simpler here)
+    final list = (response as List).map((e) => ProductAttribute.fromJson(e)).toList();
+    
+    // Sort values too?
+    return list;
+  }
+
+  /// Create a new Attribute definition (e.g. "VG/PG")
+  Future<ProductAttribute> createAttribute(String name, String code) async {
+    final res = await _client
+        .from('attributes')
+        .insert({'name': name, 'code': code})
         .select()
-        .order('sort_order', ascending: true);
-
-    return (response as List).map((e) => ProductAttribute.fromJson(e)).toList();
+        .single();
+    return ProductAttribute.fromJson(res);
   }
 
-  Future<void> create(Map<String, dynamic> data) async {
-    await _client.from(_table).insert(data);
+  /// Create a new Value for an Attribute (e.g. "70/30" for "vg_pg")
+  Future<AttributeValue> createAttributeValue(String attributeId, String value, {String? colorHex}) async {
+    final res = await _client
+        .from('attribute_values')
+        .insert({
+          'attribute_id': attributeId, 
+          'value': value,
+          'color_hex': colorHex
+        })
+        .select()
+        .single();
+    return AttributeValue.fromJson(res);
   }
 
-  Future<void> update(String id, Map<String, dynamic> data) async {
-    await _client.from(_table).update(data).eq('id', id);
+  /// Link attributes to a product
+  Future<void> saveProductAttributes(String productId, List<String> valueIds) async {
+    // 1. Delete existing
+    await _client.from('product_attributes').delete().eq('product_id', productId);
+    
+    // 2. Insert new
+    if (valueIds.isNotEmpty) {
+      final payload = valueIds.map((vid) => {
+        'product_id': productId,
+        'attribute_value_id': vid
+      }).toList();
+      
+      await _client.from('product_attributes').insert(payload);
+    }
   }
 
-  Future<void> delete(String id) async {
-    await _client.from(_table).delete().eq('id', id);
+  /// Fetch selected values for a product
+  Future<List<String>> getProductAttributeValues(String productId) async {
+    final res = await _client
+        .from('product_attributes')
+        .select('attribute_value_id')
+        .eq('product_id', productId);
+        
+    return (res as List).map((e) => e['attribute_value_id'] as String).toList();
   }
 }

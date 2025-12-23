@@ -23,6 +23,22 @@ export interface Product {
   flavor?: string
   isNew?: boolean
   isBestSeller?: boolean
+  specifications?: {
+    name: string
+    value: string
+    code: string
+  }[]
+  variants?: Variant[]
+  productType?: 'standard' | 'salt' | 'disposable'
+}
+
+export interface Variant {
+  id: string
+  name: string
+  price?: number
+  stock: number
+  sku: string
+  options: Record<string, string>
 }
 
 export interface Category {
@@ -33,10 +49,12 @@ export interface Category {
   image: string
   productCount: number
   parentId?: string | null
+  parent_id?: string | null // Sync with DB column name style for ease
 }
 
 export interface CartItem extends Product {
   quantity: number
+  variant?: Variant
 }
 
 export interface Order {

@@ -1,16 +1,16 @@
 "use client"
 
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react"
-import type { Product, CartItem, Coupon } from "./data"
+import type { Product, CartItem, Coupon, Variant } from "./data"
 import { validateCoupon } from "@/lib/api/coupons"
 import { getStoreIdBySlug } from "@/lib/api/stores"
 import { siteConfig } from "@/lib/config"
 
 interface CartContextType {
   items: CartItem[]
-  addItem: (product: Product) => void
-  removeItem: (productId: string) => void
-  updateQuantity: (productId: string, quantity: number) => void
+  addItem: (product: Product, variant?: Variant) => void
+  removeItem: (productId: string, variantId?: string) => void
+  updateQuantity: (productId: string, quantity: number, variantId?: string) => void
   clearCart: () => void
 
   // Coupon Support
@@ -72,26 +72,53 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [items, coupon, mounted])
 
-  const addItem = useCallback((product: Product) => {
+  const addItem = useCallback((product: Product, variant?: Variant) => {
     setItems((prevItems) => {
-      const existingItem = prevItems.find((item) => item.id === product.id)
+      const existingItem = prevItems.find((item) =>
+        item.id === product.id &&
+        ((!item.variant && !variant) || (item.variant?.id === variant?.id))
+      )
+
       if (existingItem) {
-        return prevItems.map((item) => (item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item))
+        return prevItems.map((item) => {
+          const isMatch = item.id === product.id && ((!item.variant && !variant) || (item.variant?.id === variant?.id));
+          return isMatch ? { ...item, quantity: item.quantity + 1 } : item
+        })
       }
-      return [...prevItems, { ...product, quantity: 1 }]
+
+      // Use variant price if available, else product price
+      const finalPrice = variant?.price || product.price
+      return [...prevItems, { ...product, price: finalPrice, quantity: 1, variant }]
     })
   }, [])
 
-  const removeItem = useCallback((productId: string) => {
-    setItems((prevItems) => prevItems.filter((item) => item.id !== productId))
+  const removeItem = useCallback((productId: string, variantId?: string) => {
+    setItems((prevItems) => prevItems.filter((item) => {
+      if (item.id !== productId) return true;
+      // Same product, check variant
+      if (variantId) return item.variant?.id !== variantId;
+      // If no variantId passed, remove only base product items? Or all?
+      // Usually UI passes exact match. If UI passes generic remove, remove all.
+      // But for safety, let's assume UI handles specific removal.
+      // If item has variant but no variantId passed, keeping it (safe).
+      // If item has NO variant, and no variantId passed, remove it.
+      return item.variant !== undefined;
+    }))
   }, [])
 
-  const updateQuantity = useCallback((productId: string, quantity: number) => {
+  const updateQuantity = useCallback((productId: string, quantity: number, variantId?: string) => {
     if (quantity <= 0) {
-      setItems((prevItems) => prevItems.filter((item) => item.id !== productId))
+      setItems((prevItems) => prevItems.filter((item) => {
+        if (item.id !== productId) return true;
+        if (variantId) return item.variant?.id !== variantId;
+        return item.variant !== undefined;
+      }))
       return
     }
-    setItems((prevItems) => prevItems.map((item) => (item.id === productId ? { ...item, quantity } : item)))
+    setItems((prevItems) => prevItems.map((item) => {
+      const isMatch = item.id === productId && ((!item.variant && !variantId) || (item.variant?.id === variantId));
+      return isMatch ? { ...item, quantity } : item
+    }))
   }, [])
 
   const clearCart = useCallback(() => {

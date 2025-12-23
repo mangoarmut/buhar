@@ -1,71 +1,71 @@
-
 class ProductAttribute {
   final String id;
+  final String code; // Slug
   final String name;
-  final String slug;
-  final String displayType; // 'dropdown', 'color', 'button'
-  final List<AttributeValue> predefinedValues;
-  final List<String>? categoryIds;
-  final bool isActive;
-  final int sortOrder;
+  final bool isFilterable;
+  final List<AttributeValue> values;
 
   ProductAttribute({
     required this.id,
+    required this.code,
     required this.name,
-    required this.slug,
-    this.displayType = 'dropdown',
-    this.predefinedValues = const [],
-    this.categoryIds,
-    this.isActive = true,
-    this.sortOrder = 0,
+    this.isFilterable = true,
+    this.values = const [],
   });
 
   factory ProductAttribute.fromJson(Map<String, dynamic> json) {
     return ProductAttribute(
-      id: json['id'] as String,
-      name: json['name'] as String,
-      slug: json['slug'] as String,
-      displayType: json['display_type'] as String? ?? 'dropdown',
-      predefinedValues: (json['predefined_values'] as List?)
-          ?.map((e) => AttributeValue.fromJson(e))
-          .toList() ?? [],
-      categoryIds: (json['category_ids'] as List?)?.map((e) => e.toString()).toList(),
-      isActive: json['is_active'] as bool? ?? true,
-      sortOrder: json['sort_order'] as int? ?? 0,
+      id: json['id'],
+      code: json['code'],
+      name: json['name'],
+      isFilterable: json['is_filterable'] ?? true,
+      values: (json['attribute_values'] as List?)
+              ?.map((e) => AttributeValue.fromJson(e))
+              .toList() ??
+          [],
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
-      'id': id,
+      'code': code,
       'name': name,
-      'slug': slug,
-      'display_type': displayType,
-      'predefined_values': predefinedValues.map((e) => e.toJson()).toList(),
-      'category_ids': categoryIds,
-      'is_active': isActive,
-      'sort_order': sortOrder,
+      'is_filterable': isFilterable,
     };
   }
 }
 
 class AttributeValue {
-  final String value; // "Red", "XL", "3mg"
-  final String? hex; // Only for color type, e.g. "#FF0000"
+  final String id;
+  final String attributeId;
+  final String value;
+  final String? colorHex;
+  final int sortOrder;
 
-  AttributeValue({required this.value, this.hex});
+  AttributeValue({
+    required this.id,
+    required this.attributeId,
+    required this.value,
+    this.colorHex,
+    this.sortOrder = 0,
+  });
 
   factory AttributeValue.fromJson(Map<String, dynamic> json) {
     return AttributeValue(
-      value: json['value'] as String,
-      hex: json['hex'] as String?,
+      id: json['id'],
+      attributeId: json['attribute_id'] ?? '',
+      value: json['value'],
+      colorHex: json['color_hex'],
+      sortOrder: json['sort_order'] ?? 0,
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
+      'attribute_id': attributeId,
       'value': value,
-      if (hex != null) 'hex': hex,
+      'color_hex': colorHex,
+      'sort_order': sortOrder,
     };
   }
 }

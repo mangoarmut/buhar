@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart'; // Added
 import '../models/models.dart';
 import '../repositories/repositories.dart';
 import '../services/notification_service.dart';
+import '../services/invoice_service.dart';
 import '../widgets/admin_layout.dart';
 import '../theme/theme_provider.dart';
 import 'dashboard_screen.dart';
@@ -614,97 +615,17 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   Future<void> _printInvoice() async {
-    showDialog(
-      context: context,
-      builder: (context) => Dialog(
-        child: Container(
-          width: 500,
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Fatura Önizleme', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                  IconButton(
-                    icon: const Icon(LucideIcons.x),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-              const Divider(),
-              const SizedBox(height: 16),
-              // Use SelectableText explicitly, though SelectionArea is global now.
-              Container(
-                padding: const EdgeInsets.all(16),
-                color: Colors.grey.shade50,
-                child: SelectableText(
-                  '''
-Fatura Tarihi: ${_formatDate(_order!.createdAt)}
-Sipariş No: BS-${_order!.orderNumber}
-
-Müşteri:
-${_order!.customerName}
-${_order!.shippingAddress}
-${_order!.customerPhone}
-${_order!.customerEmail}
-
-Ürünler:
-------------------------------------------------
-${(_order!.items ?? []).map((i) => "${i.productName} (${i.quantity} x ${_formatCurrency(i.unitPrice)}) ... ${_formatCurrency(i.totalPrice)}").join("\n")}
-------------------------------------------------
-
-Ara Toplam: ${_formatCurrency(_order!.subtotal)}
-Kargo: ${_formatCurrency(_order!.shippingCost)}
-İndirim: -${_formatCurrency(_order!.discountAmount)}
-GENEL TOPLAM: ${_formatCurrency(_order!.total)}
-                  ''',
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      final text = '''
-Fatura Tarihi: ${_formatDate(_order!.createdAt)}
-Sipariş No: BS-${_order!.orderNumber}
-
-Müşteri:
-${_order!.customerName}
-${_order!.shippingAddress}
-${_order!.customerPhone}
-${_order!.customerEmail}
-
-Ürünler:
-------------------------------------------------
-${(_order!.items ?? []).map((i) => "${i.productName} (${i.quantity} x ${_formatCurrency(i.unitPrice)}) ... ${_formatCurrency(i.totalPrice)}").join("\n")}
-------------------------------------------------
-
-Ara Toplam: ${_formatCurrency(_order!.subtotal)}
-Kargo: ${_formatCurrency(_order!.shippingCost)}
-İndirim: -${_formatCurrency(_order!.discountAmount)}
-GENEL TOPLAM: ${_formatCurrency(_order!.total)}
-''';
-                      Clipboard.setData(ClipboardData(text: text));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Fatura metni kopyalandı')),
-                      );
-                    },
-                    icon: const Icon(LucideIcons.copy, size: 16),
-                    label: const Text('Metni Kopyala'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    if (_order == null) return;
+    try {
+      final invoiceService = InvoiceService();
+      await invoiceService.printInvoice(_order!);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Fatura oluşturulurken hata: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
   }
 
   Future<void> _editNotes() async {

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:image_picker/image_picker.dart';
-import '../models/models.dart';
 import '../repositories/repositories.dart';
 import 'package:provider/provider.dart';
+import '../models/models.dart';
 import '../services/image_upload_service.dart';
 import '../theme/theme_provider.dart';
 import '../widgets/admin_layout.dart';
@@ -26,6 +26,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   final _productRepo = ProductRepository();
   final _brandRepo = BrandRepository();
   final _categoryRepo = CategoryRepository();
+  final _attributeRepo = AttributeRepository();
   late ImageUploadService _uploadService;
 
   late TextEditingController _nameController;
@@ -38,6 +39,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   late TextEditingController _seoTitleController;
   late TextEditingController _seoDescController;
   
+  String _selectedProductType = 'standard'; // 'standard', 'salt', 'disposable'
   String? _selectedBrandId;
   String? _selectedCategoryId; // Legacy (only for init check if needed)
   List<String> _selectedCategoryIds = []; // Multi-Select Support
@@ -51,6 +53,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   List<Category> _categories = [];
   List<String> _galleryUrls = [];
   List<ProductVariant> _variants = [];
+  
+  // Attributes
+  List<ProductAttribute> _availableAttributes = [];
+  Map<String, String> _selectedAttributeValues = {}; // AttributeID -> ValueID
+  
   bool _isLoadingData = true;
   bool _isSaving = false;
   bool _isUploading = false;
@@ -97,8 +104,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     _isFeatured = p?.isFeatured ?? false;
     _isNew = p?.isNew ?? false;
     _isBestSeller = p?.isBestSeller ?? false;
+    _selectedProductType = p?.productType ?? 'standard';
 
-    // Auto-generate slug listener
+    // Auto-generate slug and SKU listener
     // Auto-generate slug and SKU listener
     _nameController.addListener(() {
       if (widget.product == null) { // Only auto-generate for new products
@@ -139,8 +147,28 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         setState(() {
           _brands = brands;
           _categories = categories;
-          _isLoadingData = false;
         });
+        
+        // Load Attributes
+        final attrs = await _attributeRepo.getAttributes();
+        _availableAttributes = attrs;
+
+        // Load Selected Values if Product exists
+        final p = widget.product;
+        if (p != null) {
+           final values = await _attributeRepo.getProductAttributeValues(p.id);
+           // Map value IDs back to Attribute IDs
+           for (var valId in values) {
+             for (var attr in attrs) {
+               if (attr.values.any((v) => v.id == valId)) {
+                 _selectedAttributeValues[attr.id] = valId;
+                 break;
+               }
+             }
+           }
+        }
+        
+        if (mounted) setState(() => _isLoadingData = false);
       }
     } catch (e) {
       if (mounted) {
@@ -172,11 +200,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         'image_url': _imageUrl,
         'gallery_urls': _galleryUrls,
         'is_active': _isActive,
-        'is_featured': _isFeatured,
-        'is_new': _isNew,
         'is_bestseller': _isBestSeller,
         'seo_title': _seoTitleController.text.isEmpty ? null : _seoTitleController.text,
         'seo_description': _seoDescController.text.isEmpty ? null : _seoDescController.text,
+        'product_type': _selectedProductType,
       };
 
       // Auto update stock status
@@ -184,10 +211,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       data['stock_status'] = stock <= 0 ? 'out_of_stock' : stock <= 10 ? 'low_stock' : 'in_stock';
 
       if (widget.product == null) {
-        await _productRepo.create(data);
-      } else {
-        await _productRepo.update(widget.product!.id, data);
-      }
+      final newProduct = await _productRepo.create(data);
+      // Save Attributes
+      await _attributeRepo.saveProductAttributes(newProduct.id, _selectedAttributeValues.values.toList());
+    } else {
+      await _productRepo.update(widget.product!.id, data);
+      // Save Attributes
+      await _attributeRepo.saveProductAttributes(widget.product!.id, _selectedAttributeValues.values.toList());
+    }  
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -522,6 +553,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               label: 'Açıklama',
               maxLines: 6,
             ),
+             const SizedBox(height: 24),
+            _buildProductTypeSelector(),
           ],
         ),
         const SizedBox(height: 24),
@@ -662,6 +695,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         ),
 
         const SizedBox(height: 24),
+        _buildSpecificationsCard(),
+        const SizedBox(height: 24),
         _buildVariantsSection(),
       ],
     );
@@ -718,6 +753,92 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         ),
       ],
     );
+  }
+
+  Widget _buildProductTypeSelector() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Likit Türü', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+        const SizedBox(height: 12),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(
+              value: 'standard',
+              label: Text('Normal Likit'),
+              icon: Icon(LucideIcons.droplet),
+            ),
+            ButtonSegment(
+              value: 'salt',
+              label: Text('Salt Likit'),
+              icon: Icon(LucideIcons.zap),
+            ),
+            ButtonSegment(
+              value: 'disposable',
+              label: Text('Puff (Kullan At)'),
+              icon: Icon(LucideIcons.battery),
+            ),
+          ],
+          selected: {_selectedProductType},
+          onSelectionChanged: (Set<String> newSelection) {
+            setState(() {
+              _selectedProductType = newSelection.first;
+              _applySmartDefaults(_selectedProductType);
+            });
+          },
+          style: ButtonStyle(
+            backgroundColor: MaterialStateProperty.resolveWith<Color?>(
+              (states) {
+                if (states.contains(MaterialState.selected)) {
+                  return _selectedProductType == 'salt' 
+                      ? Colors.purple.shade100 
+                      : _selectedProductType == 'disposable'
+                          ? Colors.green.shade100
+                          : Theme.of(context).primaryColor.withOpacity(0.2);
+                }
+                return null;
+              },
+            ),
+          ),
+        ),
+        if (_selectedProductType == 'salt')
+          Container(
+            margin: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.purple.shade50,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.purple.shade200),
+            ),
+            child: const Row(
+              children: [
+                Icon(LucideIcons.info, size: 18, color: Colors.purple),
+                SizedBox(width: 8),
+                Expanded(child: Text('Salt Likit seçildiğinde otomatik olarak "Salt Likitler" kategorisi önerilir ve yüksek nikotin seçenekleri önceliklendirilir.', style: TextStyle(fontSize: 12, color: Colors.purple))),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  void _applySmartDefaults(String type) {
+    if (_selectedCategoryIds.isNotEmpty) return;
+
+    String? targetSlug;
+    if (type == 'salt') targetSlug = 'salt-likitler';
+    else if (type == 'standard') targetSlug = 'freebase-likitler'; 
+    else if (type == 'disposable') targetSlug = 'kullan-at';
+
+    if (targetSlug != null) {
+      final found = _categories.where((c) => c.slug.contains(targetSlug!) || c.name.toLowerCase().contains(targetSlug!.replaceAll('-', ' '))).firstOrNull;
+      if (found != null) {
+        _selectedCategoryIds.add(found.id);
+         ScaffoldMessenger.of(context).showSnackBar(
+           SnackBar(content: Text('${found.name} kategorisi otomatik seçildi.'), duration: const Duration(seconds: 1)),
+         );
+      }
+    }
   }
 
   Future<void> _showVariantDialog([ProductVariant? variant]) async {
@@ -799,6 +920,51 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       controller: nicotineCtrl,
                       decoration: const InputDecoration(labelText: 'Nikotin (Örn: 3mg)'),
                     ),
+                    // Smart Nicotine Suggestions
+                    if (_selectedProductType == 'salt' || _selectedProductType == 'standard' || _selectedProductType == 'disposable')
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8.0, bottom: 4.0),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            alignment: WrapAlignment.start,
+                            children: [
+                              if (_selectedProductType == 'salt') ...['25mg', '35mg', '50mg'].map((val) => 
+                                ActionChip(
+                                  label: Text(val, style: const TextStyle(fontSize: 11)),
+                                  padding: EdgeInsets.zero,
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => nicotineCtrl.text = val,
+                                  backgroundColor: Colors.purple.shade50,
+                                  side: BorderSide(color: Colors.purple.shade100),
+                                )
+                              ),
+                              if (_selectedProductType == 'standard') ...['0mg', '3mg', '6mg', '9mg', '12mg'].map((val) => 
+                                ActionChip(
+                                  label: Text(val, style: const TextStyle(fontSize: 11)),
+                                  padding: EdgeInsets.zero,
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => nicotineCtrl.text = val,
+                                  backgroundColor: Colors.blue.shade50,
+                                  side: BorderSide(color: Colors.blue.shade100),
+                                )
+                              ),
+                              if (_selectedProductType == 'disposable') ...['20mg', '50mg'].map((val) => 
+                                ActionChip(
+                                  label: Text(val, style: const TextStyle(fontSize: 11)),
+                                  padding: EdgeInsets.zero,
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => nicotineCtrl.text = val,
+                                  backgroundColor: Colors.green.shade50,
+                                  side: BorderSide(color: Colors.green.shade100),
+                                )
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     const Divider(),
                     const SizedBox(height: 8),
                     SwitchListTile(
@@ -1121,6 +1287,71 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       border: const OutlineInputBorder(),
       enabledBorder: const OutlineInputBorder(),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    );
+
+  }
+
+  Widget _buildSpecificationsCard() {
+    return _buildSectionCard(
+      title: 'Ürün Özellikleri (Spesifikasyonlar)',
+      children: [
+        if (_availableAttributes.isEmpty)
+           Padding(
+             padding: const EdgeInsets.all(8.0),
+             child: Text('Henüz özellik tanımlanmamış. "Özellikler" menüsünden ekleyin.', style: TextStyle(color: Colors.grey.shade600)),
+           )
+        else
+          ..._availableAttributes.map((attr) {
+             final selectedValId = _selectedAttributeValues[attr.id];
+             return Padding(
+               padding: const EdgeInsets.only(bottom: 12.0),
+               child: Row(
+                 crossAxisAlignment: CrossAxisAlignment.center,
+                 children: [
+                   SizedBox(
+                     width: 120, 
+                     child: Text(attr.name, style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.slate700))
+                   ),
+                   const SizedBox(width: 16),
+                   Expanded(
+                     child: Wrap(
+                       spacing: 8,
+                       children: attr.values.map((val) {
+                         final isSelected = selectedValId == val.id;
+                         return ChoiceChip(
+                           label: Text(val.value),
+                           selected: isSelected,
+                           onSelected: (selected) {
+                             setState(() {
+                               if (selected) {
+                                 _selectedAttributeValues[attr.id] = val.id;
+                               } else {
+                                 _selectedAttributeValues.remove(attr.id);
+                               }
+                             });
+                           },
+                           selectedColor: AppColors.primary.withOpacity(0.2),
+                           labelStyle: TextStyle(
+                             color: isSelected ? AppColors.primary : Colors.black87,
+                             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal
+                           ),
+                           backgroundColor: Colors.white,
+                           shape: RoundedRectangleBorder(
+                             borderRadius: BorderRadius.circular(6),
+                             side: BorderSide(color: isSelected ? AppColors.primary : Colors.grey.shade300)
+                           ),
+                         );
+                       }).toList(),
+                     ),
+                   )
+                 ],
+               ),
+             );
+          }).toList(),
+          
+          const Divider(),
+          Text('Not: Bu özellikler ürün sayfasında "Teknik Özellikler" tablosunda görünür. SEO için önemlidir.', style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
+      ],
     );
   }
 }

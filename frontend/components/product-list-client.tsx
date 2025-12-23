@@ -76,6 +76,25 @@ export default function ProductListClient({
     const [priceMax, setPriceMax] = useState(maxParam)
 
     const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null)
+    const [selectedAttributes, setSelectedAttributes] = useState<Record<string, string[]>>({})
+
+    // Extract available attributes from products
+    const availableAttributes = useMemo(() => {
+        const attrs: Record<string, { name: string, values: Set<string> }> = {}
+        allProducts.forEach(p => {
+            p.specifications?.forEach(spec => {
+                if (!attrs[spec.code]) {
+                    attrs[spec.code] = { name: spec.name, values: new Set() }
+                }
+                attrs[spec.code].values.add(spec.value)
+            })
+        })
+        return Object.entries(attrs).map(([code, { name, values }]) => ({
+            code,
+            name,
+            values: Array.from(values).sort()
+        }))
+    }, [allProducts])
 
     // Initialize Fuse
     // Memoize Fuse instance
@@ -126,7 +145,16 @@ export default function ProductListClient({
             result = result.filter(p => p.inStock)
         }
 
-        // 6. Sorting
+        // 6. Attribute Filter
+        Object.entries(selectedAttributes).forEach(([code, selectedValues]) => {
+            if (selectedValues.length > 0) {
+                result = result.filter(p =>
+                    p.specifications?.some(spec => spec.code === code && selectedValues.includes(spec.value))
+                )
+            }
+        })
+
+        // 7. Sorting
         // Create a copy to sort
         result = [...result]
         if (siralaParam === 'price-asc') {
@@ -146,7 +174,7 @@ export default function ProductListClient({
         }
 
         return result
-    }, [allProducts, fuse, qParam, kategoriParam, markaParam, minParam, maxParam, stokParam, siralaParam])
+    }, [allProducts, fuse, qParam, kategoriParam, markaParam, minParam, maxParam, stokParam, siralaParam, selectedAttributes])
 
 
     // --- CLIENT SIDE PAGINATION ---
@@ -213,7 +241,7 @@ export default function ProductListClient({
         updateURL({ page: String(nextPage) })
     }
 
-    const hasActiveFilters = kategoriParam !== 'all' || markaParam || qParam || minParam > 0 || maxParam < 10000 || stokParam
+    const hasActiveFilters = kategoriParam !== 'all' || markaParam || qParam || minParam > 0 || maxParam < 10000 || stokParam || Object.values(selectedAttributes).some(v => v.length > 0)
 
     const FilterContent = () => (
         <div className="space-y-6">
@@ -311,12 +339,89 @@ export default function ProductListClient({
                 </label>
             </div>
 
+            {/* Dynamic Attribute Filters */}
+            {availableAttributes.map((attr) => (
+                <div key={attr.code}>
+                    <Label className="text-foreground font-semibold mb-3 block">{attr.name}</Label>
+                    <div className="space-y-2 max-h-60 overflow-y-auto">
+                        {attr.values.map((value) => {
+                            const isChecked = selectedAttributes[attr.code]?.includes(value)
+                            return (
+                                <div key={value} className="flex items-center gap-2">
+                                    <Checkbox
+                                        id={`attr-${attr.code}-${value}`}
+                                        checked={isChecked}
+                                        onCheckedChange={(checked) => {
+                                            setSelectedAttributes(prev => {
+                                                const current = prev[attr.code] || []
+                                                if (checked) {
+                                                    return { ...prev, [attr.code]: [...current, value] }
+                                                } else {
+                                                    const updated = current.filter(v => v !== value)
+                                                    if (updated.length === 0) {
+                                                        const { [attr.code]: _, ...rest } = prev
+                                                        return rest
+                                                    }
+                                                    return { ...prev, [attr.code]: updated }
+                                                }
+                                            })
+                                        }}
+                                    />
+                                    <label htmlFor={`attr-${attr.code}-${value}`} className="text-sm text-foreground cursor-pointer">
+                                        {value}
+                                    </label>
+                                </div>
+                            )
+                        })}
+                    </div>
+                </div>
+            ))}
+
+            {/* Dynamic Attribute Filters */}
+            {availableAttributes.map((attr) => (
+                <div key={attr.code}>
+                    <Label className="text-foreground font-semibold mb-3 block">{attr.name}</Label>
+                    <div className="space-y-2 max-h-60 overflow-y-auto">
+                        {attr.values.map((value) => {
+                            const isChecked = selectedAttributes[attr.code]?.includes(value)
+                            return (
+                                <div key={value} className="flex items-center gap-2">
+                                    <Checkbox
+                                        id={`attr-${attr.code}-${value}`}
+                                        checked={isChecked}
+                                        onCheckedChange={(checked) => {
+                                            setSelectedAttributes(prev => {
+                                                const current = prev[attr.code] || []
+                                                if (checked) {
+                                                    return { ...prev, [attr.code]: [...current, value] }
+                                                } else {
+                                                    const updated = current.filter(v => v !== value)
+                                                    if (updated.length === 0) {
+                                                        const { [attr.code]: _, ...rest } = prev
+                                                        return rest
+                                                    }
+                                                    return { ...prev, [attr.code]: updated }
+                                                }
+                                            })
+                                        }}
+                                    />
+                                    <label htmlFor={`attr-${attr.code}-${value}`} className="text-sm text-foreground cursor-pointer">
+                                        {value}
+                                    </label>
+                                </div>
+                            )
+                        })}
+                    </div>
+                </div>
+            ))}
+
             {/* Clear Filters */}
             {hasActiveFilters && (
                 <Button variant="outline" className="w-full bg-transparent" onClick={() => {
                     setPriceMin(0)
                     setPriceMax(10000)
                     setSearchQuery("")
+                    setSelectedAttributes({})
                     router.push(pathname)
                 }}>
                     <X className="h-4 w-4 mr-2" />
@@ -394,6 +499,48 @@ export default function ProductListClient({
                                     </Select>
                                 </div>
                             </div>
+
+                            {/* Sub-Category Navigation (Dynamic Parent-Child) */}
+                            {(() => {
+                                // 1. Find Current Active Category
+                                const currentCategory = categories.find(c => c.slug === kategoriParam);
+
+                                // 2. Find Children of Current Category
+                                const subCategories = currentCategory
+                                    ? categories.filter(c => c.parent_id === currentCategory.id)
+                                    : []; // If 'all', show nothing or top-level? Usually nothing or specific featured.
+
+                                if (subCategories.length === 0) return null;
+
+                                return (
+                                    <div className="mb-8">
+                                        <h3 className="text-lg font-semibold mb-4">{currentCategory?.name} Kategorileri</h3>
+                                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                                            {subCategories.map(sub => (
+                                                <button
+                                                    key={sub.id}
+                                                    onClick={() => updateURL({ kategori: sub.slug, page: null })}
+                                                    className="flex flex-col items-center justify-center p-4 rounded-xl border border-border bg-card hover:bg-accent/50 transition-all group text-center h-full"
+                                                >
+                                                    {sub.image ? (
+                                                        <div className="w-12 h-12 mb-2 rounded-full overflow-hidden bg-muted">
+                                                            <img src={sub.image} alt={sub.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform" />
+                                                        </div>
+                                                    ) : (
+                                                        <div className="w-12 h-12 mb-2 rounded-full bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary/20 transition-colors">
+                                                            <SlidersHorizontal className="w-5 h-5" />
+                                                        </div>
+                                                    )}
+                                                    <span className="text-sm font-medium text-foreground group-hover:text-primary transition-colors line-clamp-2">
+                                                        {sub.name}
+                                                    </span>
+                                                    {/* Optional count if available */}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                );
+                            })()}
 
                             {/* Product Grid */}
                             {visibleProducts.length > 0 ? (

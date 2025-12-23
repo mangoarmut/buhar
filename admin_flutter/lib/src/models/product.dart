@@ -29,6 +29,7 @@ class Product {
   final DateTime? updatedAt;
   final String? seoTitle;
   final String? seoDescription;
+  final String productType; // 'standard', 'salt', 'disposable'
 
   Product({
     required this.id,
@@ -59,6 +60,7 @@ class Product {
     this.updatedAt,
     this.seoTitle,
     this.seoDescription,
+    this.productType = 'standard',
   });
 
   factory Product.fromJson(Map<String, dynamic> json) {
@@ -102,6 +104,7 @@ class Product {
       updatedAt: json['updated_at'] != null ? DateTime.parse(json['updated_at']) : null,
       seoTitle: json['seo_title'] as String?,
       seoDescription: json['seo_description'] as String?,
+      productType: json['product_type'] as String? ?? 'standard',
     );
   }
 
@@ -135,6 +138,7 @@ class Product {
       'is_bestseller': isBestSeller,
       'seo_title': seoTitle,
       'seo_description': seoDescription,
+      'product_type': productType,
     };
   }
 

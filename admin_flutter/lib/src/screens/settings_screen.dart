@@ -91,7 +91,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void initState() {
     super.initState();
-    _themePrimaryColorController.addListener(() { setState(() {}); }); // Rebuild for preview
+    _themePrimaryColorController.addListener(() {
+      if (_useCustomColor && _themePrimaryColorController.text.length >= 6) {
+        final color = ThemeProvider.parseColor(_themePrimaryColorController.text);
+        Provider.of<ThemeProvider>(context, listen: false).setPrimaryColor(color);
+      }
+    }); 
     _loadSettings();
   }
   
@@ -201,6 +206,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
              if (colors['primary'] != null && colors['primary'].toString().isNotEmpty) {
                _themePrimaryColorController.text = colors['primary'];
                _useCustomColor = true;
+               // Sync Provider
+               Future.microtask(() {
+                 if (mounted) {
+                   final color = ThemeProvider.parseColor(colors['primary']);
+                   Provider.of<ThemeProvider>(context, listen: false).setPrimaryColor(color);
+                 }
+               });
              } else {
                _useCustomColor = false;
              }
@@ -479,7 +491,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                         Expanded(child: _buildInput('HEX Kodu', _themePrimaryColorController, hint: '#BC1254', icon: LucideIcons.palette)),
                                         const SizedBox(width: 12),
                                         TextButton(
-                                          onPressed: () => setState(() => _useCustomColor = false),
+                                          onPressed: () {
+                                            setState(() => _useCustomColor = false);
+                                            Provider.of<ThemeProvider>(context, listen: false).setPrimaryColor(const Color(0xFFF97316)); // Back to Orange default
+                                          },
                                           child: const Text('Sıfırla (Temayı Kullan)'),
                                         )
                                      ],

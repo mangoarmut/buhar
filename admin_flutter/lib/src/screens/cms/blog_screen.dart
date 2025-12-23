@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:html_editor_enhanced/html_editor.dart';
+// import 'package:html_editor_enhanced/html_editor.dart';
 import '../../models/cms.dart';
 import '../../repositories/cms_repository.dart';
 import '../../widgets/admin_layout.dart';
@@ -42,10 +42,8 @@ class _BlogScreenState extends State<BlogScreen> {
     final slugController = TextEditingController(text: post?.slug);
     final excerptController = TextEditingController(text: post?.excerpt);
     final imageController = TextEditingController(text: post?.coverImage);
-    final HtmlEditorController controller = HtmlEditorController();
+    final contentController = TextEditingController(text: post?.contentHtml);
     
-    // Initial Content
-    String initialContent = post?.contentHtml ?? '';
     bool isPublished = post?.isPublished ?? false;
 
     await showDialog(
@@ -90,17 +88,16 @@ class _BlogScreenState extends State<BlogScreen> {
                 Container(
                   height: 400,
                   decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(8)),
-                  child: HtmlEditor(
-                    controller: controller,
-                    htmlEditorOptions: HtmlEditorOptions(
-                      hint: 'İçeriği buraya yazın...',
-                      initialText: initialContent,
+                  child: TextField(
+                    controller: contentController,
+                    maxLines: null,
+                    expands: true,
+                    textAlignVertical: TextAlignVertical.top,
+                    decoration: const InputDecoration(
+                       border: InputBorder.none,
+                       contentPadding: EdgeInsets.all(16),
+                       hintText: 'HTML veya Düz Yazı İçerik...'
                     ),
-                    htmlToolbarOptions: const HtmlToolbarOptions(
-                      toolbarPosition: ToolbarPosition.aboveEditor,
-                      toolbarType: ToolbarType.nativeScrollable,
-                    ),
-                    otherOptions: const OtherOptions(height: 400),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -120,7 +117,7 @@ class _BlogScreenState extends State<BlogScreen> {
           ElevatedButton(
             onPressed: () async {
               if (titleController.text.isNotEmpty && slugController.text.isNotEmpty) {
-                final content = await controller.getText();
+                final content = contentController.text; // Text Field value
                 final data = {
                   'title': titleController.text,
                   'slug': slugController.text,

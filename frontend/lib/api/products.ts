@@ -25,11 +25,11 @@ import { siteConfig } from "../config"
 const CARD_FIELDS = `
   id, name, slug, price, compare_price, 
   image_url, is_featured, stock_quantity, short_description,
-  created_at, category:categories(name, slug)
+  created_at, category:categories!products_category_id_fkey(name, slug)
 `
 
 // Detay sayfası için tüm alanlar
-const DETAIL_FIELDS = `*, category:categories(name, slug)`
+const DETAIL_FIELDS = `*, category:categories!products_category_id_fkey(name, slug), variants:product_variants(*)`
 
 export async function fetchProducts(options: ProductQueryOptions = {}): Promise<{ data: Product[], count: number }> {
     const supabase = await createClient()
@@ -56,7 +56,7 @@ export async function fetchProducts(options: ProductQueryOptions = {}): Promise<
         .select(CARD_FIELDS, { count: "exact" })
     // .eq("store_slug", storeSlug) // Removed multi-tenant filter
 
-    // Kategori filtresi - Relational
+    // Kategori filtresi - Multi-Category Support via Pivot Table
     if (categorySlug && categorySlug !== 'all') {
         const { data: cat } = await supabase
             .from('categories')
@@ -65,9 +65,20 @@ export async function fetchProducts(options: ProductQueryOptions = {}): Promise<
             .single()
 
         if (cat) {
-            query = query.eq('category_id', cat.id)
+            // Find aliased products in this category from pivot table
+            const { data: pivotData } = await supabase
+                .from('product_categories')
+                .select('product_id')
+                .eq('category_id', cat.id)
+            
+            if (pivotData && pivotData.length > 0) {
+                const productIds = pivotData.map(p => p.product_id)
+                query = query.in('id', productIds)
+            } else {
+                // Fallback: Check legacy column just in case pivot is empty but legacy is set
+                query = query.eq('category_id', cat.id) 
+            }
         } else {
-            // Category not found, return empty
             return { data: [], count: 0 }
         }
     }
@@ -176,7 +187,7 @@ export async function getRelatedProducts(productId: string, limit = 4): Promise<
     const supabase = await createClient()
     const { data: currentProduct } = await supabase
         .from("products")
-        .select("category:categories(slug)")
+        .select("category:categories!products_category_id_fkey(slug)")
         .eq("id", productId)
         .single()
 
@@ -206,7 +217,7 @@ export async function getSearchIndex(storeSlug: string = siteConfig.storeSlug): 
 
     const { data, error } = await supabase
         .from("products")
-        .select("id, name, slug, image_url, price, category:categories(name, slug)")
+        .select("id, name, slug, image_url, price, category:categories!products_category_id_fkey(name, slug)")
         // .eq("store_slug", storeSlug)
         .order("created_at", { ascending: false })
 

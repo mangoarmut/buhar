@@ -32,6 +32,15 @@ export function transformProduct(dbProduct: DbProduct): Product {
         reviewCount: 0,
         isNew: isNewProduct(dbProduct.created_at),
         isBestSeller: dbProduct.is_featured,
+        variants: dbProduct.variants?.map(v => ({
+            id: v.id,
+            name: v.name,
+            sku: v.sku,
+            price: v.price || undefined,
+            stock: v.stock_quantity,
+            options: v.options
+        })),
+        productType: dbProduct.product_type || 'standard'
     }
 }
 

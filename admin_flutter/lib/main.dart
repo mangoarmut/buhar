@@ -93,7 +93,7 @@ class MyApp extends StatelessWidget {
       title: 'HLW Admin',
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.light,
-      theme: AppTheme.lightTheme,
+      theme: themeProvider.lightTheme,
       /* Dark Theme disabled for Corporate V2 Design
       darkTheme: AppTheme.darkTheme.copyWith(
         textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),

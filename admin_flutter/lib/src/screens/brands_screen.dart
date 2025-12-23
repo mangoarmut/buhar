@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/brand.dart';
 import '../repositories/brand_repository.dart';
-import '../widgets/admin_layout.dart';
 
 class BrandsScreen extends StatefulWidget {
   const BrandsScreen({super.key});
