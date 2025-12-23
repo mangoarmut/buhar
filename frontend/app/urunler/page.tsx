@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server"
 import ProductListClient from "@/components/product-list-client"
 import { headers } from 'next/headers'
 
+export const revalidate = 300 // Cache for 5 minutes (ISR)
+
 // Helper to fetch Category for SEO
 async function getCategory(slug: string) {
   const supabase = await createClient()
