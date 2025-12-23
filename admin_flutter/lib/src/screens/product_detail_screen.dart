@@ -56,7 +56,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   
   // Attributes
   List<ProductAttribute> _availableAttributes = [];
-  Map<String, Set<String>> _selectedAttributeValues = {}; // AttributeID -> Set<ValueID>
+  Map<String, Set<String>> _selectedAttributeValues = {}; // STATIC SPECS (Info Only)
+  List<VariantGeneratorOption> _variantGeneratorOptions = []; // VARIANT GENERATOR (Action)
   
   bool _isLoadingData = true;
   bool _isSaving = false;
@@ -705,6 +706,35 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
+  void _addVariantOption() async {
+    // Show dialog to pick an attribute
+    final pickedAttribute = await showDialog<ProductAttribute>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Özellik Seç'),
+        children: _availableAttributes.where((attr) => !_variantGeneratorOptions.any((opt) => opt.attributeId == attr.id)).map((attr) {
+          return SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, attr),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(attr.name),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+
+    if (pickedAttribute != null) {
+      setState(() {
+        _variantGeneratorOptions.add(VariantGeneratorOption(
+          attributeId: pickedAttribute.id,
+          attributeName: pickedAttribute.name,
+          selectedValueIds: {},
+        ));
+      });
+    }
+  }
+
   Widget _buildVariantsSection() {
     if (widget.product == null) {
       return _buildSectionCard(
@@ -715,9 +745,93 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       );
     }
 
-    return _buildSectionCard(
-      title: 'Varyantlar',
+    return Column(
       children: [
+        _buildSectionCard(
+          title: 'Varyant Oluşturucu',
+          children: [
+             const Text('Ürünün satış seçeneklerini (Örn: Nikotin, Renk) buradan ekleyin.', style: TextStyle(color: Colors.grey, fontSize: 13)),
+             const SizedBox(height: 16),
+             
+             // Dynamic Generator Options List
+             ..._variantGeneratorOptions.map((option) {
+               final attr = _availableAttributes.firstWhere((a) => a.id == option.attributeId);
+               return Container(
+                 margin: const EdgeInsets.only(bottom: 16),
+                 padding: const EdgeInsets.all(12),
+                 decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(8)),
+                 child: Column(
+                   crossAxisAlignment: CrossAxisAlignment.start,
+                   children: [
+                     Row(
+                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                       children: [
+                         Text(option.attributeName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                         IconButton(
+                           icon: const Icon(LucideIcons.trash2, size: 16, color: Colors.red),
+                           onPressed: () {
+                             setState(() {
+                               _variantGeneratorOptions.remove(option);
+                             });
+                           },
+                         )
+                       ],
+                     ),
+                     Divider(height: 1),
+                     const SizedBox(height: 8),
+                     Wrap(
+                       spacing: 8,
+                       children: attr.values.map((v) {
+                         final isSelected = option.selectedValueIds.contains(v.id);
+                         return FilterChip(
+                           label: Text(v.value),
+                           selected: isSelected,
+                           onSelected: (sel) {
+                             setState(() {
+                               if (sel) {
+                                 option.selectedValueIds.add(v.id);
+                               } else {
+                                 option.selectedValueIds.remove(v.id);
+                               }
+                             });
+                           },
+                           selectedColor: AppColors.primary.withOpacity(0.1),
+                           checkmarkColor: AppColors.primary,
+                         );
+                       }).toList(),
+                     )
+                   ],
+                 ),
+               );
+             }).toList(),
+
+             OutlinedButton.icon(
+               onPressed: _addVariantOption,
+               icon: const Icon(LucideIcons.plus, size: 16),
+               label: const Text('Seçenek Ekle (Örn: Nikotin)'),
+             ),
+             const SizedBox(height: 24),
+             SizedBox(
+               width: double.infinity,
+               child: ElevatedButton.icon(
+                  onPressed: _generateVariants,
+                  icon: const Icon(LucideIcons.sparkles, size: 18),
+                  label: const Text('Varyasyonları Oluştur'),
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white
+                  ),
+               ),
+             )
+          ],
+        ),
+
+        const SizedBox(height: 24),
+
+        _buildSectionCard(
+          title: 'Varyant Listesi (${_variants.length})',
+          children: [
         if (_variants.isEmpty)
           const Center(child: Text('Henüz varyant eklenmemiş.', style: TextStyle(color: Colors.grey)))
         else
@@ -755,27 +869,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               child: OutlinedButton.icon(
                 onPressed: () => _showVariantDialog(),
                 icon: const Icon(LucideIcons.plus, size: 16),
-                label: const Text('Manuel Ekle'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 2,
-              child: ElevatedButton.icon(
-                onPressed: _generateVariants,
-                icon: const Icon(LucideIcons.sparkles, size: 16),
-                label: const Text('Varyasyonları Otomatik Oluştur (Özelliklerden)'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                ),
+                label: const Text('Manuel Tek Ekle'),
               ),
             ),
           ],
         ),
       ],
-    );
-  }
+    ),
+  ],
+);
+}
 
   Widget _buildProductTypeSelector() {
     return Column(
@@ -1072,8 +1175,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   void _generateVariants() {
-    if (_selectedAttributeValues.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Önce yukarıdan özellik seçiniz (Örn: Nikotin).')));
+    if (_variantGeneratorOptions.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Önce "Seçenek Ekle" butonuna basarak varyasyon seçeneklerini ekleyiniz.')));
       return;
     }
 
@@ -1082,123 +1185,50 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       return;
     }
 
-    // Prepare lists for cartesian product
-    List<List<AttributeValue>> pool = [];
-    List<String> attributeNames = [];
-
-    // Sort attributes to keep consistent order (e.g. Color first, then Size)
-    // We use _availableAttributes for order and lookup
-    for (var attr in _availableAttributes) {
-      if (_selectedAttributeValues.containsKey(attr.id) && _selectedAttributeValues[attr.id]!.isNotEmpty) {
-        attributeNames.add(attr.name);
-        // Get full value objects
-        final selectedIds = _selectedAttributeValues[attr.id]!;
-        pool.add(attr.values.where((v) => selectedIds.contains(v.id)).toList());
-      }
-    }
-
-    if (pool.isEmpty) return;
-
-    // Generate Cartesian Product
-    List<List<AttributeValue>> combinations = _cartesian(pool);
-
-    // Create Variants
-    int addedCount = 0;
-    for (var combo in combinations) {
-      final variantNameSegments = combo.map((v) => v.value).toList();
-      final variantNameSuffix = variantNameSegments.join(' - ');
-      final variantName = '${_nameController.text} - $variantNameSuffix';
-      
-      // Generate SKU: PARENT-VAL1-VAL2
-      // Normalize values for SKU (uppercase, replace spaces)
-      final skuSuffix = variantNameSegments.map((v) => v.toUpperCase().replaceAll(' ', '')).join('_');
-      final variantSku = '${_skuController.text}_$skuSuffix';
-
-      // Check if already exists (by SKU)
-      if (_variants.any((v) => v.sku == variantSku)) continue;
-
-      // Build Options Map
-      Map<String, dynamic> options = {};
-      for (int i = 0; i < pool.length; i++) {
-         // We don't have the attribute key code easily available unless we fetch it or store it. 
-         // For now using Attribute Name (lowercase) or just storing plain map.
-         // Ideally we want 'nicotine': '3mg'.
-         // Let's find attribute code or name.
-         // We can find the attribute by value? No, value doesn't span attributes.
-         // We know the index 'i' corresponds to 'pool[i]' which came from '_availableAttributes'.
-         // But we filtered _availableAttributes. 
-         // Let's get the attribute code from the matching attribute.
-         // Re-finding the attribute for this pool index:
-         // Actually 'pool' was built in order of '_availableAttributes' iteration.
-         // So identifying attribute is tricky without storing it.
-         // Let's restructure the pool loop.
-      }
-    }
-
-    // Safer generation with Attribute Code lookup
-    List<ProductVariant> newVariants = [];
-    
-    // Recursive generation
-    void generateRecursive(int index, Map<String, dynamic> currentOptions, List<String> currentNameParts, List<String> currentSkuParts) {
-      if (index == pool.length) {
-        // Base case: check if exists and add
-        final fullSku = '${_skuController.text}_${currentSkuParts.join('_')}';
-        if (!_variants.any((v) => v.sku == fullSku)) {
-           newVariants.add(ProductVariant(
-             id: '', // Server will assign
-             productId: widget.product!.id,
-             name: '${_nameController.text} - ${currentNameParts.join(' - ')}',
-             sku: fullSku,
-             price: double.tryParse(_priceController.text) ?? 0,
-             stockQuantity: 0, // Default 0 to force entry? Or inherit? User asked "stok otomatik oluşuyor mu". Usually 0 is safer.
-             options: Map.from(currentOptions),
-             isActive: true,
-           ));
-        }
-        return;
-      }
-
-      // Find which attribute we are at
-      // We need accurate Attribute Code. 
-      // Let's zip pool with Attributes.
-      // Refactoring setup of pool to include Attribute info.
-    }
-    
-    // Correct Approach:
+    // Build the pattern from Generator Options
     List<MapEntry<ProductAttribute, List<AttributeValue>>> pattern = [];
-    for (var attr in _availableAttributes) {
-      if (_selectedAttributeValues.containsKey(attr.id) && _selectedAttributeValues[attr.id]!.isNotEmpty) {
-        final selectedIds = _selectedAttributeValues[attr.id]!;
-        final values = attr.values.where((v) => selectedIds.contains(v.id)).toList();
-        if (values.isNotEmpty) {
-          pattern.add(MapEntry(attr, values));
-        }
+    
+    for (var opt in _variantGeneratorOptions) {
+      if (opt.selectedValueIds.isEmpty) continue;
+
+      // Find attribute object
+      final attr = _availableAttributes.firstWhere((a) => a.id == opt.attributeId, orElse: () => ProductAttribute(id: '', name: 'Unknown', code: 'unknown', values: []));
+      if (attr.id.isEmpty) continue;
+
+      // Filter values
+      final values = attr.values.where((v) => opt.selectedValueIds.contains(v.id)).toList();
+      if (values.isNotEmpty) {
+        pattern.add(MapEntry(attr, values));
       }
     }
 
-    if (pattern.isEmpty) return;
+    if (pattern.isEmpty) {
+       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Seçeneklerin değerlerini (Örn: 3mg) işaretleyiniz.')));
+       return;
+    }
+
+    int addedCount = 0;
 
     void backtrack(int index, Map<String, dynamic> options, List<String> names, List<String> skus) {
       if (index == pattern.length) {
-         final fullSku = '${_skuController.text}_${skus.join('_')}';
+         // Generate SKU
+         // Use ParentSKU + Option Values
+         final skuSuffix = skus.join('_');
+         final fullSku = '${_skuController.text}_$skuSuffix';
+         
          if (!_variants.any((v) => v.sku == fullSku)) {
+           final basePrice = double.tryParse(_priceController.text) ?? 0;
+           
            final variantRaw = {
               'product_id': widget.product!.id,
               'name': '${_nameController.text} - ${names.join(' - ')}',
               'sku': fullSku,
-              'price': double.tryParse(_priceController.text) ?? 0,
+              'price': basePrice,
               'stock_quantity': 0,
               'stock_status': 'out_of_stock',
               'options': Map<String, dynamic>.from(options),
               'is_active': true,
            };
-           
-           // We need to call API to save these? 
-           // Or just add to local list and let user "Save"? 
-           // User expects "Generate". Usually immediate.
-           // Let's add to DB immediately for "WooCommerce style" feeling or batch?
-           // The API '_productRepo.createVariant' is single.
-           // Loop and create.
            _createVariantAsync(variantRaw);
            addedCount++;
          }
@@ -1210,26 +1240,28 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       final values = entry.value;
 
       for (var val in values) {
-         options[attribute.code ?? attribute.name.toLowerCase()] = val.value;
+         // Use Attribute Code if available, else name
+         final key = attribute.code ?? attribute.name.toLowerCase();
+         options[key] = val.value;
+         
          names.add(val.value);
+         // Clean value for SKU (e.g. "3mg" -> "3MG")
          skus.add(val.value.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), ''));
          
          backtrack(index + 1, options, names, skus);
          
          names.removeLast();
          skus.removeLast();
-         options.remove(attribute.code ?? attribute.name.toLowerCase());
+         options.remove(key);
       }
     }
 
     backtrack(0, {}, [], []);
 
     if (addedCount > 0) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$addedCount varyant oluşturuldu ve eklendi!')));
-      // _refreshProduct() is called inside _createVariantAsync ideally or after all.
-      // But we need to wait.
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$addedCount varyant sıraya alındı ve oluşturuluyor...')));
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tüm olası varyantlar zaten mevcut.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bu varyantlar zaten listenizde mevcut.')));
     }
   }
 
@@ -1555,4 +1587,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       ],
     );
   }
+}
+
+class VariantGeneratorOption {
+  final String attributeId;
+  final String attributeName;
+  final Set<String> selectedValueIds;
+
+  VariantGeneratorOption({
+    required this.attributeId,
+    required this.attributeName,
+    required this.selectedValueIds,
+  });
 }

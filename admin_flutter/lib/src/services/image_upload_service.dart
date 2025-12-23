@@ -13,47 +13,43 @@ class ImageUploadService {
   ImageUploadService({required this.apiBaseUrl});
   Future<String?> uploadImage(Uint8List bytes, String filename, {String contentType = 'image/jpeg'}) async {
     try {
-      // 1. Get Presigned URL
+      // 1. Convert/Compress to WebP
+      print('Compressing image to WebP...');
+      final webpBytes = await FlutterImageCompress.compressWithList(
+        bytes,
+        format: CompressFormat.webp,
+        quality: 80,
+      );
+
+      final String webpFilename = '${filename.split('.').first}.webp';
+      const String webpContentType = 'image/webp';
+
+      // 2. Get Presigned URL
       final session = Supabase.instance.client.auth.currentSession;
       if (session == null) throw Exception('No active session');
 
-      // Use Supabase Edge Function URL (Local or Prod based on env)
-      // For local dev with 'supabase functions serve', it's usually on port 54321
-      final functionUrl = '$apiBaseUrl/functions/v1/upload-image?filename=$filename&contentType=$contentType';
-      
-      // If apiBaseUrl is localhost:3000 (Next.js), we need to change it to Supabase Functions URL
-      // But for now, let's assume apiBaseUrl in run_local.sh points to the right place or we override it here.
-      // ACTUALLY: The user wants to decouple from Next.js, so we should use Supabase URL.
-      // But wait, apiBaseUrl is currently injected.
-      
-      // Let's use the Supabase Client's URL if possible, or construct it.
-      // Improved: Use Supabase.instance.client.functions.invoke() which is the cleanest Flutter way!
-      
-      // Re-writing the logic to use Supabase SDK for Functions
       final res = await Supabase.instance.client.functions.invoke(
         'upload-image',
         method: HttpMethod.get,
         queryParameters: {
-          'filename': filename,
-          'contentType': contentType,
+          'filename': webpFilename,
+          'contentType': webpContentType,
         },
       );
       
-      final data = res.data; // invoke returns dynamic data directly
-      // Adjust parsing based on whether data is string or map (usually map if json response)
-      
+      final data = res.data;
       final uploadUrl = data['uploadUrl'];
       final publicUrl = data['publicUrl'];
 
       if (uploadUrl == null) throw Exception('No uploadUrl in response');
 
-      print('Got upload URL. Uploading...');
+      print('Got upload URL. Uploading WebP...');
 
-      // 2. Upload File
+      // 3. Upload File
       final uploadRes = await http.put(
         Uri.parse(uploadUrl),
-        headers: {'Content-Type': contentType},
-        body: bytes,
+        headers: {'Content-Type': webpContentType},
+        body: webpBytes,
       );
 
       if (uploadRes.statusCode != 200) {

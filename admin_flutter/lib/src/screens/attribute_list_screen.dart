@@ -178,7 +178,30 @@ class _AttributeListScreenState extends State<AttributeListScreen> {
                                         tooltip: 'Değer Ekle',
                                         onPressed: () => _showAddValueDialog(attr),
                                         color: AppColors.primary,
-                                      )
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(LucideIcons.trash2, size: 20),
+                                        tooltip: 'Özelliği Sil',
+                                        onPressed: () async {
+                                          final confirm = await showDialog<bool>(
+                                            context: context,
+                                            builder: (context) => AlertDialog(
+                                              title: const Text('Özelliği Sil'),
+                                              content: Text('${attr.name} özelliğini ve tüm değerlerini silmek istediğinize emin misiniz?'),
+                                              actions: [
+                                                TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('İptal')),
+                                                TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Sil', style: TextStyle(color: Colors.red))),
+                                              ],
+                                            ),
+                                          );
+                                          
+                                          if (confirm == true) {
+                                            await _repository.deleteAttribute(attr.id);
+                                            _loadData();
+                                          }
+                                        },
+                                        color: Colors.red.withOpacity(0.7),
+                                      ),
                                     ],
                                   ),
                                   const SizedBox(height: 16),
@@ -190,11 +213,30 @@ class _AttributeListScreenState extends State<AttributeListScreen> {
                                     Wrap(
                                       spacing: 8,
                                       runSpacing: 8,
-                                      children: attr.values.map((v) => Chip(
+                                      children: attr.values.map((v) => InputChip(
                                         label: Text(v.value, style: const TextStyle(fontSize: 12)),
                                         backgroundColor: Colors.white,
                                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6), side: BorderSide(color: Colors.grey.shade200)),
-                                        padding: const EdgeInsets.all(4),
+                                        padding: const EdgeInsets.all(0),
+                                        deleteIcon: const Icon(LucideIcons.x, size: 14, color: Colors.grey),
+                                        onDeleted: () async {
+                                           final confirm = await showDialog<bool>(
+                                            context: context,
+                                            builder: (context) => AlertDialog(
+                                              title: const Text('Değeri Sil'),
+                                              content: Text('${v.value} değerini silmek istediğinize emin misiniz?'),
+                                              actions: [
+                                                TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('İptal')),
+                                                TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Sil', style: TextStyle(color: Colors.red))),
+                                              ],
+                                            ),
+                                          );
+                                          
+                                          if (confirm == true) {
+                                            await _repository.deleteAttributeValue(v.id);
+                                            _loadData();
+                                          }
+                                        },
                                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                       )).toList(),
                                     ),

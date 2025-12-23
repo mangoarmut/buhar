@@ -64,4 +64,14 @@ class AttributeRepository {
         
     return (res as List).map((e) => e['attribute_value_id'] as String).toList();
   }
+
+  /// Delete an entire attribute and its values
+  Future<void> deleteAttribute(String id) async {
+    await _client.from('attributes').delete().eq('id', id);
+  }
+
+  /// Delete a specific value from an attribute
+  Future<void> deleteAttributeValue(String id) async {
+    await _client.from('attribute_values').delete().eq('id', id);
+  }
 }
