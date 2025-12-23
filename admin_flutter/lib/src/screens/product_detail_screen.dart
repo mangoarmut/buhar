@@ -267,46 +267,95 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _showCategorySelectionDialog() async {
-    // 1. Organize Categories into Hierarchy for Display
-    // Note: This is a simple visual sort. For deep nesting, recursive approach is better.
-    // Here we find Roots and their Children.
-    final roots = _categories.where((c) => c.parentId == null).toList();
-    final childrenMap = <String, List<Category>>{};
-    for (var c in _categories) {
-      if (c.parentId != null) {
-        childrenMap.putIfAbsent(c.parentId!, () => []).add(c);
-      }
-    }
-
-    // Flatten logic for ListView
-    final List<Category> displayList = [];
-    final List<int> indentLevel = [];
-
-    // Recursive function to build flat list
-    void buildList(String? parentId, int level) {
-      final relevant = parentId == null ? roots : (childrenMap[parentId] ?? []);
-      for (var cat in relevant) {
-        displayList.add(cat);
-        indentLevel.add(level);
-        buildList(cat.id, level + 1);
-      }
-    }
-    buildList(null, 0);
-
-    // Also add orphans (categories with parentId that doesn't exist in fetched set)
-    // ... skipped for simplicity, assuming integrity.
-
     await showDialog(
       context: context,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setStateDialog) {
+            // Organize Categories into Hierarchy inside builder to support live updates
+            final roots = _categories.where((c) => c.parentId == null).toList();
+            final childrenMap = <String, List<Category>>{};
+            for (var c in _categories) {
+              if (c.parentId != null) {
+                childrenMap.putIfAbsent(c.parentId!, () => []).add(c);
+              }
+            }
+
+            final List<Category> displayList = [];
+            final List<int> indentLevel = [];
+
+            void buildList(String? parentId, int level) {
+              final relevant = parentId == null ? roots : (childrenMap[parentId] ?? []);
+              for (var cat in relevant) {
+                displayList.add(cat);
+                indentLevel.add(level);
+                buildList(cat.id, level + 1);
+              }
+            }
+            buildList(null, 0);
+
             return AlertDialog(
-              title: const Text('Kategorileri Seç'),
+              title: Row(
+                children: [
+                   const Expanded(child: Text('Kategorileri Seç')),
+                   TextButton.icon(
+                     icon: const Icon(LucideIcons.plusCircle, size: 16),
+                     label: const Text('Hızlı Ekle'),
+                     onPressed: () async {
+                        // Quick Add Logic
+                        String? newName;
+                        await showDialog(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Yeni Kategori'),
+                            content: TextField(
+                              autofocus: true,
+                              decoration: const InputDecoration(labelText: 'Kategori Adı', hintText: 'Örn: Yeni Model'),
+                              onChanged: (v) => newName = v,
+                            ),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
+                              ElevatedButton(
+                                onPressed: () => Navigator.pop(ctx, newName),
+                                child: const Text('Ekle'),
+                              )
+                            ],
+                          )
+                        ).then((val) async {
+                          if (val != null && val.toString().isNotEmpty) {
+                            try {
+                              // Simple slugify
+                              final slug = val.toString().toLowerCase().replaceAll(' ', '-').replaceAll(RegExp(r'[^a-z0-9-]'), '');
+                              final newCat = await _categoryRepo.createCategory({
+                                'name': val,
+                                'slug': slug,
+                                'is_active': true,
+                                'parent_id': null // Default to root for quick add
+                              });
+                              
+                              if (mounted) {
+                                setStateDialog(() {
+                                  _categories.add(newCat);
+                                  _selectedCategoryIds.add(newCat.id);
+                                });
+                                // Force main screen update too
+                                setState(() {});
+                              }
+                            } catch (e) {
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e')));
+                            }
+                          }
+                        });
+                     },
+                   )
+                ],
+              ),
               content: SizedBox(
                 width: double.maxFinite,
                 height: 400,
-                child: ListView.separated(
+                child: displayList.isEmpty 
+                  ? const Center(child: Text('Liste boş')) 
+                  : ListView.separated(
                   itemCount: displayList.length,
                   separatorBuilder: (ctx, i) => const Divider(height: 1),
                   itemBuilder: (context, index) {
@@ -345,7 +394,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context), 
-                  child: const Text('Tamam')
+                  child: const Text('Tamam, Kapat')
                 ),
               ],
             );
