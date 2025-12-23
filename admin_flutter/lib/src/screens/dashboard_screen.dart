@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:provider/provider.dart';
+import '../providers/user_provider.dart';
 import '../theme/theme_provider.dart';
 import '../repositories/repositories.dart';
 import '../models/models.dart';

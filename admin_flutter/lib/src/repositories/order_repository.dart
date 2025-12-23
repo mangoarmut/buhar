@@ -65,8 +65,6 @@ class OrderRepository {
   }
 
   /// Get order counts by status
-  Future<Map<String, int>> getStatusCounts() async {
-    /// Get order counts by status
   Future<Map<String, int>> getStatusCounts({String? storeId}) async {
     var query = _client.from('orders').select('status');
     if (storeId != null) {

@@ -179,7 +179,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
           event: PostgresChangeEvent.all,
           schema: 'public',
           table: 'orders',
-          filter: storeId != null ? 'store_id=eq.$storeId' : null,
+          filter: storeId != null 
+            ? PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq, 
+                column: 'store_id', 
+                value: storeId,
+              ) 
+            : null,
           callback: (payload) {
             if (!mounted) return;
             
