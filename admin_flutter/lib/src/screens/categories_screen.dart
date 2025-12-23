@@ -48,6 +48,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       context: context,
       builder: (context) => _CategoryDialog(
         category: category,
+        allCategories: _categories,
         onSave: () {
           _loadCategories();
           Navigator.pop(context);
@@ -165,9 +166,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
 class _CategoryDialog extends StatefulWidget {
   final Category? category;
+  final List<Category> allCategories;
   final VoidCallback onSave;
 
-  const _CategoryDialog({this.category, required this.onSave});
+  const _CategoryDialog({this.category, required this.allCategories, required this.onSave});
 
   @override
   State<_CategoryDialog> createState() => _CategoryDialogState();
@@ -180,8 +182,10 @@ class _CategoryDialogState extends State<_CategoryDialog> {
   final _descCtrl = TextEditingController();
   final _seoTitleCtrl = TextEditingController();
   final _seoDescCtrl = TextEditingController();
+  final _seoDescCtrl = TextEditingController();
   final _repo = CategoryRepository();
   
+  String? _parentId;
   String? _imageUrl;
   bool _isSaving = false;
   bool _isUploading = false;
@@ -213,6 +217,7 @@ class _CategoryDialogState extends State<_CategoryDialog> {
       _seoTitleCtrl.text = widget.category!.seoTitle ?? '';
       _seoDescCtrl.text = widget.category!.seoDescription ?? '';
       _imageUrl = widget.category!.imageUrl;
+      _parentId = widget.category!.parentId;
     }
   }
 
@@ -243,6 +248,7 @@ class _CategoryDialogState extends State<_CategoryDialog> {
         'slug': _slugCtrl.text,
         'description': _descCtrl.text,
         'image_url': _imageUrl,
+        'parent_id': _parentId,
         'seo_title': _seoTitleCtrl.text.isEmpty ? null : _seoTitleCtrl.text,
         'seo_description': _seoDescCtrl.text.isEmpty ? null : _seoDescCtrl.text,
         'updated_at': DateTime.now().toIso8601String(),
@@ -324,6 +330,20 @@ class _CategoryDialogState extends State<_CategoryDialog> {
                   controller: _descCtrl,
                   decoration: const InputDecoration(labelText: 'Açıklama (Opsiyonel)'),
                   maxLines: 2,
+                ),
+                const SizedBox(height: 16),
+                
+                // Parent Category Selection
+                DropdownButtonFormField<String>(
+                  value: _parentId,
+                  decoration: const InputDecoration(labelText: 'Üst Kategori (Opsiyonel)', isDense: true, border: OutlineInputBorder()),
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('Yok (Ana Kategori)')),
+                    ...widget.allCategories
+                       .where((c) => c.id != widget.category?.id) // Prevent self-parenting
+                       .map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))),
+                  ],
+                  onChanged: (v) => setState(() => _parentId = v),
                 ),
 
                 const SizedBox(height: 24),

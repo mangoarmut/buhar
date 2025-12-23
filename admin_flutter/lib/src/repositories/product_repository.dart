@@ -144,8 +144,42 @@ class ProductRepository {
 
   /// Update product
   Future<void> update(String id, Map<String, dynamic> data) async {
+    // 1. Extract category_ids if present
+    List<String>? categoryIds;
+    if (data.containsKey('category_ids')) {
+      categoryIds = (data['category_ids'] as List?)?.map((e) => e.toString()).toList();
+      data.remove('category_ids'); // Remove from main payload
+    }
+
     data['updated_at'] = DateTime.now().toIso8601String();
+    
+    // 2. Update Product
     await _client.from('products').update(data).eq('id', id);
+
+    // 3. Sync Categories if changed
+    if (categoryIds != null) {
+      // Simplest Strategy: Delete All & Re-Insert (Transaction ideal but this works)
+      await _client.from('product_categories').delete().eq('product_id', id);
+      
+      if (categoryIds.isNotEmpty) {
+        final pivotData = categoryIds.map((catId) => {
+          'product_id': id,
+          'category_id': catId,
+        }).toList();
+        
+        await _client.from('product_categories').insert(pivotData);
+        
+        // Also update the legacy category_id for backwards compatibility (Set to first one)
+        await _client.from('products').update({
+          'category_id': categoryIds.first 
+        }).eq('id', id);
+      } else {
+        // If empty, clear legacy too
+        await _client.from('products').update({
+          'category_id': null
+        }).eq('id', id);
+      }
+    }
   }
 
   /// Update stock
@@ -183,13 +217,39 @@ class ProductRepository {
 
   /// Create new product
   Future<Product> create(Map<String, dynamic> data) async {
+    // 1. Extract category_ids
+    List<String>? categoryIds;
+    if (data.containsKey('category_ids')) {
+      categoryIds = (data['category_ids'] as List?)?.map((e) => e.toString()).toList();
+      data.remove('category_ids');
+    }
+    
+    // Set legacy category_id from first item if present and not set
+    if (categoryIds != null && categoryIds.isNotEmpty && !data.containsKey('category_id')) {
+      data['category_id'] = categoryIds.first;
+    }
+
+    // 2. Insert Product
     final response = await _client
         .from('products')
         .insert(data)
         .select()
         .single();
     
-    return Product.fromJson(response);
+    final newProduct = Product.fromJson(response);
+    final newId = newProduct.id;
+
+    // 3. Insert Categories
+    if (categoryIds != null && categoryIds.isNotEmpty) {
+      final pivotData = categoryIds.map((catId) => {
+        'product_id': newId,
+        'category_id': catId,
+      }).toList();
+      
+      await _client.from('product_categories').insert(pivotData);
+    }
+    
+    return newProduct;
   }
 
   // Variant Methods

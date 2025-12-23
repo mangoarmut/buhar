@@ -39,7 +39,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   late TextEditingController _seoDescController;
   
   String? _selectedBrandId;
-  String? _selectedCategoryId;
+  String? _selectedCategoryId; // Legacy (only for init check if needed)
+  List<String> _selectedCategoryIds = []; // Multi-Select Support
   String? _imageUrl;
   bool _isActive = true;
   bool _isFeatured = false;
@@ -83,6 +84,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     
     _selectedBrandId = p?.brandId;
     _selectedCategoryId = p?.categoryId;
+    _selectedCategoryIds = List.from(p?.categoryIds ?? []);
+    
+    // Fallback: If categoryIds empty but categoryId exists (legacy data), add it
+    if (_selectedCategoryIds.isEmpty && p?.categoryId != null) {
+      _selectedCategoryIds.add(p!.categoryId!);
+    }
     _imageUrl = p?.imageUrl;
     _galleryUrls = List.from(p?.galleryUrls ?? []);
     _variants = List.from(p?.variants ?? []);
@@ -160,7 +167,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         'compare_price': double.tryParse(_comparePriceController.text),
         'stock_quantity': int.tryParse(_stockController.text) ?? 0,
         'brand_id': _selectedBrandId,
-        'category_id': _selectedCategoryId,
+        'category_id': _selectedCategoryIds.isNotEmpty ? _selectedCategoryIds.first : null, // Legacy Fallback
+        'category_ids': _selectedCategoryIds, // New Multi-Category payload
         'image_url': _imageUrl,
         'gallery_urls': _galleryUrls,
         'is_active': _isActive,
@@ -256,6 +264,57 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         setState(() => _isUploadingGallery = false);
       }
     }
+  }
+
+  Future<void> _showCategorySelectionDialog() async {
+    await showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setStateDialog) {
+            return AlertDialog(
+              title: const Text('Kategorileri Seç'),
+              content: Container(
+                width: double.maxFinite,
+                constraints: const BoxConstraints(maxHeight: 400),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: _categories.length,
+                  itemBuilder: (context, index) {
+                    final cat = _categories[index];
+                    final isSelected = _selectedCategoryIds.contains(cat.id);
+                    return CheckboxListTile(
+                      title: Text(cat.name),
+                      value: isSelected,
+                      onChanged: (bool? value) {
+                        setStateDialog(() {
+                          if (value == true) {
+                            if (!_selectedCategoryIds.contains(cat.id)) {
+                               _selectedCategoryIds.add(cat.id);
+                            }
+                          } else {
+                            _selectedCategoryIds.remove(cat.id);
+                          }
+                        });
+                      },
+                    );
+                  },
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                  }, 
+                  child: const Text('Tamam')
+                ),
+              ],
+            );
+          }
+        );
+      },
+    );
+    if (mounted) setState(() {}); 
   }
 
   @override
@@ -835,11 +894,40 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         _buildSectionCard(
           title: 'Organizasyon',
           children: [
-            DropdownButtonFormField<String>(
-              value: _selectedCategoryId,
-              decoration: _inputDecoration('Kategori'),
-              items: _categories.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))).toList(),
-              onChanged: (v) => setState(() => _selectedCategoryId = v),
+            // Multi-Category Selector
+            const Text('Kategoriler', style: TextStyle(fontSize: 14, color: Colors.grey)),
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.grey),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  ..._selectedCategoryIds.map((id) {
+                    final cat = _categories.firstWhere((c) => c.id == id, orElse: () => Category(id: id, name: 'Bilinmeyen', slug: ''));
+                    return Chip(
+                      label: Text(cat.name, style: const TextStyle(fontSize: 12)),
+                      deleteIcon: const Icon(LucideIcons.x, size: 14),
+                      onDeleted: () => setState(() => _selectedCategoryIds.remove(id)),
+                      backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+                      side: BorderSide.none,
+                    );
+                  }),
+                  ActionChip(
+                    avatar: const Icon(LucideIcons.plus, size: 14),
+                    label: const Text('Ekle'),
+                    onPressed: _showCategorySelectionDialog,
+                    backgroundColor: Colors.grey[100],
+                    side: BorderSide.none,
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(

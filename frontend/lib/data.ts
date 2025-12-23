@@ -32,6 +32,7 @@ export interface Category {
   description: string
   image: string
   productCount: number
+  parentId?: string | null
 }
 
 export interface CartItem extends Product {

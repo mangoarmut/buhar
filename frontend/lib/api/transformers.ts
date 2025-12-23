@@ -46,6 +46,7 @@ export function transformCategory(dbCategory: DbCategory, productCount?: number)
         description: dbCategory.description || "",
         image: dbCategory.image_url || "/placeholder-category.jpg",
         productCount: productCount || 0,
+        parentId: dbCategory.parent_id,
     }
 }
 

@@ -13,7 +13,8 @@ class Product {
   final int stockQuantity;
   final String stockStatus;
   final int lowStockThreshold;
-  final String? categoryId;
+  final String? categoryId; // Legacy single category (Primary)
+  final List<String> categoryIds; // New Multi-Category support
   final String? brandId;
   final String? imageUrl;
   final List<String>? galleryUrls;
@@ -43,6 +44,7 @@ class Product {
     this.stockStatus = 'in_stock',
     this.lowStockThreshold = 5,
     this.categoryId,
+    this.categoryIds = const [],
     this.brandId,
     this.imageUrl,
     this.galleryUrls,
@@ -60,6 +62,13 @@ class Product {
   });
 
   factory Product.fromJson(Map<String, dynamic> json) {
+    // Handle category_ids if returned by DB view or joined query
+    // If not present, fallback to empty list or single category_id
+    List<String> validCategoryIds = [];
+    if (json['category_ids'] != null) {
+      validCategoryIds = List<String>.from(json['category_ids']);
+    }
+
     return Product(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -74,6 +83,7 @@ class Product {
       stockStatus: json['stock_status'] as String? ?? 'in_stock',
       lowStockThreshold: json['low_stock_threshold'] as int? ?? 5,
       categoryId: json['category_id'] as String?,
+      categoryIds: validCategoryIds,
       brandId: json['brand_id'] as String?,
       imageUrl: json['image_url'] as String?,
       galleryUrls: json['gallery_urls'] != null 
@@ -110,6 +120,9 @@ class Product {
       'stock_status': stockStatus,
       'low_stock_threshold': lowStockThreshold,
       'category_id': categoryId,
+      // Note: category_ids is not a column in products table usually, 
+      // it should be handled via separate insert to product_categories table.
+      // But we keep it in model for internal state.
       'brand_id': brandId,
       'image_url': imageUrl,
       'gallery_urls': galleryUrls,

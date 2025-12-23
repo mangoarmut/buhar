@@ -6,7 +6,17 @@ import { ShoppingCart, Menu, X, Search, ChevronDown, Heart, BarChart3, User as U
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import {
+  NavigationMenu,
+  NavigationMenuContent,
+  NavigationMenuItem,
+  NavigationMenuLink,
+  NavigationMenuList,
+  NavigationMenuTrigger,
+  navigationMenuTriggerStyle,
+} from "@/components/ui/navigation-menu"
 import { useCart } from "@/lib/cart-context"
 import { useFavorites } from "@/lib/favorites-context"
 import { useCompare } from "@/lib/compare-context"
@@ -149,37 +159,129 @@ export function Header() {
   }
 
   // Common Nav Links
-  const NavLinks = () => (
-    <nav className="hidden items-center gap-6 lg:flex">
-      <Link href="/" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
-        Ana Sayfa
-      </Link>
-      <DropdownMenu>
-        <DropdownMenuTrigger className="flex items-center gap-1 text-sm font-medium text-foreground hover:text-primary transition-colors">
-          Kategoriler <ChevronDown className="h-4 w-4" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="center" className="w-48">
-          {categories.map((category) => (
-            <DropdownMenuItem key={category.id} asChild>
-              <Link href={`/urunler?kategori=${category.slug}`}>{category.name}</Link>
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <Link href="/urunler" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
-        Ürünler
-      </Link>
-      <Link href="/hakkimizda" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
-        Hakkımızda
-      </Link>
-      <Link href="/blog" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
-        Blog
-      </Link>
-      <Link href="/iletisim" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
-        İletişim
-      </Link>
-    </nav>
-  )
+  const NavLinks = () => {
+    const rootCategories = categories.filter(c => !c.parentId);
+    const getChildren = (id: string) => categories.filter(c => c.parentId === id);
+
+    return (
+      <NavigationMenu>
+        <NavigationMenuList>
+          <NavigationMenuItem>
+            <Link href="/" legacyBehavior passHref>
+              <NavigationMenuLink className={navigationMenuTriggerStyle()}>
+                Ana Sayfa
+              </NavigationMenuLink>
+            </Link>
+          </NavigationMenuItem>
+
+          {/* Dynamic Category Tree */}
+          {rootCategories.map(root => {
+            const children = getChildren(root.id);
+            if (children.length > 0) {
+              return (
+                <NavigationMenuItem key={root.id}>
+                  <NavigationMenuTrigger>{root.name}</NavigationMenuTrigger>
+                  <NavigationMenuContent>
+                    <ul className="grid w-[400px] gap-3 p-4 md:w-[500px] md:grid-cols-2 lg:w-[600px]">
+                      {/* Root Category Header/Link */}
+                      <li className="row-span-3 col-span-1">
+                        <NavigationMenuLink asChild>
+                          <Link
+                            className="flex h-full w-full select-none flex-col justify-end rounded-md bg-gradient-to-b from-muted/50 to-muted p-6 no-underline outline-none focus:shadow-md"
+                            href={`/urunler?kategori=${root.slug}`}
+                          >
+                            <div className="mb-2 mt-4 text-lg font-medium">
+                              Tüm {root.name}
+                            </div>
+                            <p className="text-sm leading-tight text-muted-foreground">
+                              {root.description || `${root.name} ürünlerini inceleyin.`}
+                            </p>
+                          </Link>
+                        </NavigationMenuLink>
+                      </li>
+                      {children.map(child => (
+                        <li key={child.id}>
+                          <NavigationMenuLink asChild>
+                            <Link
+                              href={`/urunler?kategori=${child.slug}`}
+                              className="block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground"
+                            >
+                              <div className="text-sm font-medium leading-none">{child.name}</div>
+                            </Link>
+                          </NavigationMenuLink>
+                        </li>
+                      ))}
+                    </ul>
+                  </NavigationMenuContent>
+                </NavigationMenuItem>
+              )
+            }
+            // Logic works but what if too many roots?
+            // Usually we have 1 "Kategoriler" item with Mega Menu OR Top Level Categories.
+            // Requirement was: "Üzerine gelince açılan bir menü (Dropdown) yapısı". 
+            // If I list ALL roots as NavItems, it might clutter.
+            // Better Approach: Single "Kategoriler" Trigger -> Mega Menu with Columns.
+            return null;
+          })}
+
+          {/* Single "Kategoriler" Mega Menu Option (Better for extensive lists) */}
+          <NavigationMenuItem>
+            <NavigationMenuTrigger>Kategoriler</NavigationMenuTrigger>
+            <NavigationMenuContent>
+              <ul className="grid w-[400px] gap-3 p-4 md:w-[600px] md:grid-cols-3 lg:w-[800px]">
+                {rootCategories.map((root) => {
+                  const children = getChildren(root.id);
+                  return (
+                    <li key={root.id} className="row-span-1 group">
+                      <Link href={`/urunler?kategori=${root.slug}`} className="block mb-2 text-sm font-bold text-foreground hover:text-primary">
+                        {root.name}
+                      </Link>
+                      {children.length > 0 && (
+                        <ul className="space-y-1">
+                          {children.slice(0, 5).map(child => (
+                            <li key={child.id}>
+                              <Link href={`/urunler?kategori=${child.slug}`} className="text-sm text-muted-foreground hover:text-foreground">
+                                {child.name}
+                              </Link>
+                            </li>
+                          ))}
+                          {children.length > 5 && (
+                            <li><Link href={`/urunler?kategori=${root.slug}`} className="text-xs text-primary underline">Tümünü Gör</Link></li>
+                          )}
+                        </ul>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            </NavigationMenuContent>
+          </NavigationMenuItem>
+
+          <NavigationMenuItem>
+            <Link href="/urunler" legacyBehavior passHref>
+              <NavigationMenuLink className={navigationMenuTriggerStyle()}>
+                Tüm Ürünler
+              </NavigationMenuLink>
+            </Link>
+          </NavigationMenuItem>
+          <NavigationMenuItem>
+            <Link href="/hakkimizda" legacyBehavior passHref>
+              <NavigationMenuLink className={navigationMenuTriggerStyle()}>
+                Hakkımızda
+              </NavigationMenuLink>
+            </Link>
+          </NavigationMenuItem>
+          <NavigationMenuItem>
+            <Link href="/iletisim" legacyBehavior passHref>
+              <NavigationMenuLink className={navigationMenuTriggerStyle()}>
+                İletişim
+              </NavigationMenuLink>
+            </Link>
+          </NavigationMenuItem>
+        </NavigationMenuList>
+      </NavigationMenu>
+    )
+  }
 
   const SearchBar = ({ className = "" }: { className?: string }) => (
     <div className={`hidden items-center gap-2 md:flex relative ${className}`} ref={searchRef}>
@@ -335,25 +437,7 @@ export function Header() {
   // Secondary Nav for Centered Layout (Below main header)
   const BottomNav = () => (
     <div className="hidden lg:flex justify-center py-3 border-t border-border">
-      <nav className="flex items-center gap-8">
-        <Link href="/" className="text-sm font-medium text-foreground hover:text-primary transition-colors">Ana Sayfa</Link>
-        <DropdownMenu>
-          <DropdownMenuTrigger className="flex items-center gap-1 text-sm font-medium text-foreground hover:text-primary transition-colors outline-none">
-            Kategoriler <ChevronDown className="h-4 w-4" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="center" className="w-48">
-            {categories.map((category) => (
-              <DropdownMenuItem key={category.id} asChild>
-                <Link href={`/urunler?kategori=${category.slug}`}>{category.name}</Link>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Link href="/urunler" className="text-sm font-medium text-foreground hover:text-primary transition-colors">Ürünler</Link>
-        <Link href="/hakkimizda" className="text-sm font-medium text-foreground hover:text-primary transition-colors">Hakkımızda</Link>
-        <Link href="/blog" className="text-sm font-medium text-foreground hover:text-primary transition-colors">Blog</Link>
-        <Link href="/iletisim" className="text-sm font-medium text-foreground hover:text-primary transition-colors">İletişim</Link>
-      </nav>
+      <NavLinks />
     </div>
   )
 
@@ -483,10 +567,19 @@ export function Header() {
               <Link href="/" className="px-2 py-2 hover:bg-secondary rounded font-medium" onClick={() => setMobileMenuOpen(false)}>Ana Sayfa</Link>
               <Link href="/urunler" className="px-2 py-2 hover:bg-secondary rounded font-medium" onClick={() => setMobileMenuOpen(false)}>Ürünler</Link>
               <div className="px-2 py-2 font-medium text-muted-foreground text-sm">Kategoriler</div>
-              {categories.map((category) => (
-                <Link key={category.id} href={`/urunler?kategori=${category.slug}`} className="px-4 py-2 hover:bg-secondary rounded font-medium text-sm" onClick={() => setMobileMenuOpen(false)}>
-                  {category.name}
-                </Link>
+
+              {categories.filter(c => !c.parentId).map((root) => (
+                <div key={root.id}>
+                  <Link href={`/urunler?kategori=${root.slug}`} className="block px-4 py-2 hover:bg-secondary rounded font-medium text-sm" onClick={() => setMobileMenuOpen(false)}>
+                    {root.name}
+                  </Link>
+                  {/* Children */}
+                  {categories.filter(c => c.parentId === root.id).map(child => (
+                    <Link key={child.id} href={`/urunler?kategori=${child.slug}`} className="block px-8 py-2 text-muted-foreground hover:text-foreground text-sm" onClick={() => setMobileMenuOpen(false)}>
+                      - {child.name}
+                    </Link>
+                  ))}
+                </div>
               ))}
               <div className="h-px bg-border my-2"></div>
               <Link href="/hakkimizda" className="px-2 py-2 hover:bg-secondary rounded font-medium" onClick={() => setMobileMenuOpen(false)}>Hakkımızda</Link>

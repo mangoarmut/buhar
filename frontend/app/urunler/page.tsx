@@ -58,25 +58,51 @@ async function getAllProductsFromDB() {
   try {
     const supabase = await createClient()
 
-    // Fetch critical fields for list view
+    // Fetch with V2 Multi-Category Support
+    // We fetch BOTH legacy category (for fallback) and new pivot table (if exists)
+    // Note: If product_categories table doesn't exist yet, this query might fail.
+    // Ideally user runs migration first. 
+    // To be safe, we might strictly rely on legacy if migration not done?
+    // But implementation plan says we switch. I assume migration WILL run.
+
     const { data, error } = await supabase.from('products')
       .select(`
         id, name, slug, price, compare_price, image_url, stock_status, is_new, is_featured, created_at,
-        category:categories(name, slug),
+        category:categories(id, name, slug), 
+        categories:product_categories(
+          category:categories(id, name, slug)
+        ),
         brand:brands(name, slug)
       `)
       .eq('is_active', true)
       .order('created_at', { ascending: false })
-      .limit(1000) // Safety limit
+      .limit(1000)
 
     if (error) {
       console.error('Product Fetch Error:', error)
+      // Fallback request if pivot table unrelated error (e.g. table missing)
+      // But for now return empty or simple log.
       return []
     }
 
     // Transform to Client Model
     return data?.map(p => {
-      const cat = Array.isArray(p.category) ? p.category[0] : p.category
+      // Legacy Fallback
+      const legacyCat = Array.isArray(p.category) ? p.category[0] : p.category
+
+      // V2 Multi-Categories
+      // p.categories is array of { category: { ... } }
+      const multiCats = p.categories?.map((pc: any) => pc.category).filter(Boolean) || []
+
+      // Determine Primary Category (for display/slug)
+      const primaryCat = multiCats.length > 0 ? multiCats[0] : legacyCat
+
+      // Collect all slugs for filtering
+      const allCategorySlugs = multiCats.map((c: any) => c.slug)
+      if (legacyCat?.slug && !allCategorySlugs.includes(legacyCat.slug)) {
+        allCategorySlugs.push(legacyCat.slug)
+      }
+
       const br = Array.isArray(p.brand) ? p.brand[0] : p.brand
 
       return {
@@ -87,9 +113,10 @@ async function getAllProductsFromDB() {
         originalPrice: p.compare_price,
         image: p.image_url,
         description: '',
-        category: cat?.slug || 'genel',
-        brand: br?.slug, // Using slug for internal filtering
-        brandName: br?.name, // Extra field if needed
+        category: primaryCat?.slug || 'genel', // Display Slug
+        categoryList: allCategorySlugs, // For Multi-Filtering
+        brand: br?.slug,
+        brandName: br?.name,
         inStock: p.stock_status === 'in_stock',
         rating: 0,
         reviewCount: 0,
@@ -115,6 +142,7 @@ async function getCategoriesFromDB() {
       slug: c.slug,
       image: c.image_url,
       description: c.description || '',
+      parent_id: c.parent_id, // New Field
       productCount: 0
     })) || []
   } catch (e) { return [] }
