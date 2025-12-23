@@ -1,6 +1,7 @@
 import { Metadata, ResolvingMetadata } from 'next'
 import { createClient } from "@/lib/supabase/server"
 import ProductListClient from "@/components/product-list-client"
+import { headers } from 'next/headers'
 
 // Helper to fetch Category for SEO
 async function getCategory(slug: string) {
@@ -31,7 +32,6 @@ export async function generateMetadata(
   if (kategori && kategori !== 'all') {
     const cat = await getCategory(kategori)
     if (cat) {
-      // Use SEO Title if available, else Pattern
       title = cat.seo_title || `${cat.name} Modelleri ve Fiyatları`
       description = cat.seo_description || `${cat.name} çeşitleri en uygun fiyatlarla HLW Likit'te.`
       if (cat.image) image = cat.image
@@ -53,66 +53,29 @@ export async function generateMetadata(
   }
 }
 
-// Helper to safely get domain
-import { headers } from 'next/headers'
-
-// Safe Direct DB Query for Products
-async function getProductsFromDB(searchParams: any) {
+// Safe Direct DB Query for Products - FETCH ALL active products for Client Side Filtering
+async function getAllProductsFromDB() {
   try {
     const supabase = await createClient()
-    const { kategori, marka, q, sort, min_price, max_price, page = '1', per_page = '12' } = searchParams
 
-    // Base Query
-    let query = supabase.from('products').select(`
-      id, name, slug, price, compare_price, image_url, stock_status, is_new, is_featured, created_at,
-      category:categories(name, slug),
-      brand:brands(name, slug)
-    `, { count: 'exact' })
-
-    // Filters
-    if (kategori && kategori !== 'all') {
-      const { data: cat } = await supabase.from('categories').select('id').eq('slug', kategori).single()
-      if (cat) query = query.eq('category_id', cat.id)
-    }
-
-    if (marka) {
-      const { data: br } = await supabase.from('brands').select('id').eq('slug', marka).single()
-      if (br) query = query.eq('brand_id', br.id)
-    }
-
-    if (q) {
-      query = query.or(`name.ilike.%${q}%,short_description.ilike.%${q}%`)
-    }
-
-    // Price
-    if (min_price) query = query.gte('price', min_price)
-    if (max_price) query = query.lte('price', max_price)
-
-    // Sort
-    if (sort === 'price-asc') query = query.order('price', { ascending: true })
-    else if (sort === 'price-desc') query = query.order('price', { ascending: false })
-    else if (sort === 'name-asc') query = query.order('name', { ascending: true })
-    else query = query.order('created_at', { ascending: false }) // default newest
-
-    // Pagination
-    const pageNum = parseInt(page) || 1
-    const limit = parseInt(per_page) || 12
-    const from = (pageNum - 1) * limit
-    const to = from + limit - 1
-
-    query = query.range(from, to)
-
-    const { data, count, error } = await query
+    // Fetch critical fields for list view
+    const { data, error } = await supabase.from('products')
+      .select(`
+        id, name, slug, price, compare_price, image_url, stock_status, is_new, is_featured, created_at,
+        category:categories(name, slug),
+        brand:brands(name, slug)
+      `)
+      .eq('is_active', true)
+      .order('created_at', { ascending: false })
+      .limit(1000) // Safety limit
 
     if (error) {
       console.error('Product Fetch Error:', error)
-      return { products: [], hasMore: false, total: 0 }
+      return []
     }
 
     // Transform to Client Model
-    // Transform to Client Model
-    const products = data?.map(p => {
-      // Supabase join returns array or object depending on relation, ensure safe access
+    return data?.map(p => {
       const cat = Array.isArray(p.category) ? p.category[0] : p.category
       const br = Array.isArray(p.brand) ? p.brand[0] : p.brand
 
@@ -123,25 +86,22 @@ async function getProductsFromDB(searchParams: any) {
         price: p.price,
         originalPrice: p.compare_price,
         image: p.image_url,
-        description: '', // Required by Product interface
+        description: '',
         category: cat?.slug || 'genel',
-        brand: br ? { name: br.name, slug: br.slug } : undefined, // Provide brand object or name as needed, ListClient might usually just need display 
+        brand: br?.slug, // Using slug for internal filtering
+        brandName: br?.name, // Extra field if needed
         inStock: p.stock_status === 'in_stock',
         rating: 0,
         reviewCount: 0,
         isNew: p.is_new,
-        isBestSeller: p.is_featured
+        isBestSeller: p.is_featured,
+        createdAt: p.created_at
       }
     }) || []
 
-    return {
-      products,
-      hasMore: (count || 0) > (from + products.length),
-      total: count || 0
-    }
   } catch (e) {
     console.error('Critical Fetch Error:', e)
-    return { products: [], hasMore: false, total: 0 }
+    return []
   }
 }
 
@@ -176,19 +136,16 @@ async function getBrandsFromDB() {
 }
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
-  const resolvedSearchParams = await searchParams
-
-  // Parallel Fetch
-  const [data, categories, brands] = await Promise.all([
-    getProductsFromDB(resolvedSearchParams),
+  // Parallel Fetch - Get ALL data
+  const [products, categories, brands] = await Promise.all([
+    getAllProductsFromDB(),
     getCategoriesFromDB(),
     getBrandsFromDB()
   ])
 
   return (
     <ProductListClient
-      initialProducts={data.products}
-      initialHasMore={data.hasMore}
+      allProducts={products as any[]}
       initialCategories={categories}
       initialBrands={brands}
     />

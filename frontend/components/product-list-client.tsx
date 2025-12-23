@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback, Suspense } from "react"
+import { useState, useEffect, useCallback, useMemo } from "react"
 import { useSearchParams, useRouter, usePathname } from "next/navigation"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
@@ -16,47 +16,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox"
 import { Search, SlidersHorizontal, X, Loader2 } from "lucide-react"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import Fuse from "fuse.js"
 
-// Build API URL with filters
-function buildApiUrl(params: {
-    page?: number
-    kategori?: string
-    q?: string
-    min?: number
-    max?: number
-    stok?: boolean
-    sirala?: string
-    marka?: string
-}): string {
-    const searchParams = new URLSearchParams()
-    searchParams.set('page', String(params.page || 1))
-    searchParams.set('per_page', '12')
-
-    if (params.kategori && params.kategori !== 'all') {
-        searchParams.set('kategori', params.kategori)
-    }
-    if (params.marka) {
-        searchParams.set('marka', params.marka)
-    }
-    if (params.q) {
-        searchParams.set('q', params.q)
-    }
-    if (params.min && params.min > 0) {
-        searchParams.set('min', String(params.min))
-    }
-    if (params.max && params.max < 5000) {
-        searchParams.set('max', String(params.max))
-    }
-    if (params.stok) {
-        searchParams.set('stok', '1')
-    }
-    if (params.sirala && params.sirala !== 'default') {
-        searchParams.set('sirala', params.sirala)
-    }
-
-    return `/api/products?${searchParams.toString()}`
-}
-
+// Client Data Fetching Helpers (Fallback if initial Props missing)
 async function fetchCategoriesFromAPI(): Promise<Category[]> {
     try {
         const res = await fetch('/api/categories')
@@ -80,17 +42,16 @@ async function fetchBrandsFromAPI(): Promise<Brand[]> {
 }
 
 interface ProductListClientProps {
-    initialProducts: Product[]
+    allProducts: Product[] // Full dataset from Server
     initialCategories: Category[]
     initialBrands: Brand[]
-    initialHasMore: boolean
+    // initialHasMore not needed for full client side pagination
 }
 
 export default function ProductListClient({
-    initialProducts,
-    initialCategories,
-    initialBrands,
-    initialHasMore
+    allProducts = [],
+    initialCategories = [],
+    initialBrands = []
 }: ProductListClientProps) {
     const searchParams = useSearchParams()
     const router = useRouter()
@@ -101,38 +62,122 @@ export default function ProductListClient({
     const markaParam = searchParams.get("marka") || null
     const qParam = searchParams.get("q") || ""
     const minParam = parseInt(searchParams.get("min") || "0")
-    const maxParam = parseInt(searchParams.get("max") || "5000")
+    const maxParam = parseInt(searchParams.get("max") || "10000") // Increased default max
     const stokParam = searchParams.get("stok") === "1"
     const siralaParam = searchParams.get("sirala") || "default"
     const pageParam = parseInt(searchParams.get("page") || "1")
 
-    const [products, setProducts] = useState<Product[]>(initialProducts)
     const [categories, setCategories] = useState<Category[]>(initialCategories)
     const [brands, setBrands] = useState<Brand[]>(initialBrands)
-    const [loading, setLoading] = useState(false) // Initially false as we have data
-    const [loadingMore, setLoadingMore] = useState(false)
-    const [hasMore, setHasMore] = useState(initialHasMore)
 
-    // Local state for inputs (before submitting)
+    // Local state for inputs (synced with URL via useEffect)
     const [searchQuery, setSearchQuery] = useState(qParam)
     const [priceMin, setPriceMin] = useState(minParam)
     const [priceMax, setPriceMax] = useState(maxParam)
 
     const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null)
 
+    // Initialize Fuse
+    // Memoize Fuse instance
+    const fuse = useMemo(() => new Fuse(allProducts, {
+        keys: ['name', 'category', 'brand', 'brandName'], // 'brand' is slug, 'brandName' is display
+        threshold: 0.3,
+        includeScore: true
+    }), [allProducts])
+
+    // --- CLIENT SIDE FILTERING LOGIC ---
+    const filteredProducts = useMemo(() => {
+        let result = allProducts
+
+        // 1. Text Search (Fuse)
+        if (qParam) {
+            const fuseResult = fuse.search(qParam)
+            result = fuseResult.map(r => r.item)
+        }
+
+        // 2. Category Filter
+        if (kategoriParam && kategoriParam !== 'all') {
+            result = result.filter(p => {
+                // p.category is slug string
+                return typeof p.category === 'string'
+                    ? p.category === kategoriParam
+                    : (p.category as any)?.slug === kategoriParam
+            })
+        }
+
+        // 3. Brand Filter
+        if (markaParam) {
+            result = result.filter(p => {
+                // p.brand is slug string (from our page.tsx map)
+                return (p.brand as any) === markaParam || (p as any).brandName === markaParam
+            })
+        }
+
+        // 4. Price Filter
+        if (minParam > 0) {
+            result = result.filter(p => p.price >= minParam)
+        }
+        if (maxParam < 10000) {
+            result = result.filter(p => p.price <= maxParam)
+        }
+
+        // 5. Stock Filter
+        if (stokParam) {
+            result = result.filter(p => p.inStock)
+        }
+
+        // 6. Sorting
+        // Create a copy to sort
+        result = [...result]
+        if (siralaParam === 'price-asc') {
+            result.sort((a, b) => a.price - b.price)
+        } else if (siralaParam === 'price-desc') {
+            result.sort((a, b) => b.price - a.price)
+        } else if (siralaParam === 'name-asc') {
+            result.sort((a, b) => a.name.localeCompare(b.name))
+        } else if (siralaParam === 'newest') {
+            // Assuming isNew or created_at logic. 
+            // If we have createdAt in product:
+            result.sort((a, b) => {
+                const dateA = new Date((a as any).createdAt || 0).getTime()
+                const dateB = new Date((b as any).createdAt || 0).getTime()
+                return dateB - dateA
+            })
+        }
+
+        return result
+    }, [allProducts, fuse, qParam, kategoriParam, markaParam, minParam, maxParam, stokParam, siralaParam])
+
+
+    // --- CLIENT SIDE PAGINATION ---
+    const ITEMS_PER_PAGE = 12
+    const totalPages = Math.ceil(filteredProducts.length / ITEMS_PER_PAGE)
+
+    // Ensure current page is valid
+    const currentPage = Math.min(Math.max(1, pageParam), Math.max(1, totalPages))
+
+    // Slice data for current page visualization
+    // However, the existing UI uses "Load More" style.
+    // For Load More with Client Data, we just slice from 0 to CurrentPage * Limit
+    const visibleProducts = useMemo(() => {
+        return filteredProducts.slice(0, currentPage * ITEMS_PER_PAGE)
+    }, [filteredProducts, currentPage])
+
+    const hasMore = visibleProducts.length < filteredProducts.length
+
+
     // Update URL with new params
     const updateURL = useCallback((updates: Record<string, string | null>) => {
         const params = new URLSearchParams(searchParams.toString())
 
         Object.entries(updates).forEach(([key, value]) => {
-            if (value && value !== 'all' && value !== '0' && value !== '5000' && value !== 'default') {
+            if (value && value !== 'all' && value !== '0' && value !== '10000' && value !== 'default') {
                 params.set(key, value)
             } else {
                 params.delete(key)
             }
         })
 
-        // Reset page when filters change
         if (!updates.page) {
             params.delete('page')
         }
@@ -140,105 +185,42 @@ export default function ProductListClient({
         router.push(`${pathname}?${params.toString()}`, { scroll: false })
     }, [searchParams, pathname, router])
 
-    // Fetch products when URL params change - BUT SKIP INITIAL if props provided
-    // We need to track if it's the first render or a subsequent change
-    const [isFirstRender, setIsFirstRender] = useState(true)
 
+    // Sync Input State
     useEffect(() => {
-        if (isFirstRender) {
-            setIsFirstRender(false)
-            // Since we pass initial data base on URL, we might not need to fetch immediately.
-            // However, if the user navigated client-side, the props might be stale if we don't update key.
-            // But Next.js re-renders server component on navigation? No, mostly soft nav.
-            // Wait, if we use <Link>, Next.js does soft navigation. The props from Server Component WON'T update unless we use `router.refresh()` or similar.
-            // Actually standard Next.js App Router behavior: changing SearchParams DOES trigger Server Component re-render if `page.tsx` depends on `searchParams`.
-            // So new props WILL come in.
-            // So we should sync state with props when props change!
-            return
-        }
+        setSearchQuery(qParam)
+        setPriceMin(minParam)
+        setPriceMax(maxParam)
+    }, [qParam, minParam, maxParam])
 
-        // Fallback: If we assume Server Component updates props, then we just need to update state from props.
-        // BUT, doing full roundtrip to server for every filter change (checkbox) is slow.
-        // Hybrid approach: Client-side fetch for filters, Server-side for initial load.
-
-        // Let's stick to client-side fetching for interactions effectively, 
-        // BUT we need to avoid double fetching on mount.
-
-        async function loadProducts() {
-            setLoading(true)
-            try {
-                const url = buildApiUrl({
-                    page: pageParam,
-                    kategori: kategoriParam,
-                    marka: markaParam || undefined,
-                    q: qParam,
-                    min: minParam,
-                    max: maxParam,
-                    stok: stokParam,
-                    sirala: siralaParam
-                })
-
-                const res = await fetch(url)
-                const data = await res.json()
-
-                if (pageParam === 1) {
-                    setProducts(data.products)
-                } else {
-                    setProducts(prev => [...prev, ...data.products])
-                }
-                setHasMore(data.hasMore)
-            } catch (error) {
-                console.error('Error loading products:', error)
-            }
-            setLoading(false)
-        }
-
-        loadProducts()
-    }, [kategoriParam, markaParam, qParam, minParam, maxParam, stokParam, siralaParam, pageParam])
-
-    // React to prop updates (Deep comparison or simple check?)
-    // If the parent Server Component re-renders with new initialProducts (e.g. strict navigation), we should respect it.
-    // But our client-side effect handles the updates. 
-    // We just need to ensure `initialProducts` is used correctly on hydration.
-    // We did `useState(initialProducts)`. 
-
-    // Fetch categories/brands if empty
+    // Load Fallback Data if needed
     useEffect(() => {
         if (categories.length === 0) fetchCategoriesFromAPI().then(setCategories)
         if (brands.length === 0) fetchBrandsFromAPI().then(setBrands)
     }, [])
 
-    // Sync local search state with URL
-    useEffect(() => {
-        setSearchQuery(qParam)
-    }, [qParam])
-
-    // Handle search submit
+    // Event Handlers
     const handleSearch = () => {
         updateURL({ q: searchQuery || null, page: null })
     }
 
-    // Handle search on Enter
     const handleSearchKeyDown = (e: React.KeyboardEvent) => {
-        if (e.key === 'Enter') {
-            handleSearch()
-        }
+        if (e.key === 'Enter') handleSearch()
     }
 
-    // Load more products
     const loadMoreProducts = () => {
-        const nextPage = pageParam + 1
+        const nextPage = (pageParam || 1) + 1
         updateURL({ page: String(nextPage) })
     }
 
-    // Check if any filters are active
-    const hasActiveFilters = kategoriParam !== 'all' || markaParam || qParam || minParam > 0 || maxParam < 5000 || stokParam
+    const hasActiveFilters = kategoriParam !== 'all' || markaParam || qParam || minParam > 0 || maxParam < 10000 || stokParam
 
     const FilterContent = () => (
         <div className="space-y-6">
+            {/* Category Filter */}
             <div>
                 <Label className="text-foreground font-semibold mb-3 block">Kategori</Label>
-                <div className="space-y-2">
+                <div className="space-y-2 max-h-60 overflow-y-auto">
                     <div className="flex items-center gap-2">
                         <Checkbox
                             id="all"
@@ -257,16 +239,17 @@ export default function ProductListClient({
                                 onCheckedChange={() => updateURL({ kategori: category.slug, page: null })}
                             />
                             <label htmlFor={category.slug} className="text-sm text-foreground cursor-pointer">
-                                {category.name} ({category.productCount})
+                                {category.name}
                             </label>
                         </div>
                     ))}
                 </div>
             </div>
 
+            {/* Brand Filter */}
             <div>
                 <Label className="text-foreground font-semibold mb-3 block">Marka</Label>
-                <div className="space-y-2">
+                <div className="space-y-2 max-h-60 overflow-y-auto">
                     <div className="flex items-center gap-2">
                         <Checkbox
                             id="brand-all"
@@ -285,13 +268,14 @@ export default function ProductListClient({
                                 onCheckedChange={() => updateURL({ marka: brand.slug, page: null })}
                             />
                             <label htmlFor={`brand-${brand.id}`} className="text-sm text-foreground cursor-pointer">
-                                {brand.name} {brand.productCount ? `(${brand.productCount})` : ''}
+                                {brand.name}
                             </label>
                         </div>
                     ))}
                 </div>
             </div>
 
+            {/* Price Filter */}
             <div>
                 <Label className="text-foreground font-semibold mb-3 block">Fiyat Aralığı</Label>
                 <div className="flex items-center gap-2">
@@ -309,12 +293,13 @@ export default function ProductListClient({
                         placeholder="Max"
                         value={priceMax}
                         onChange={(e) => setPriceMax(Number(e.target.value))}
-                        onBlur={() => updateURL({ max: priceMax < 5000 ? String(priceMax) : null, page: null })}
+                        onBlur={() => updateURL({ max: priceMax < 10000 ? String(priceMax) : null, page: null })}
                         className="w-24 bg-secondary border-border"
                     />
                 </div>
             </div>
 
+            {/* Stock Filter */}
             <div className="flex items-center gap-2">
                 <Checkbox
                     id="inStock"
@@ -326,17 +311,14 @@ export default function ProductListClient({
                 </label>
             </div>
 
+            {/* Clear Filters */}
             {hasActiveFilters && (
-                <Button
-                    variant="outline"
-                    className="w-full bg-transparent"
-                    onClick={() => {
-                        setPriceMin(0)
-                        setPriceMax(5000)
-                        setSearchQuery("")
-                        router.push(pathname)
-                    }}
-                >
+                <Button variant="outline" className="w-full bg-transparent" onClick={() => {
+                    setPriceMin(0)
+                    setPriceMax(10000)
+                    setSearchQuery("")
+                    router.push(pathname)
+                }}>
                     <X className="h-4 w-4 mr-2" />
                     Filtreleri Temizle
                 </Button>
@@ -352,11 +334,12 @@ export default function ProductListClient({
                     <div className="mb-8">
                         <h1 className="text-3xl font-bold text-foreground">Ürünler</h1>
                         <p className="mt-2 text-muted-foreground">
-                            {loading ? "Yükleniyor..." : `${products.length} ürün bulundu`}
+                            {filteredProducts.length} ürün bulundu
                         </p>
                     </div>
 
                     <div className="flex gap-8">
+                        {/* Sidebar Desktop */}
                         <aside className="hidden w-64 shrink-0 lg:block">
                             <div className="sticky top-24 rounded-lg border border-border bg-card p-6">
                                 <h3 className="font-semibold text-foreground mb-4">Filtreler</h3>
@@ -364,7 +347,9 @@ export default function ProductListClient({
                             </div>
                         </aside>
 
+                        {/* Main Grid */}
                         <div className="flex-1">
+                            {/* Toolbar */}
                             <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                                 <div className="relative flex-1 max-w-md flex gap-2">
                                     <div className="relative flex-1">
@@ -390,19 +375,12 @@ export default function ProductListClient({
                                             </Button>
                                         </SheetTrigger>
                                         <SheetContent side="left" className="w-80">
-                                            <SheetHeader>
-                                                <SheetTitle>Filtreler</SheetTitle>
-                                            </SheetHeader>
-                                            <div className="mt-6">
-                                                <FilterContent />
-                                            </div>
+                                            <SheetHeader><SheetTitle>Filtreler</SheetTitle></SheetHeader>
+                                            <div className="mt-6"><FilterContent /></div>
                                         </SheetContent>
                                     </Sheet>
 
-                                    <Select
-                                        value={siralaParam}
-                                        onValueChange={(value) => updateURL({ sirala: value, page: null })}
-                                    >
+                                    <Select value={siralaParam} onValueChange={(value) => updateURL({ sirala: value, page: null })}>
                                         <SelectTrigger className="w-44 bg-secondary border-border">
                                             <SelectValue placeholder="Sırala" />
                                         </SelectTrigger>
@@ -410,41 +388,26 @@ export default function ProductListClient({
                                             <SelectItem value="default">Varsayılan</SelectItem>
                                             <SelectItem value="price-asc">Fiyat: Artan</SelectItem>
                                             <SelectItem value="price-desc">Fiyat: Azalan</SelectItem>
-                                            <SelectItem value="name">İsme Göre</SelectItem>
+                                            <SelectItem value="name-asc">İsme Göre</SelectItem>
                                             <SelectItem value="newest">En Yeni</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
                             </div>
 
-                            {loading && pageParam === 1 ? (
-                                <div className="flex flex-col items-center justify-center py-16 text-center">
-                                    <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
-                                    <p className="text-muted-foreground">Ürünler yükleniyor...</p>
-                                </div>
-                            ) : products.length > 0 ? (
+                            {/* Product Grid */}
+                            {visibleProducts.length > 0 ? (
                                 <>
                                     <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-                                        {products.map((product) => (
+                                        {visibleProducts.map((product) => (
                                             <ProductCard key={product.id} product={product} onQuickView={setQuickViewProduct} />
                                         ))}
                                     </div>
-                                    {/* Load More Button */}
+                                    {/* Load More */}
                                     {hasMore && (
                                         <div className="flex justify-center mt-8">
-                                            <Button
-                                                onClick={loadMoreProducts}
-                                                disabled={loadingMore}
-                                                className="px-8"
-                                            >
-                                                {loadingMore ? (
-                                                    <>
-                                                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                                                        Yükleniyor...
-                                                    </>
-                                                ) : (
-                                                    "Daha Fazla Yükle"
-                                                )}
+                                            <Button onClick={loadMoreProducts} className="px-8">
+                                                Daha Fazla Göster
                                             </Button>
                                         </div>
                                     )}
@@ -456,7 +419,7 @@ export default function ProductListClient({
                                     </div>
                                     <h3 className="text-lg font-semibold text-foreground">Ürün Bulunamadı</h3>
                                     <p className="text-muted-foreground mt-1">
-                                        Arama kriterlerinize uygun ürün bulunamadı. Filtreleri değiştirmeyi deneyin.
+                                        Filtrelerinizi değiştirerek tekrar deneyin.
                                     </p>
                                 </div>
                             )}
