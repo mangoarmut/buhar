@@ -55,16 +55,13 @@ class CustomerRepository {
 
   /// Get top customers by spending
   Future<List<Customer>> getTopCustomers({int limit = 10, String? storeId}) async {
-    var query = _client
-        .from('customers')
-        .select()
-        .order('total_spent', ascending: false);
+    var query = _client.from('customers').select();
     
     if (storeId != null) {
       query = query.eq('store_id', storeId);
     }
 
-    final response = await query.limit(limit);
+    final response = await query.order('total_spent', ascending: false).limit(limit);
 
     return (response as List).map((e) => Customer.fromJson(e)).toList();
   }
