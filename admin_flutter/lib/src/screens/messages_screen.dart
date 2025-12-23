@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
 import '../providers/badge_provider.dart';
+import '../providers/user_provider.dart';
 
 class MessagesScreen extends StatefulWidget {
   const MessagesScreen({super.key});
@@ -25,7 +26,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
   Future<void> _loadMessages() async {
     try {
-      final messages = await _messageRepo.getMessages();
+      final storeId = Provider.of<UserProvider>(context, listen: false).assignedStoreId;
+      final messages = await _messageRepo.getMessages(storeId: storeId);
       if (mounted) {
         setState(() {
           _messages = messages;

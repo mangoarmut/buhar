@@ -74,8 +74,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       
       final revenue = await _orderRepo.getTotalRevenue(storeId: storeId);
       final activeOrders = await _orderRepo.getActiveCount(storeId: storeId);
-      final lowStock = await _productRepo.getLowStock(); // TODO: Add storeId to ProductRepo
-      final customerCount = await _customerRepo.getCount(); // TODO: Add storeId to CustomerRepo
+      final lowStock = await _productRepo.getLowStock(storeId: storeId);
+      final customerCount = await _customerRepo.getCount(storeId: storeId);
       final recentOrders = await _orderRepo.getRecent(limit: 5, storeId: storeId);
 
       if (mounted) {

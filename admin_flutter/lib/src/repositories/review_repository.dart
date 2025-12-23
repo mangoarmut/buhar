@@ -4,7 +4,7 @@ import '../models/review.dart';
 class ReviewRepository {
   final SupabaseClient _client = Supabase.instance.client;
 
-  Future<List<Review>> getReviews({String? status, int page = 1, int limit = 20}) async {
+  Future<List<Review>> getReviews({String? status, int page = 1, int limit = 20, String? storeId}) async {
     // We strictly join with profiles to get user info.
     // We try to join products, but if it fails (schema cache issue), we fallback.
     var query = _client.from('reviews').select('*, profiles(*)');
@@ -16,6 +16,9 @@ class ReviewRepository {
     if (status != null) {
       query = query.eq('status', status);
     }
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
+    }
 
     final offset = (page - 1) * limit;
     final response = await query
@@ -25,10 +28,13 @@ class ReviewRepository {
     return (response as List).map((e) => Review.fromJson(e)).toList();
   }
 
-  Future<int> getCount({String? status}) async {
+  Future<int> getCount({String? status, String? storeId}) async {
     PostgrestFilterBuilder query = _client.from('reviews').select('*');
     if (status != null) {
       query = query.eq('status', status);
+    }
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
     }
     final response = await query.count(CountOption.exact);
     return response.count;

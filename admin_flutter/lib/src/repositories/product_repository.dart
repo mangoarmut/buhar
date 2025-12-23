@@ -12,6 +12,7 @@ class ProductRepository {
     String? categoryId,
     String? brandId,
     String? stockStatus,
+    String? storeId,
     String orderBy = 'created_at',
     bool ascending = false,
   }) async {
@@ -52,7 +53,7 @@ class ProductRepository {
   }
 
   /// Get product count (for pagination)
-  Future<int> getCount({String? categoryId, String? brandId, String? stockStatus}) async {
+  Future<int> getCount({String? categoryId, String? brandId, String? stockStatus, String? storeId}) async {
     var query = _client.from('products').select('id');
     
     if (categoryId != null) {
@@ -63,6 +64,9 @@ class ProductRepository {
     }
     if (stockStatus != null) {
       query = query.eq('stock_status', stockStatus);
+    }
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
     }
 
     final response = await query;
@@ -76,6 +80,7 @@ class ProductRepository {
     String? categoryId,
     String? brandId,
     String? stockStatus,
+    String? storeId,
   }) async {
     var query = _client.from('products').select('id');
 
@@ -92,19 +97,28 @@ class ProductRepository {
     if (stockStatus != null) {
       query = query.eq('stock_status', stockStatus);
     }
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
+    }
 
     final response = await query;
     return (response as List).map((e) => e['id'] as String).toList();
   }
 
   /// Get low stock products with variants
-  Future<List<Product>> getLowStock({int limit = 10, int threshold = 10}) async {
-    final response = await _client
+  Future<List<Product>> getLowStock({int limit = 10, int threshold = 10, String? storeId}) async {
+    var query = _client
         .from('products')
         .select('*, variants:product_variants(*)')
         .gt('stock_quantity', 0)
         .lte('stock_quantity', threshold)
-        .eq('is_active', true)
+        .eq('is_active', true);
+
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
+    }
+
+    final response = await query
         .order('stock_quantity', ascending: true)
         .limit(limit);
 
@@ -112,12 +126,18 @@ class ProductRepository {
   }
 
   /// Get out of stock products with variants
-  Future<List<Product>> getOutOfStock({int limit = 10}) async {
-    final response = await _client
+  Future<List<Product>> getOutOfStock({int limit = 10, String? storeId}) async {
+    var query = _client
         .from('products')
         .select('*, variants:product_variants(*)')
         .lte('stock_quantity', 0)
-        .eq('is_active', true)
+        .eq('is_active', true);
+
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
+    }
+
+    final response = await query
         .order('name', ascending: true)
         .limit(limit);
 
@@ -125,12 +145,18 @@ class ProductRepository {
   }
 
   /// Get sufficient stock products with variants
-  Future<List<Product>> getSufficientStock({int limit = 10, int threshold = 10}) async {
-    final response = await _client
+  Future<List<Product>> getSufficientStock({int limit = 10, int threshold = 10, String? storeId}) async {
+    var query = _client
         .from('products')
         .select('*, variants:product_variants(*)')
         .gt('stock_quantity', threshold)
-        .eq('is_active', true)
+        .eq('is_active', true);
+
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
+    }
+
+    final response = await query
         .order('stock_quantity', ascending: false) // Highest stock first
         .limit(limit);
 

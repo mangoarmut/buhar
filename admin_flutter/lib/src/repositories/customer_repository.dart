@@ -9,6 +9,7 @@ class CustomerRepository {
     int page = 1,
     int limit = 10,
     String? search,
+    String? storeId,
     String orderBy = 'created_at',
     bool ascending = false,
   }) async {
@@ -17,6 +18,9 @@ class CustomerRepository {
     // Apply search filter
     if (search != null && search.isNotEmpty) {
       query = query.or('email.ilike.%$search%,first_name.ilike.%$search%,last_name.ilike.%$search%');
+    }
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
     }
 
     // Apply pagination and ordering
@@ -40,18 +44,27 @@ class CustomerRepository {
   }
 
   /// Get customer count
-  Future<int> getCount() async {
-    final response = await _client.from('customers').select('id');
+  Future<int> getCount({String? storeId}) async {
+    var query = _client.from('customers').select('id');
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
+    }
+    final response = await query;
     return (response as List).length;
   }
 
   /// Get top customers by spending
-  Future<List<Customer>> getTopCustomers({int limit = 10}) async {
-    final response = await _client
+  Future<List<Customer>> getTopCustomers({int limit = 10, String? storeId}) async {
+    var query = _client
         .from('customers')
         .select()
-        .order('total_spent', ascending: false)
-        .limit(limit);
+        .order('total_spent', ascending: false);
+    
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
+    }
+
+    final response = await query.limit(limit);
 
     return (response as List).map((e) => Customer.fromJson(e)).toList();
   }

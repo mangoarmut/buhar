@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:provider/provider.dart';
+import '../providers/user_provider.dart';
 import '../theme/theme_provider.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
@@ -56,6 +58,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
         page: loadMore ? _currentPage + 1 : 1,
         limit: _pageSize,
         search: _searchQuery.isNotEmpty ? _searchQuery : null,
+        storeId: Provider.of<UserProvider>(context, listen: false).assignedStoreId,
       );
       
       setState(() {

@@ -6,7 +6,7 @@ import '../models/inventory_item.dart';
 import '../repositories/repositories.dart';
 import '../repositories/warehouse_repository.dart';
 import '../repositories/inventory_repository.dart';
-import '../repositories/inventory_repository.dart';
+
 import '../widgets/widgets.dart';
 import 'package:provider/provider.dart';
 import '../providers/user_provider.dart';
@@ -56,9 +56,10 @@ class _StockScreenState extends State<StockScreen> {
 
       if (_selectedWarehouse == null) {
         // Global View (using Products table)
-        lowStock = await _productRepo.getLowStock(threshold: 10);
-        outOfStock = await _productRepo.getOutOfStock();
-        sufficientStock = await _productRepo.getSufficientStock(threshold: 10);
+        final storeId = Provider.of<UserProvider>(context, listen: false).assignedStoreId;
+        lowStock = await _productRepo.getLowStock(threshold: 10, storeId: storeId);
+        outOfStock = await _productRepo.getOutOfStock(storeId: storeId);
+        sufficientStock = await _productRepo.getSufficientStock(threshold: 10, storeId: storeId);
       } else {
         // Warehouse View (using Inventory table)
         final wId = _selectedWarehouse!.id;
@@ -370,7 +371,8 @@ class _StockScreenState extends State<StockScreen> {
     // Approval Workflow for Editors
     if (userProvider.isEditor) {
       // Find current stock for this variant to pass as 'currentQty'
-      int currentQty = 0;
+      // Find current stock for this variant to pass as 'currentQty'
+      // We use _getOriginalVariantStock directly below.
       // ... logic to find qty ...
       // For now, let's just use what we have in UI or fetch. 
       // Actually we have it in the optimistic update block above, but that block runs first.

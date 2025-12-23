@@ -3,6 +3,8 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../models/review.dart';
 import '../repositories/review_repository.dart';
 import '../theme/theme_provider.dart';
+import 'package:provider/provider.dart';
+import '../providers/user_provider.dart';
 
 class ReviewsScreen extends StatefulWidget {
   const ReviewsScreen({super.key});
@@ -36,9 +38,10 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
   Future<void> _loadReviews() async {
     setState(() => _isLoading = true);
     try {
-      final pending = await _reviewRepo.getReviews(status: 'pending');
-      final approved = await _reviewRepo.getReviews(status: 'approved');
-      final rejected = await _reviewRepo.getReviews(status: 'rejected');
+      final storeId = Provider.of<UserProvider>(context, listen: false).assignedStoreId;
+      final pending = await _reviewRepo.getReviews(status: 'pending', storeId: storeId);
+      final approved = await _reviewRepo.getReviews(status: 'approved', storeId: storeId);
+      final rejected = await _reviewRepo.getReviews(status: 'rejected', storeId: storeId);
 
       if (mounted) {
         setState(() {
