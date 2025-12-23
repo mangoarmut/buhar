@@ -3,6 +3,7 @@ import { Inter, Geist_Mono } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
 import { Providers } from "@/lib/providers"
 import { InstallPrompt } from "@/components/pwa/install-prompt"
+import OneSignalInit from "@/components/onesignal-init"
 import { generateOrganizationSchema, generateWebsiteSchema } from "@/lib/schema"
 import "./globals.css"
 import { headers } from "next/headers"
@@ -89,7 +90,15 @@ export default async function RootLayout({
 
     const supabase = await getSupabaseClient()
     const { data } = await supabase.from('stores').select('*').eq('domain', domain).maybeSingle()
-    store = data
+
+    if (data) {
+      store = data
+    } else if (domain === 'localhost') {
+      // Dev Fallback: Get First Store
+      const { data: fallback } = await supabase.from('stores').select('*').limit(1).maybeSingle()
+      store = fallback
+      console.log('[Dev] Loaded Fallback Store:', store?.name)
+    }
 
     if (store?.theme_config?.base_theme) {
       baseTheme = store.theme_config.base_theme as Theme
@@ -182,6 +191,7 @@ export default async function RootLayout({
         className={`font-sans antialiased`}
       >
         <Providers store={store}>
+          <OneSignalInit appId={store?.integrations?.onesignal_app_id || store?.integrations?.onesignalAppId} />
           <div className="relative flex min-h-screen flex-col">
             <InstallPrompt />
             {children}

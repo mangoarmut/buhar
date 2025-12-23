@@ -248,6 +248,7 @@ class _AdminLayoutState extends State<AdminLayout> {
         ),
       ),
       body: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (isDesktop)
             FuseSidebar(
@@ -259,18 +260,22 @@ class _AdminLayoutState extends State<AdminLayout> {
           if (isDesktop) const VerticalDivider(thickness: 1, width: 1, color: AppColors.slate200),
           
           Expanded(
-            child: isDesktop 
-              ? Column(
-                  children: [
-                    HeaderV2(
-                      selectedIndex: widget.selectedIndex,
-                      onItemSelected: widget.onDestinationSelected,
-                      actions: _buildActions(isDesktop),
-                    ),
-                    Expanded(child: widget.body),
-                  ],
-                )
-              : widget.body,
+            child: Material(
+              color: AppColors.slate50,
+              child: isDesktop 
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      HeaderV2(
+                        selectedIndex: widget.selectedIndex,
+                        onItemSelected: widget.onDestinationSelected,
+                        actions: _buildActions(isDesktop),
+                      ),
+                      Expanded(child: widget.body),
+                    ],
+                  )
+                : widget.body,
+            ),
           ),
         ],
       ),

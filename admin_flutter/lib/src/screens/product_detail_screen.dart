@@ -57,7 +57,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   // Attributes
   List<ProductAttribute> _availableAttributes = [];
   Map<String, Set<String>> _selectedAttributeValues = {}; // STATIC SPECS (Info Only)
-  List<VariantGeneratorOption> _variantGeneratorOptions = []; // VARIANT GENERATOR (Action)
+
   
   bool _isLoadingData = true;
   bool _isSaving = false;
@@ -443,96 +443,101 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   @override
   Widget build(BuildContext context) {
     if (_isLoadingData) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Center(child: CircularProgressIndicator()),
+      );
     }
 
-    // Embedded View - Needs Material/Scaffold ancestor
+    final isDesktop = MediaQuery.of(context).size.width >= 1000;
+
     return Scaffold(
-      backgroundColor: Colors.white, // Match V2 card style or background
+      backgroundColor: Colors.transparent,
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Form(
-        key: _formKey,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final isDesktop = constraints.maxWidth > 900;
-            
-              return Column(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Header
+              Row(
                 children: [
-                  // Added Header for consistency
-                  Row(
+                  IconButton(
+                    onPressed: widget.onBack,
+                    icon: const Icon(LucideIcons.arrowLeft, size: 20),
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        side: const BorderSide(color: AppColors.slate200),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      IconButton(
-                        onPressed: widget.onBack,
-                        icon: const Icon(LucideIcons.arrowLeft, size: 20),
-                        style: IconButton.styleFrom(
-                          backgroundColor: Theme.of(context).cardColor,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: Theme.of(context).dividerColor)),
+                      Text(
+                        widget.product == null ? 'YENİ ÜRÜN' : 'ÜRÜN DÜZENLE',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                          letterSpacing: 1.0,
                         ),
                       ),
-                        const SizedBox(width: 16),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              widget.product == null ? 'YENİ ÜRÜN' : 'ÜRÜN DÜZENLE',
-                              style: TextStyle(
-                                fontSize: 11, 
-                                fontWeight: FontWeight.bold, 
-                                color: Theme.of(context).primaryColor, 
-                                letterSpacing: 1.0
-                              )
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              widget.product?.name ?? 'Yeni Ürün Ekle', 
-                              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, letterSpacing: -0.5)
-                            ),
-                          ],
-                        ),
-                        // Spacer to push actions to right
-                        const Spacer(),
-                        ElevatedButton.icon(
-                          onPressed: _isSaving ? null : _saveProduct,
-                          icon: _isSaving 
-                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                              : const Icon(LucideIcons.save, size: 18),
-                          label: Text(_isSaving ? 'Kaydediliyor...' : 'Kaydet'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
-                        ),
-                      ],
+                      const SizedBox(height: 4),
+                      Text(
+                        _nameController.text.isEmpty ? 'Yeni Ürün Ekle' : _nameController.text,
+                        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+                  ElevatedButton.icon(
+                    onPressed: _isSaving ? null : _saveProduct,
+                    icon: _isSaving
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Icon(LucideIcons.save, size: 18),
+                    label: Text(_isSaving ? 'Kaydediliyor...' : 'Kaydet'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      elevation: 0,
                     ),
-                    const SizedBox(height: 24),
-                    isDesktop 
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(flex: 2, child: _buildGeneralSection()),
-                              const SizedBox(width: 24),
-                              Expanded(flex: 1, child: _buildSideSection()),
-                            ],
-                          )
-                        : Column(
-                            children: [
-                              _buildGeneralSection(),
-                              const SizedBox(height: 24),
-                              _buildSideSection(),
-                            ],
-                          ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 32),
+
+              // Side-by-side or stacked layout
+              if (isDesktop)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 2, child: _buildGeneralSection()),
+                    const SizedBox(width: 24),
+                    Expanded(flex: 1, child: _buildSideSection()),
                   ],
-                );
-            },
+                )
+              else
+                Column(
+                  children: [
+                    _buildGeneralSection(),
+                    const SizedBox(height: 24),
+                    _buildSideSection(),
+                  ],
+                ),
+            ],
           ),
-      ), // Form
+        ),
       ),
-    ); // SingleChildScrollView
+    );
   }
+
 
   Widget _buildGeneralSection() {
     return Column(
@@ -706,34 +711,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
-  void _addVariantOption() async {
-    // Show dialog to pick an attribute
-    final pickedAttribute = await showDialog<ProductAttribute>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Özellik Seç'),
-        children: _availableAttributes.where((attr) => !_variantGeneratorOptions.any((opt) => opt.attributeId == attr.id)).map((attr) {
-          return SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, attr),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(attr.name),
-            ),
-          );
-        }).toList(),
-      ),
-    );
 
-    if (pickedAttribute != null) {
-      setState(() {
-        _variantGeneratorOptions.add(VariantGeneratorOption(
-          attributeId: pickedAttribute.id,
-          attributeName: pickedAttribute.name,
-          selectedValueIds: {},
-        ));
-      });
-    }
-  }
 
   Widget _buildVariantsSection() {
     if (widget.product == null) {
@@ -747,138 +725,85 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
     return Column(
       children: [
-        _buildSectionCard(
-          title: 'Varyant Oluşturucu',
-          children: [
-             const Text('Ürünün satış seçeneklerini (Örn: Nikotin, Renk) buradan ekleyin.', style: TextStyle(color: Colors.grey, fontSize: 13)),
-             const SizedBox(height: 16),
-             
-             // Dynamic Generator Options List
-             ..._variantGeneratorOptions.map((option) {
-               final attr = _availableAttributes.firstWhere((a) => a.id == option.attributeId);
-               return Container(
-                 margin: const EdgeInsets.only(bottom: 16),
-                 padding: const EdgeInsets.all(12),
-                 decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(8)),
-                 child: Column(
-                   crossAxisAlignment: CrossAxisAlignment.start,
-                   children: [
-                     Row(
-                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                       children: [
-                         Text(option.attributeName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                         IconButton(
-                           icon: const Icon(LucideIcons.trash2, size: 16, color: Colors.red),
-                           onPressed: () {
-                             setState(() {
-                               _variantGeneratorOptions.remove(option);
-                             });
-                           },
-                         )
-                       ],
-                     ),
-                     Divider(height: 1),
-                     const SizedBox(height: 8),
-                     Wrap(
-                       spacing: 8,
-                       children: attr.values.map((v) {
-                         final isSelected = option.selectedValueIds.contains(v.id);
-                         return FilterChip(
-                           label: Text(v.value),
-                           selected: isSelected,
-                           onSelected: (sel) {
-                             setState(() {
-                               if (sel) {
-                                 option.selectedValueIds.add(v.id);
-                               } else {
-                                 option.selectedValueIds.remove(v.id);
-                               }
-                             });
-                           },
-                           selectedColor: AppColors.primary.withOpacity(0.1),
-                           checkmarkColor: AppColors.primary,
-                         );
-                       }).toList(),
-                     )
-                   ],
-                 ),
-               );
-             }).toList(),
-
-             OutlinedButton.icon(
-               onPressed: _addVariantOption,
-               icon: const Icon(LucideIcons.plus, size: 16),
-               label: const Text('Seçenek Ekle (Örn: Nikotin)'),
-             ),
-             const SizedBox(height: 24),
-             SizedBox(
-               width: double.infinity,
-               child: ElevatedButton.icon(
-                  onPressed: _generateVariants,
-                  icon: const Icon(LucideIcons.sparkles, size: 18),
-                  label: const Text('Varyasyonları Oluştur'),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white
-                  ),
-               ),
-             )
-          ],
-        ),
-
-        const SizedBox(height: 24),
-
-        _buildSectionCard(
-          title: 'Varyant Listesi (${_variants.length})',
-          children: [
-        if (_variants.isEmpty)
-          const Center(child: Text('Henüz varyant eklenmemiş.', style: TextStyle(color: Colors.grey)))
-        else
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: _variants.length,
-            separatorBuilder: (context, index) => const Divider(),
-            itemBuilder: (context, index) {
-              final variant = _variants[index];
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(variant.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text('SKU: ${variant.sku} | Stok: ${variant.stockQuantity} | Fiyat: ${_formatCurrency(variant.price ?? 0)}'),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(LucideIcons.edit, size: 18),
-                      onPressed: () => _showVariantDialog(variant),
+        if (_variants.isNotEmpty)
+          _buildSectionCard(
+            title: 'Varyant Listesi (${_variants.length})',
+            children: [
+              ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: _variants.length,
+                separatorBuilder: (context, index) => const Divider(),
+                itemBuilder: (context, index) {
+                  final variant = _variants[index];
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(variant.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text('SKU: ${variant.sku} | Stok: ${variant.stockQuantity} | Fiyat: ${_formatCurrency(variant.price ?? 0)}'),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(LucideIcons.edit, size: 18),
+                          onPressed: () => _showVariantDialog(variant),
+                        ),
+                        IconButton(
+                          icon: const Icon(LucideIcons.trash2, size: 18, color: Colors.red),
+                          onPressed: () => _deleteVariant(variant.id),
+                        ),
+                      ],
                     ),
-                    IconButton(
-                      icon: const Icon(LucideIcons.trash2, size: 18, color: Colors.red),
-                      onPressed: () => _deleteVariant(variant.id),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => _showVariantDialog(),
-                icon: const Icon(LucideIcons.plus, size: 16),
-                label: const Text('Manuel Tek Ekle'),
+                  );
+                },
               ),
-            ),
-          ],
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _showVariantDialog(),
+                      icon: const Icon(LucideIcons.plus, size: 16),
+                      label: const Text('Manuel Tek Ekle'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        
+        const SizedBox(height: 24),
+        
+        // Shopify Style Generator
+        ProductVariationGenerator(
+          onGenerate: (variants) async {
+             setState(() => _isSaving = true);
+             int count = 0;
+             try {
+               for (var v in variants) {
+                  v['product_id'] = widget.product!.id;
+                  // Ensure numeric types
+                  if (v['price'] is String) v['price'] = double.tryParse(v['price']) ?? 0.0;
+                  if (v['stock'] is String) v['stock'] = int.tryParse(v['stock']) ?? 0;
+                  
+                  // Map 'stock' to 'stock_quantity' if needed, or update _createVariantAsync to handle it
+                  v['stock_quantity'] = v['stock']; 
+                  v['stock_status'] = (v['stock_quantity'] as int) > 0 ? 'in_stock' : 'out_of_stock';
+                  v['options'] = v['options']; 
+                  
+                  await _createVariantAsync(v);
+                  count++;
+               }
+               ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$count varyant başarıyla oluşturuldu 🚀'), backgroundColor: Colors.green));
+             } catch (e) {
+               ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e')));
+             } finally {
+               setState(() => _isSaving = false);
+             }
+          },
         ),
       ],
-    ),
-  ],
-);
-}
+    );
+  }
 
   Widget _buildProductTypeSelector() {
     return Column(
@@ -1174,96 +1099,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
   }
 
-  void _generateVariants() {
-    if (_variantGeneratorOptions.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Önce "Seçenek Ekle" butonuna basarak varyasyon seçeneklerini ekleyiniz.')));
-      return;
-    }
 
-    if (widget.product == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Varyant oluşturmak için önce ürünü kaydediniz.')));
-      return;
-    }
-
-    // Build the pattern from Generator Options
-    List<MapEntry<ProductAttribute, List<AttributeValue>>> pattern = [];
-    
-    for (var opt in _variantGeneratorOptions) {
-      if (opt.selectedValueIds.isEmpty) continue;
-
-      // Find attribute object
-      final attr = _availableAttributes.firstWhere((a) => a.id == opt.attributeId, orElse: () => ProductAttribute(id: '', name: 'Unknown', code: 'unknown', values: []));
-      if (attr.id.isEmpty) continue;
-
-      // Filter values
-      final values = attr.values.where((v) => opt.selectedValueIds.contains(v.id)).toList();
-      if (values.isNotEmpty) {
-        pattern.add(MapEntry(attr, values));
-      }
-    }
-
-    if (pattern.isEmpty) {
-       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Seçeneklerin değerlerini (Örn: 3mg) işaretleyiniz.')));
-       return;
-    }
-
-    int addedCount = 0;
-
-    void backtrack(int index, Map<String, dynamic> options, List<String> names, List<String> skus) {
-      if (index == pattern.length) {
-         // Generate SKU
-         // Use ParentSKU + Option Values
-         final skuSuffix = skus.join('_');
-         final fullSku = '${_skuController.text}_$skuSuffix';
-         
-         if (!_variants.any((v) => v.sku == fullSku)) {
-           final basePrice = double.tryParse(_priceController.text) ?? 0;
-           
-           final variantRaw = {
-              'product_id': widget.product!.id,
-              'name': '${_nameController.text} - ${names.join(' - ')}',
-              'sku': fullSku,
-              'price': basePrice,
-              'stock_quantity': 0,
-              'stock_status': 'out_of_stock',
-              'options': Map<String, dynamic>.from(options),
-              'is_active': true,
-           };
-           _createVariantAsync(variantRaw);
-           addedCount++;
-         }
-         return;
-      }
-
-      final entry = pattern[index];
-      final attribute = entry.key;
-      final values = entry.value;
-
-      for (var val in values) {
-         // Use Attribute Code if available, else name
-         final key = attribute.code ?? attribute.name.toLowerCase();
-         options[key] = val.value;
-         
-         names.add(val.value);
-         // Clean value for SKU (e.g. "3mg" -> "3MG")
-         skus.add(val.value.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), ''));
-         
-         backtrack(index + 1, options, names, skus);
-         
-         names.removeLast();
-         skus.removeLast();
-         options.remove(key);
-      }
-    }
-
-    backtrack(0, {}, [], []);
-
-    if (addedCount > 0) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$addedCount varyant sıraya alındı ve oluşturuluyor...')));
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bu varyantlar zaten listenizde mevcut.')));
-    }
-  }
 
   Future<void> _createVariantAsync(Map<String, dynamic> data) async {
     try {
@@ -1587,16 +1423,4 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       ],
     );
   }
-}
-
-class VariantGeneratorOption {
-  final String attributeId;
-  final String attributeName;
-  final Set<String> selectedValueIds;
-
-  VariantGeneratorOption({
-    required this.attributeId,
-    required this.attributeName,
-    required this.selectedValueIds,
-  });
 }

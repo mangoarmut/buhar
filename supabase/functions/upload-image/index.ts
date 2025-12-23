@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import { S3Client, PutObjectCommand } from "https://esm.sh/@aws-sdk/client-s3@3.257.0"
-import { getSignedUrl } from "https://esm.sh/@aws-sdk/s3-request-presigner@3.257.0"
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.7"
+import { S3Client, PutObjectCommand } from "npm:@aws-sdk/client-s3@3.400.0"
+import { getSignedUrl } from "npm:@aws-sdk/s3-request-presigner@3.400.0"
+import { createClient } from "npm:@supabase/supabase-js@2.39.0"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -11,11 +11,11 @@ const corsHeaders = {
 }
 
 serve(async (req) => {
-  // Handle CORS preflight requests
+  // 1. Handle CORS preflight
   if (req.method === 'OPTIONS') {
     return new Response('ok', { 
-      status: 200, 
-      headers: corsHeaders 
+      headers: corsHeaders,
+      status: 200
     })
   }
 
@@ -24,31 +24,43 @@ serve(async (req) => {
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 
-    // 1. Authenticate User
+    if (!supabaseUrl || !supabaseServiceKey) {
+      throw new Error('Supabase environment variables are missing')
+    }
+
     const authHeader = req.headers.get('Authorization')
     if (!authHeader) throw new Error('No authorization header')
+
+    console.log('Auth Header present, length:', authHeader.length);
 
     const supabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: authHeader } },
     })
 
-    const { data: { user }, error: authError } = await supabaseClient.auth.getUser()
-    if (authError || !user) throw new Error('Unauthorized')
+    const token = authHeader.replace('Bearer ', '')
+    const { data: { user }, error: authError } = await supabaseClient.auth.getUser(token)
 
-    // 2. Get User's Store Configuration (Using Service Role for Admin Access)
+    if (authError || !user) {
+      console.error('Auth verification failed:', authError)
+      throw new Error(`Unauthorized: ${authError?.message || 'No user found'}`)
+    }
+
+    // 3. Get User's Store Configuration
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey)
     
-    // Get store ID from profile
+    // Get store ID
     const { data: profile, error: profileError } = await supabaseAdmin
       .from('profiles')
       .select('assigned_store_id')
       .eq('id', user.id)
       .maybeSingle()
 
-    if (profileError) throw profileError
-    if (!profile?.assigned_store_id) throw new Error('No assigned store found for user')
+    if (profileError || !profile?.assigned_store_id) {
+       console.error('Store/Profile lookup error:', profileError)
+       throw new Error('No assigned store found for this user.')
+    }
 
-    // Get R2 config from store integrations
+    // Get R2 config
     const { data: store, error: storeError } = await supabaseAdmin
       .from('stores')
       .select('integrations')
@@ -56,34 +68,34 @@ serve(async (req) => {
       .maybeSingle()
 
     if (storeError) throw storeError
+    
     const integrations = store?.integrations || {}
     
-    // Resolve R2 Config (Priority: Store DB Settings > Env Vars)
-    // NOTE: In the database they are usually saved as r2_access_key_id etc.
-    const r2Endpoint = integrations.r2_endpoint || Deno.env.get('R2_ENDPOINT')
+    // Resolve R2 Config
+    let r2Endpoint = integrations.r2_endpoint || Deno.env.get('R2_ENDPOINT')
+    const r2AccountId = integrations.r2_account_id || Deno.env.get('R2_ACCOUNT_ID')
+
+    if (!r2Endpoint && r2AccountId) {
+      r2Endpoint = `https://${r2AccountId}.r2.cloudflarestorage.com`
+    }
+
     const r2AccessKey = integrations.r2_access_key_id || Deno.env.get('R2_ACCESS_KEY_ID')
     const r2SecretKey = integrations.r2_secret_access_key || Deno.env.get('R2_SECRET_ACCESS_KEY')
     const bucketName = integrations.r2_bucket_name || Deno.env.get('R2_BUCKET_NAME')
     const publicUrl = integrations.r2_public_url || Deno.env.get('R2_PUBLIC_URL')
 
     if (!r2Endpoint || !r2AccessKey || !r2SecretKey) {
-      console.error('Store integration check failed:', { r2Endpoint, r2AccessKey, hasSecret: !!r2SecretKey })
-      throw new Error('R2 configuration is missing for this store. Please complete Store Settings -> System & API.')
+      throw new Error('R2 configuration is missing for this store.')
     }
 
-    // 3. Process Request Params
+    // 4. Process Request Params
     const { searchParams } = new URL(req.url)
     const filename = searchParams.get('filename')
     const contentType = searchParams.get('contentType')
 
-    if (!filename || !contentType) {
-      return new Response(JSON.stringify({ error: 'filename and contentType are required' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
+    if (!filename || !contentType) throw new Error('Params required')
 
-    // 4. Initialize S3 Client (R2)
+    // 5. Initialize S3 Client (R2)
     const R2 = new S3Client({
       region: 'auto',
       endpoint: r2Endpoint,
@@ -93,7 +105,6 @@ serve(async (req) => {
       },
     })
 
-    // Generate unique key (always .webp)
     const timestamp = Date.now()
     const nameWithoutExt = filename.split('.').slice(0, -1).join('.') || filename
     const key = `products/${timestamp}-${nameWithoutExt}.webp`
@@ -114,14 +125,19 @@ serve(async (req) => {
       }),
       {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 200
       }
     )
 
   } catch (error) {
-    console.error('Dynamic Upload Error:', error.message)
-    return new Response(JSON.stringify({ error: error.message }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
+    console.error('Edge Function Error:', error.message)
+    return new Response(
+      JSON.stringify({ error: error.message }),
+      { 
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      }
+    )
   }
 })
+

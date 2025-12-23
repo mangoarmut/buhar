@@ -13,7 +13,7 @@ export function InstallPrompt() {
 
     useEffect(() => {
         // Register Service Worker
-        registerServiceWorker()
+        // registerServiceWorker() // Removed to avoid conflict with OneSignal
 
         // Detect iOS
         const isIosDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;

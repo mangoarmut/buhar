@@ -147,35 +147,13 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }, [userId, fetchNotifications])
 
     const subscribeToPush = useCallback(async () => {
-        if (!userId) return
+        // Legacy Web Push removed in favor of OneSignal
+        // OneSignal handles subscription automatically via the SDK
+        console.log("OneSignal handles push subscription now.")
+    }, [])
 
-        try {
-            // Dynamically import to safely use window/navigator
-            const { subscribeUserToPush } = await import('@/lib/push-manager')
-            const subscription = await subscribeUserToPush()
-
-            if (subscription) {
-                // Save to server
-                const response = await fetch('/api/web-push', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify(subscription),
-                })
-
-                if (response.ok) {
-                    console.log('Push subscription saved to server')
-                } else {
-                    console.error('Failed to save subscription to server:', await response.text())
-                }
-            }
-        } catch (error) {
-            console.error('Failed to subscribe to push:', error)
-        }
-    }, [userId])
-
-    // Auto-subscribe if permission is already granted
+    // Auto-subscribe removed as OneSignal handles it
+    /*
     useEffect(() => {
         if (!userId) return
 
@@ -185,6 +163,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
             }
         }
     }, [userId, subscribeToPush])
+    */
 
 
 

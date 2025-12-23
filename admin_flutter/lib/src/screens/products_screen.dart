@@ -382,11 +382,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
       );
     }
 
-    final isDesktop = MediaQuery.of(context).size.width > 900;
+    final isDesktop = MediaQuery.of(context).size.width >= 1000;
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Header & Stats
           Padding(
@@ -405,7 +406,16 @@ class _ProductsScreenState extends State<ProductsScreen> {
                       ],
                     ),
                     Row(
-                      children: _buildHeaderActions(),
+                      children: [
+                        ..._buildHeaderActions(),
+                        const SizedBox(width: 12),
+                        ElevatedButton.icon(
+                          onPressed: () => setState(() => _isCreating = true),
+                          icon: const Icon(LucideIcons.plus, size: 18),
+                          label: const Text('Yeni Ürün'),
+                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -508,7 +518,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
                             });
                          },
                       ),
-                      // Mobile filters omitted for brevity, user can scroll horizontal chips if needed or just basic search
                     ],
                   ),
           ),
@@ -551,6 +560,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       ),
     );
   }
+
   
   Widget _buildBulkActionButton(IconData icon, String label, Color color, VoidCallback onPressed) {
     return ElevatedButton.icon(
@@ -569,6 +579,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
             child: DataGrid(
@@ -655,7 +666,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
             ),
           ),
           if (_hasMore)
-            TextButton(onPressed: () => _loadProducts(loadMore: true), child: const Text('Daha Fazla Yükle')),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Center(
+                child: TextButton(onPressed: () => _loadProducts(loadMore: true), child: const Text('Daha Fazla Yükle')),
+              ),
+            ),
         ],
       ),
     );

@@ -6,6 +6,7 @@ import '../services/image_upload_service.dart';
 import '../models/category.dart';
 import '../repositories/category_repository.dart';
 import '../widgets/admin_layout.dart';
+import '../theme/theme_provider.dart';
 
 class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({super.key});
@@ -86,79 +87,109 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Kategoriler', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                ElevatedButton.icon(
-                  onPressed: () => _showEditDialog(),
-                  icon: const Icon(LucideIcons.plus, size: 18),
-                  label: const Text('Yeni Kategori'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            
-            // Search
-            TextField(
-              decoration: const InputDecoration(
-                hintText: 'Kategori ara...',
-                prefixIcon: Icon(LucideIcons.search),
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (val) {
-                _searchQuery = val;
-                _loadCategories();
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Table
-            Expanded(
-              child: _isLoading 
-                ? const Center(child: CircularProgressIndicator())
-                : Card(
-                    child: ListView.separated(
-                      itemCount: _categories.length,
-                      separatorBuilder: (ctx, index) => const Divider(height: 1),
-                      itemBuilder: (context, index) {
-                        final cat = _categories[index];
-                        return ListTile(
-                          leading: Container(
-                            width: 40, height: 40,
-                            decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(8)),
-                            child: cat.imageUrl != null 
-                              ? Image.network(cat.imageUrl!, fit: BoxFit.cover, errorBuilder: (_,__,___) => const Icon(LucideIcons.image, size: 20))
-                              : const Icon(LucideIcons.layers, size: 20, color: Colors.grey),
-                          ),
-                          title: Text(cat.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                          subtitle: Text(cat.slug),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: const Icon(LucideIcons.pencil, size: 18, color: Colors.blue),
-                                onPressed: () => _showEditDialog(cat),
-                              ),
-                              IconButton(
-                                icon: const Icon(LucideIcons.trash2, size: 18, color: Colors.red),
-                                onPressed: () => _deleteCategory(cat),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
+      backgroundColor: Colors.transparent,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+        // Header
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                   Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('KATEGORİ YÖNETİMİ',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.5)),
+                      const Text('Kategoriler', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                    ],
                   ),
-            ),
-          ],
+                  ElevatedButton.icon(
+                    onPressed: () => _showEditDialog(),
+                    icon: const Icon(LucideIcons.plus, size: 18),
+                    label: const Text('Yeni Kategori'),
+                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
+        
+        // Search & Filter
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: TextField(
+            decoration: InputDecoration(
+              hintText: 'Kategori ara...',
+              prefixIcon: Icon(LucideIcons.search, size: 20, color: AppColors.slate400),
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppColors.slate200)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppColors.slate200)),
+              contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
+            ),
+            onChanged: (val) {
+              _searchQuery = val;
+              _loadCategories();
+            },
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Table List
+        Expanded(
+          child: _isLoading 
+            ? const Center(child: CircularProgressIndicator())
+            : Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Card(
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    side: BorderSide(color: AppColors.slate200),
+                  ),
+                  child: ListView.separated(
+                    itemCount: _categories.length,
+                    separatorBuilder: (ctx, index) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final cat = _categories[index];
+                      return ListTile(
+                        leading: Container(
+                          width: 40, height: 40,
+                          decoration: BoxDecoration(color: AppColors.slate100, borderRadius: BorderRadius.circular(8)),
+                          child: cat.imageUrl != null 
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.network(cat.imageUrl!, fit: BoxFit.cover, errorBuilder: (_,__,___) => const Icon(LucideIcons.image, size: 20))
+                              )
+                            : Icon(LucideIcons.layers, size: 20, color: AppColors.slate400),
+                        ),
+                        title: Text(cat.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text(cat.slug, style: TextStyle(fontSize: 12, color: AppColors.slate500)),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(LucideIcons.pencil, size: 18, color: Colors.blue),
+                              onPressed: () => _showEditDialog(cat),
+                            ),
+                            IconButton(
+                              icon: const Icon(LucideIcons.trash2, size: 18, color: Colors.red),
+                              onPressed: () => _deleteCategory(cat),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+        ),
+      ],
       ),
     );
   }

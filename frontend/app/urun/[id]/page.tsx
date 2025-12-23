@@ -23,7 +23,8 @@ async function getProduct(idOrSlug: string): Promise<Product | null> {
           code
         )
       )
-    )
+    ),
+    variants:product_variants(*)
   `)
 
   if (isUuid) {
@@ -59,6 +60,7 @@ async function getProduct(idOrSlug: string): Promise<Product | null> {
     flavor: productData.flavor,
     isNew: productData.is_new,
     isBestSeller: productData.is_bestseller,
+    productType: productData.product_type,
     // SEO Fields
     // seoTitle: productData.seo_title,
     // seoDescription: productData.seo_description
@@ -66,7 +68,15 @@ async function getProduct(idOrSlug: string): Promise<Product | null> {
       name: pa.attribute_values?.attributes?.name,
       value: pa.attribute_values?.value,
       code: pa.attribute_values?.attributes?.code
-    })).filter((s: any) => s.name && s.value) || []
+    })).filter((s: any) => s.name && s.value) || [],
+    variants: productData.variants?.map((v: any) => ({
+      id: v.id,
+      name: v.name,
+      sku: v.sku,
+      price: v.price,
+      stock: v.stock_quantity,
+      options: v.options
+    })) || []
   } as any // Cast to any to include extra SEO props if needed
 }
 

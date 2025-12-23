@@ -255,7 +255,23 @@ class ProductRepository {
   // Variant Methods
 
   Future<void> createVariant(Map<String, dynamic> data) async {
-    await _client.from('product_variants').insert(data);
+    final res = await _client.from('product_variants').insert(data).select().single();
+    
+    // Auto-create inventory if stock > 0
+    // This ensures the inventory trigger syncs back correctly
+    final stock = data['stock_quantity'];
+    if (stock != null && stock is int && stock > 0) {
+       // Fetch default warehouse (limit 1 for now)
+       final warehouse = await _client.from('warehouses').select('id').limit(1).maybeSingle();
+       if (warehouse != null) {
+          await _client.from('inventory').insert({
+             'product_id': data['product_id'],
+             'variant_id': res['id'],
+             'warehouse_id': warehouse['id'],
+             'quantity': stock
+          });
+       }
+    }
   }
 
   Future<void> updateVariant(String id, Map<String, dynamic> data) async {

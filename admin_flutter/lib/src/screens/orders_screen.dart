@@ -346,11 +346,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
       );
     }
 
-    final isDesktop = MediaQuery.of(context).size.width > 900;
+    final isDesktop = MediaQuery.of(context).size.width >= 1000;
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Header & Stats
           Padding(
@@ -553,126 +554,112 @@ class _OrdersScreenState extends State<OrdersScreen> {
   Widget _buildDesktopTable() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 0),
-      child: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              child: DataGrid(
-                columns: [
-                  DataGridColumn(
-                    labelWidget: Center(
-                      child: Checkbox(
-                        value: _orders.isNotEmpty && _selectedIds.length == _orders.length,
-                        onChanged: (_) => _selectAll(),
-                        activeColor: AppColors.primary,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                      ),
-                    ), 
-                    width: const FlexColumnWidth(0.5),
-                    align: TextAlign.center,
-                  ),
-                  const DataGridColumn(label: 'SİPARİŞ NO', width: FlexColumnWidth(1.2)),
-                  const DataGridColumn(label: 'MÜŞTERİ', width: FlexColumnWidth(2)),
-                  const DataGridColumn(label: 'TUTAR', width: FlexColumnWidth(1.5), align: TextAlign.right),
-                  const DataGridColumn(label: 'DURUM', width: FlexColumnWidth(1.5), align: TextAlign.center),
-                  const DataGridColumn(label: 'TARİH', width: FlexColumnWidth(1.5), align: TextAlign.right),
-                  const DataGridColumn(label: 'İŞLEMLER', width: FlexColumnWidth(1), align: TextAlign.right),
-                ],
-                rows: _orders.map((order) {
-                  final isSelected = _selectedIds.contains(order.id);
-                  return DataGridRow(
-                    selected: isSelected,
-                    onTap: () {
-                       setState(() {
-                        _selectedOrderId = order.id;
-                      });
-                    },
-                    cells: [
-                      // Checkbox
-                      Center(
-                        child: Checkbox(
-                          value: isSelected,
-                          onChanged: (_) => _toggleSelection(order.id),
-                          activeColor: AppColors.primary,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                        ),
-                      ),
-                      // Order No
-                      Text(
-                        '#${order.orderNumber}', 
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace'),
-                      ),
-                      // Customer
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(order.customerName, style: const TextStyle(fontWeight: FontWeight.w500)),
-                          if (order.customerPhone.isNotEmpty)
-                             Text(order.customerPhone, style: const TextStyle(fontSize: 11, color: AppColors.slate400)),
-                        ],
-                      ),
-                      // Total
-                      Text(
-                        _formatCurrency(order.total), 
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      // Status
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: _getStatusColor(order.status).withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: _getStatusColor(order.status).withOpacity(0.2)),
-                        ),
-                        child: Text(
-                          _getStatusLabel(order.status),
-                          style: TextStyle(
-                            color: _getStatusColor(order.status), 
-                            fontSize: 11, 
-                            fontWeight: FontWeight.w600
-                          ),
-                        ),
-                      ),
-                      // Date
-                      Text(
-                        _formatDate(order.createdAt).split(' ')[0], // Date only
-                        style: const TextStyle(color: AppColors.slate500, fontSize: 13),
-                      ),
-                       // Actions
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                           IconButton(
-                             icon: const Icon(LucideIcons.truck, size: 16, color: AppColors.slate400),
-                             onPressed: () => _showShippingDialog(order),
-                             tooltip: 'Kargola',
-                           ),
-                           IconButton(
-                             icon: const Icon(LucideIcons.printer, size: 16, color: AppColors.slate400),
-                             onPressed: () {
-                               // Stop propagation?? Well, row tap opens detail. This is fine.
-                               InvoiceService().printInvoice(order);
-                             },
-                             tooltip: 'Yazdır',
-                           ),
-                           Icon(LucideIcons.chevronRight, size: 16, color: AppColors.slate300),
-                        ],
-                      ),
-                    ],
-                  );
-                }).toList(),
-              ),
+      child: DataGrid(
+          columns: [
+            DataGridColumn(
+              labelWidget: Center(
+                child: Checkbox(
+                  value: _orders.isNotEmpty && _selectedIds.length == _orders.length,
+                  onChanged: (_) => _selectAll(),
+                  activeColor: AppColors.primary,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                ),
+              ), 
+              width: const FlexColumnWidth(0.5),
+              align: TextAlign.center,
             ),
-          ),
-          // Desktop Pagination controls could go here
-          if (_hasMore)
-            TextButton(
-              onPressed: () => _loadOrders(loadMore: true),
-              child: _isLoadingMore ? const CircularProgressIndicator() : const Text('Daha Fazla Yükle'),
-            )
-        ],
-      ),
+            const DataGridColumn(label: 'SİPARİŞ NO', width: FlexColumnWidth(1.2)),
+            const DataGridColumn(label: 'MÜŞTERİ', width: FlexColumnWidth(2)),
+            const DataGridColumn(label: 'TUTAR', width: FlexColumnWidth(1.5), align: TextAlign.right),
+            const DataGridColumn(label: 'DURUM', width: FlexColumnWidth(1.5), align: TextAlign.center),
+            const DataGridColumn(label: 'TARİH', width: FlexColumnWidth(1.5), align: TextAlign.right),
+            const DataGridColumn(label: 'İŞLEMLER', width: FlexColumnWidth(1), align: TextAlign.right),
+          ],
+          rows: _orders.map((order) {
+            final isSelected = _selectedIds.contains(order.id);
+            return DataGridRow(
+              selected: isSelected,
+              onTap: () {
+                 setState(() {
+                  _selectedOrderId = order.id;
+                });
+              },
+              cells: [
+                // Checkbox
+                Center(
+                  child: Checkbox(
+                    value: isSelected,
+                    onChanged: (_) => _toggleSelection(order.id),
+                    activeColor: AppColors.primary,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                  ),
+                ),
+                // Order No
+                Text(
+                  '#${order.orderNumber}', 
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace'),
+                ),
+                // Customer
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(order.customerName, style: const TextStyle(fontWeight: FontWeight.w500)),
+                    if (order.customerPhone.isNotEmpty)
+                       Text(order.customerPhone, style: const TextStyle(fontSize: 11, color: AppColors.slate400)),
+                  ],
+                ),
+                // Total
+                Text(
+                  _formatCurrency(order.total), 
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                // Status
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: _getStatusColor(order.status).withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: _getStatusColor(order.status).withOpacity(0.2)),
+                  ),
+                  child: Text(
+                    _getStatusLabel(order.status),
+                    style: TextStyle(
+                      color: _getStatusColor(order.status), 
+                      fontSize: 11, 
+                      fontWeight: FontWeight.w600
+                    ),
+                  ),
+                ),
+                // Date
+                Text(
+                  _formatDate(order.createdAt).split(' ')[0], // Date only
+                  style: const TextStyle(color: AppColors.slate500, fontSize: 13),
+                ),
+                 // Actions
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                     IconButton(
+                       icon: const Icon(LucideIcons.truck, size: 16, color: AppColors.slate400),
+                       onPressed: () => _showShippingDialog(order),
+                       tooltip: 'Kargola',
+                     ),
+                     IconButton(
+                       icon: const Icon(LucideIcons.printer, size: 16, color: AppColors.slate400),
+                       onPressed: () {
+                         // Stop propagation?? Well, row tap opens detail. This is fine.
+                         InvoiceService().printInvoice(order);
+                       },
+                       tooltip: 'Yazdır',
+                     ),
+                     Icon(LucideIcons.chevronRight, size: 16, color: AppColors.slate300),
+                  ],
+                ),
+              ],
+            );
+          }).toList(),
+        ),
     );
   }
 

@@ -31,6 +31,9 @@ class ImageUploadService {
       final res = await Supabase.instance.client.functions.invoke(
         'upload-image',
         method: HttpMethod.get,
+        headers: {
+          'Authorization': 'Bearer ${session.accessToken}',
+        },
         queryParameters: {
           'filename': webpFilename,
           'contentType': webpContentType,

@@ -1,6 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.21.0"
-import webpush from "https://esm.sh/web-push@3.6.3"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -18,7 +17,8 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     )
 
-    const { user_id, title, body, url } = await req.json()
+    // 1. Parse Request Payload
+    const { user_id, title, body, url, data } = await req.json()
 
     if (!user_id || !title || !body) {
       return new Response(JSON.stringify({ error: 'Missing required fields: user_id, title, body' }), {
@@ -27,69 +27,65 @@ serve(async (req) => {
       })
     }
 
-    // 1. Get Subscriptions from DB
-    // We assume 'push_subscriptions' table has 'subscription' column as JSONB
-    const { data: subscriptions, error: dbError } = await supabase
-      .from('push_subscriptions')
-      .select('subscription')
-      .eq('user_id', user_id)
+    // 2. Fetch Store Settings to get OneSignal Keys
+    const { data: store, error: storeError } = await supabase
+      .from('stores')
+      .select('integrations')
+      .limit(1)
+      .maybeSingle()
 
-    if (dbError) {
-      throw new Error(`Database Error: ${dbError.message}`)
-    }
+    if (storeError || !store) throw new Error('Store config not found')
+    
+    // Parse integrations JSON
+    const integrations = store.integrations || {}
+    const appId = integrations.onesignal_app_id || integrations.onesignalAppId
+    const apiKey = integrations.onesignal_api_key || integrations.onesignalApiKey
 
-    if (!subscriptions || subscriptions.length === 0) {
-      return new Response(JSON.stringify({ message: 'No subscriptions found for user' }), {
-        status: 200,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    if (!appId || !apiKey) {
+      console.log('OneSignal keys missing in store settings')
+      return new Response(JSON.stringify({ message: 'OneSignal not configured in Store Settings' }), { 
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
       })
     }
 
-    // 2. Configure Web Push
-    const vapidSubject = Deno.env.get('VAPID_SUBJECT') || 'mailto:admin@example.com'
-    const vapidPublicKey = Deno.env.get('VAPID_PUBLIC_KEY') || Deno.env.get('NEXT_PUBLIC_VAPID_PUBLIC_KEY')
-    const vapidPrivateKey = Deno.env.get('VAPID_PRIVATE_KEY')
-
-    if (!vapidPublicKey || !vapidPrivateKey) {
-      throw new Error('VAPID keys are missing in environment configuration')
+    // 3. Send to OneSignal
+    console.log(`Sending OneSignal Push to ${user_id}`)
+    
+    const requestBody = {
+      app_id: appId,
+      include_aliases: {
+          external_id: [user_id] 
+      },
+      target_channel: "push",
+      headings: { en: title },
+      contents: { en: body },
+      url: url,
+      data: data || {}
     }
 
-    webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey)
-
-    // 3. Send Notifications
-    const payload = JSON.stringify({
-      title,
-      body,
-      url: url ?? '/',
-      icon: '/icon-192x192.png' // Default icon
+    const osRes = await fetch("https://onesignal.com/api/v1/notifications", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Authorization": `Basic ${apiKey}`
+      },
+      body: JSON.stringify(requestBody)
     })
 
-    const results = await Promise.allSettled(
-      subscriptions.map(async (sub) => {
-        try {
-          await webpush.sendNotification(sub.subscription, payload)
-          return { success: true }
-        } catch (err) {
-          console.error('Send Error:', err)
-          // Optional: Delete invalid subscription from DB if 410 Gone
-          return { success: false, error: err }
-        }
-      })
-    )
+    const osData = await osRes.json()
+    console.log("OneSignal Response:", osData)
 
-    const successCount = results.filter(r => r.status === 'fulfilled' && r.value.success).length
-    const failureCount = results.length - successCount
+    if (osData.errors) {
+        return new Response(JSON.stringify({ error: osData.errors }), {
+            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+    }
 
     return new Response(
-      JSON.stringify({
-        success: true,
-        sent: successCount,
-        failed: failureCount,
-        message: `Sent ${successCount} notifications, ${failureCount} failed.`
-      }),
-      {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      }
+      JSON.stringify({ success: true, oneSignal: osData }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
 
   } catch (error) {

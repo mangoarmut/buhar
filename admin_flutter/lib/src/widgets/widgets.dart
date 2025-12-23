@@ -4,3 +4,4 @@ export 'fuse_header.dart';
 export 'fuse_sidebar.dart';
 export 'fuse_cards.dart';
 export 'network_image_wrapper.dart';
+export 'product_variation_generator.dart';

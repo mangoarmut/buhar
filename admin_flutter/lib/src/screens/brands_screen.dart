@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/brand.dart';
 import '../repositories/brand_repository.dart';
+import '../theme/theme_provider.dart';
 
 class BrandsScreen extends StatefulWidget {
   const BrandsScreen({super.key});
@@ -80,79 +81,110 @@ class _BrandsScreenState extends State<BrandsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Markalar', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                ElevatedButton.icon(
-                  onPressed: () => _showEditDialog(),
-                  icon: const Icon(LucideIcons.plus, size: 18),
-                  label: const Text('Yeni Marka'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            
-            // Search
-            TextField(
-              decoration: const InputDecoration(
-                hintText: 'Marka ara...',
-                prefixIcon: Icon(LucideIcons.search),
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (val) {
-                _searchQuery = val;
-                _loadBrands();
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Table
-            Expanded(
-              child: _isLoading 
-                ? const Center(child: CircularProgressIndicator())
-                : Card(
-                    child: ListView.separated(
-                      itemCount: _brands.length,
-                      separatorBuilder: (ctx, index) => const Divider(height: 1),
-                      itemBuilder: (context, index) {
-                        final brand = _brands[index];
-                        return ListTile(
-                          leading: Container(
-                            width: 40, height: 40,
-                            decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(8)),
-                            child: brand.logoUrl != null 
-                              ? Image.network(brand.logoUrl!, fit: BoxFit.cover, errorBuilder: (_,__,___) => const Icon(LucideIcons.tag, size: 20))
-                              : const Icon(LucideIcons.tag, size: 20, color: Colors.grey),
-                          ),
-                          title: Text(brand.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                          subtitle: Text(brand.slug),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: const Icon(LucideIcons.pencil, size: 18, color: Colors.blue),
-                                onPressed: () => _showEditDialog(brand),
-                              ),
-                              IconButton(
-                                icon: const Icon(LucideIcons.trash2, size: 18, color: Colors.red),
-                                onPressed: () => _deleteBrand(brand),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
+      backgroundColor: Colors.transparent,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Header
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                   Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('MARKA YÖNETİMİ',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.5)),
+                      const Text('Markalar', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: () => _showEditDialog(),
+                    icon: const Icon(LucideIcons.plus, size: 18),
+                    label: const Text('Yeni Marka'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
                     ),
                   ),
-            ),
-          ],
+                ],
+              ),
+              const SizedBox(height: 16),
+              
+              // Search
+              TextField(
+                decoration: InputDecoration(
+                  hintText: 'Marka ara...',
+                  prefixIcon: Icon(LucideIcons.search, size: 20, color: AppColors.slate400),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppColors.slate200)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppColors.slate200)),
+                  filled: true,
+                  fillColor: Colors.white,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
+                ),
+                onChanged: (val) {
+                  _searchQuery = val;
+                  _loadBrands();
+                },
+              ),
+              const SizedBox(height: 16),
+
+              // Table
+              SizedBox(
+                height: MediaQuery.of(context).size.height - 250, // Finite height for the inner column's expanded child
+                child: _isLoading 
+                  ? const Center(child: CircularProgressIndicator())
+                  : Card(
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        side: BorderSide(color: AppColors.slate200),
+                      ),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: _brands.length,
+                        separatorBuilder: (ctx, index) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final brand = _brands[index];
+                          return ListTile(
+                            leading: Container(
+                              width: 40, height: 40,
+                              decoration: BoxDecoration(color: AppColors.slate100, borderRadius: BorderRadius.circular(8)),
+                              child: brand.logoUrl != null 
+                                ? ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Image.network(brand.logoUrl!, fit: BoxFit.cover, errorBuilder: (_,__,___) => const Icon(LucideIcons.tag, size: 20))
+                                  )
+                                : Icon(LucideIcons.tag, size: 20, color: AppColors.slate400),
+                            ),
+                            title: Text(brand.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                            subtitle: Text(brand.slug, style: TextStyle(fontSize: 12, color: AppColors.slate500)),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(LucideIcons.pencil, size: 18, color: Colors.blue),
+                                  onPressed: () => _showEditDialog(brand),
+                                ),
+                                IconButton(
+                                  icon: const Icon(LucideIcons.trash2, size: 18, color: Colors.red),
+                                  onPressed: () => _deleteBrand(brand),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+              ),
+            ],
+          ),
         ),
+      ],
       ),
     );
   }
