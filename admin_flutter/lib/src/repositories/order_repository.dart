@@ -40,15 +40,15 @@ class OrderRepository {
   Future<List<Order>> getRecent({int limit = 5, String? storeId}) async {
     var query = _client
         .from('orders')
-        .select('*, order_items(*)')
-        .order('created_at', ascending: false)
-        .limit(limit);
+        .select('*, order_items(*)');
 
     if (storeId != null) {
        query = query.eq('store_id', storeId);
     }
 
-    final response = await query;
+    final response = await query
+        .order('created_at', ascending: false)
+        .limit(limit);
 
     return (response as List).map((e) => Order.fromJson(e)).toList();
   }
