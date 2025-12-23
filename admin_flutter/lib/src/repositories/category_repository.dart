@@ -25,8 +25,9 @@ class CategoryRepository {
 
     return (response as List).map((e) => Category.fromJson(e)).toList();
   }
-  Future<void> create(Map<String, dynamic> data) async {
-    await _client.from('categories').insert(data);
+  Future<Category> create(Map<String, dynamic> data) async {
+    final res = await _client.from('categories').insert(data).select().single();
+    return Category.fromJson(res);
   }
 
   Future<void> update(String id, Map<String, dynamic> data) async {

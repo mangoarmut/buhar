@@ -299,7 +299,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 children: [
                    const Expanded(child: Text('Kategorileri Seç')),
                    TextButton.icon(
-                     icon: const Icon(LucideIcons.plusCircle, size: 16),
+                     icon: const Icon(LucideIcons.plus, size: 16),
                      label: const Text('Hızlı Ekle'),
                      onPressed: () async {
                         // Quick Add Logic
@@ -326,7 +326,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                             try {
                               // Simple slugify
                               final slug = val.toString().toLowerCase().replaceAll(' ', '-').replaceAll(RegExp(r'[^a-z0-9-]'), '');
-                              final newCat = await _categoryRepo.createCategory({
+                              final newCat = await _categoryRepo.create({
                                 'name': val,
                                 'slug': slug,
                                 'is_active': true,
