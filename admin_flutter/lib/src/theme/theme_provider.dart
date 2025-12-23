@@ -117,6 +117,7 @@ class ThemeProvider extends ChangeNotifier {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         ),
       ),
+      /*
       cardTheme: CardTheme(
         color: surface,
         elevation: 0,
@@ -126,6 +127,7 @@ class ThemeProvider extends ChangeNotifier {
           side: BorderSide(color: border),
         ),
       ),
+      */
     );
   }
 }
