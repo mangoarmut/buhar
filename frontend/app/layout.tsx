@@ -10,7 +10,7 @@ import { getStoreByDomain } from "@/lib/api/stores"
 import { themes, type Theme } from "@/lib/themes"
 import type { Metadata } from 'next'
 
-export const revalidate = 300 // Cache layout/settings for 5 mins
+export const revalidate = 3600 // Cache layout/settings for 1 Hour
 
 const inter = Inter({ subsets: ["latin"] })
 const geistMono = Geist_Mono({ subsets: ["latin"] })
