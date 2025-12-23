@@ -53,58 +53,142 @@ export async function generateMetadata(
   }
 }
 
-// Fetch helper (Server-Side)
-async function fetchProducts(searchParams: any) {
-  // Construct absolute URL basically to reuse API
-  // Or reuse logic. For robustness and time, let's call the API endpoint internally if reachable
-  // But strictly we should use DB access directly for performance.
-  // Replicating filter logic here is good for consistency? 
-  // API route `api/products` is complex. 
-  // Let's assume we pass empty/loading to Client on first render OR 
-  // we do a simple fetchUrl.
+// Helper to safely get domain
+import { headers } from 'next/headers'
 
-  // Since we are running in same container (dev), localhost:3000 should work
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
-  const params = new URLSearchParams(searchParams as any)
-  if (!params.get('page')) params.set('page', '1')
-  if (!params.get('per_page')) params.set('per_page', '12')
-
+// Safe Direct DB Query for Products
+async function getProductsFromDB(searchParams: any) {
   try {
-    const res = await fetch(`${baseUrl}/api/products?${params.toString()}`, { cache: 'no-store' })
-    if (!res.ok) return { products: [], hasMore: false }
-    return await res.json()
+    const supabase = await createClient()
+    const { kategori, marka, q, sort, min_price, max_price, page = '1', per_page = '12' } = searchParams
+
+    // Base Query
+    let query = supabase.from('products').select(`
+      id, name, slug, price, compare_price, image_url, stock_status, is_new, is_featured, created_at,
+      category:categories(name, slug),
+      brand:brands(name, slug)
+    `, { count: 'exact' })
+
+    // Filters
+    if (kategori && kategori !== 'all') {
+      const { data: cat } = await supabase.from('categories').select('id').eq('slug', kategori).single()
+      if (cat) query = query.eq('category_id', cat.id)
+    }
+
+    if (marka) {
+      const { data: br } = await supabase.from('brands').select('id').eq('slug', marka).single()
+      if (br) query = query.eq('brand_id', br.id)
+    }
+
+    if (q) {
+      query = query.or(`name.ilike.%${q}%,short_description.ilike.%${q}%`)
+    }
+
+    // Price
+    if (min_price) query = query.gte('price', min_price)
+    if (max_price) query = query.lte('price', max_price)
+
+    // Sort
+    if (sort === 'price-asc') query = query.order('price', { ascending: true })
+    else if (sort === 'price-desc') query = query.order('price', { ascending: false })
+    else if (sort === 'name-asc') query = query.order('name', { ascending: true })
+    else query = query.order('created_at', { ascending: false }) // default newest
+
+    // Pagination
+    const pageNum = parseInt(page) || 1
+    const limit = parseInt(per_page) || 12
+    const from = (pageNum - 1) * limit
+    const to = from + limit - 1
+
+    query = query.range(from, to)
+
+    const { data, count, error } = await query
+
+    if (error) {
+      console.error('Product Fetch Error:', error)
+      return { products: [], hasMore: false, total: 0 }
+    }
+
+    // Transform to Client Model
+    // Transform to Client Model
+    const products = data?.map(p => {
+      // Supabase join returns array or object depending on relation, ensure safe access
+      const cat = Array.isArray(p.category) ? p.category[0] : p.category
+      const br = Array.isArray(p.brand) ? p.brand[0] : p.brand
+
+      return {
+        id: p.id,
+        name: p.name,
+        slug: p.slug,
+        price: p.price,
+        originalPrice: p.compare_price,
+        image: p.image_url,
+        description: '', // Required by Product interface
+        category: cat?.slug || 'genel',
+        brand: br ? { name: br.name, slug: br.slug } : undefined, // Provide brand object or name as needed, ListClient might usually just need display 
+        inStock: p.stock_status === 'in_stock',
+        rating: 0,
+        reviewCount: 0,
+        isNew: p.is_new,
+        isBestSeller: p.is_featured
+      }
+    }) || []
+
+    return {
+      products,
+      hasMore: (count || 0) > (from + products.length),
+      total: count || 0
+    }
   } catch (e) {
-    console.error("SS Fetch Error", e)
-    return { products: [], hasMore: false }
+    console.error('Critical Fetch Error:', e)
+    return { products: [], hasMore: false, total: 0 }
   }
 }
 
-async function fetchCategories() {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
-  const res = await fetch(`${baseUrl}/api/categories`, { cache: 'force-cache' }) // Cache categories
-  if (!res.ok) return []
-  return await res.json()
+async function getCategoriesFromDB() {
+  try {
+    const supabase = await createClient()
+    const { data } = await supabase.from('categories').select('*').order('name')
+    return data?.map(c => ({
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
+      image: c.image_url,
+      description: c.description || '',
+      productCount: 0
+    })) || []
+  } catch (e) { return [] }
 }
 
-async function fetchBrands() {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
-  const res = await fetch(`${baseUrl}/api/brands`, { cache: 'force-cache' })
-  if (!res.ok) return []
-  return await res.json()
+async function getBrandsFromDB() {
+  try {
+    const supabase = await createClient()
+    const { data } = await supabase.from('brands').select('*').order('name')
+    return data?.map(b => ({
+      id: b.id,
+      name: b.name,
+      slug: b.slug,
+      image: b.image_url,
+      logo_url: b.image_url || '',
+      description: ''
+    })) || []
+  } catch (e) { return [] }
 }
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   const resolvedSearchParams = await searchParams
+
+  // Parallel Fetch
   const [data, categories, brands] = await Promise.all([
-    fetchProducts(resolvedSearchParams),
-    fetchCategories(),
-    fetchBrands()
+    getProductsFromDB(resolvedSearchParams),
+    getCategoriesFromDB(),
+    getBrandsFromDB()
   ])
 
   return (
     <ProductListClient
-      initialProducts={data.products || []}
-      initialHasMore={data.hasMore || false}
+      initialProducts={data.products}
+      initialHasMore={data.hasMore}
       initialCategories={categories}
       initialBrands={brands}
     />
