@@ -267,6 +267,35 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _showCategorySelectionDialog() async {
+    // 1. Organize Categories into Hierarchy for Display
+    // Note: This is a simple visual sort. For deep nesting, recursive approach is better.
+    // Here we find Roots and their Children.
+    final roots = _categories.where((c) => c.parentId == null).toList();
+    final childrenMap = <String, List<Category>>{};
+    for (var c in _categories) {
+      if (c.parentId != null) {
+        childrenMap.putIfAbsent(c.parentId!, () => []).add(c);
+      }
+    }
+
+    // Flatten logic for ListView
+    final List<Category> displayList = [];
+    final List<int> indentLevel = [];
+
+    // Recursive function to build flat list
+    void buildList(String? parentId, int level) {
+      final relevant = parentId == null ? roots : (childrenMap[parentId] ?? []);
+      for (var cat in relevant) {
+        displayList.add(cat);
+        indentLevel.add(level);
+        buildList(cat.id, level + 1);
+      }
+    }
+    buildList(null, 0);
+
+    // Also add orphans (categories with parentId that doesn't exist in fetched set)
+    // ... skipped for simplicity, assuming integrity.
+
     await showDialog(
       context: context,
       builder: (context) {
@@ -274,38 +303,48 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           builder: (context, setStateDialog) {
             return AlertDialog(
               title: const Text('Kategorileri Seç'),
-              content: Container(
+              content: SizedBox(
                 width: double.maxFinite,
-                constraints: const BoxConstraints(maxHeight: 400),
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: _categories.length,
+                height: 400,
+                child: ListView.separated(
+                  itemCount: displayList.length,
+                  separatorBuilder: (ctx, i) => const Divider(height: 1),
                   itemBuilder: (context, index) {
-                    final cat = _categories[index];
+                    final cat = displayList[index];
+                    final level = indentLevel[index];
                     final isSelected = _selectedCategoryIds.contains(cat.id);
-                    return CheckboxListTile(
-                      title: Text(cat.name),
-                      value: isSelected,
-                      onChanged: (bool? value) {
-                        setStateDialog(() {
-                          if (value == true) {
-                            if (!_selectedCategoryIds.contains(cat.id)) {
-                               _selectedCategoryIds.add(cat.id);
+                    
+                    return InkWell(
+                      onTap: () {
+                         setStateDialog(() {
+                            if (isSelected) {
+                              _selectedCategoryIds.remove(cat.id);
+                            } else {
+                              _selectedCategoryIds.add(cat.id);
                             }
-                          } else {
-                            _selectedCategoryIds.remove(cat.id);
-                          }
-                        });
+                         });
                       },
+                      child: Padding(
+                        padding: EdgeInsets.only(left: 16.0 + (level * 24), top: 12, bottom: 12, right: 16),
+                        child: Row(
+                          children: [
+                            Icon(
+                              isSelected ? LucideIcons.checkSquare : LucideIcons.square,
+                              color: isSelected ? AppColors.primary : Colors.grey,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(child: Text(cat.name, style: TextStyle(fontWeight: level == 0 ? FontWeight.bold : FontWeight.normal))),
+                          ],
+                        ),
+                      ),
                     );
                   },
                 ),
               ),
               actions: [
                 TextButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                  }, 
+                  onPressed: () => Navigator.pop(context), 
                   child: const Text('Tamam')
                 ),
               ],
@@ -898,36 +937,61 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             const Text('Kategoriler', style: TextStyle(fontSize: 14, color: Colors.grey)),
             const SizedBox(height: 8),
             Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  ..._selectedCategoryIds.map((id) {
-                    final cat = _categories.firstWhere((c) => c.id == id, orElse: () => Category(id: id, name: 'Bilinmeyen', slug: ''));
-                    return Chip(
-                      label: Text(cat.name, style: const TextStyle(fontSize: 12)),
-                      deleteIcon: const Icon(LucideIcons.x, size: 14),
-                      onDeleted: () => setState(() => _selectedCategoryIds.remove(id)),
-                      backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
-                      side: BorderSide.none,
-                    );
-                  }),
-                  ActionChip(
-                    avatar: const Icon(LucideIcons.plus, size: 14),
-                    label: const Text('Ekle'),
-                    onPressed: _showCategorySelectionDialog,
-                    backgroundColor: Colors.grey[100],
-                    side: BorderSide.none,
-                  ),
-                ],
-              ),
+               width: double.infinity,
+               padding: const EdgeInsets.all(12),
+               decoration: BoxDecoration(
+                 border: Border.all(color: Colors.grey.shade300),
+                 borderRadius: BorderRadius.circular(8),
+               ),
+               child: Column(
+                 crossAxisAlignment: CrossAxisAlignment.start,
+                 children: [
+                   if (_selectedCategoryIds.isEmpty)
+                     const Text('Hiçbir kategori seçilmedi.', style: TextStyle(color: Colors.grey, fontSize: 13, fontStyle: FontStyle.italic)),
+                   
+                   if (_selectedCategoryIds.isNotEmpty)
+                     Wrap(
+                       spacing: 8,
+                       runSpacing: 8,
+                       children: _selectedCategoryIds.map((id) {
+                          final cat = _categories.firstWhere((c) => c.id == id, orElse: () => Category(id: id, name: 'Bilinmeyen', slug: ''));
+                          return Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).primaryColor.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.2)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(cat.name, style: TextStyle(fontSize: 12, color: Theme.of(context).primaryColor, fontWeight: FontWeight.w500)),
+                                const SizedBox(width: 4),
+                                InkWell(
+                                  onTap: () => setState(() => _selectedCategoryIds.remove(id)),
+                                  child: Icon(LucideIcons.x, size: 14, color: Theme.of(context).primaryColor),
+                                )
+                              ],
+                            ),
+                          );
+                       }).toList(),
+                     ),
+
+                   const SizedBox(height: 12),
+                   SizedBox(
+                     width: double.infinity,
+                     child: OutlinedButton.icon(
+                       onPressed: _showCategorySelectionDialog,
+                       icon: const Icon(LucideIcons.list, size: 16),
+                       label: const Text('Kategorileri Düzenle/Seç'),
+                       style: OutlinedButton.styleFrom(
+                         padding: const EdgeInsets.symmetric(vertical: 12),
+                         side: const BorderSide(color: Colors.grey),
+                       ),
+                     ),
+                   )
+                 ],
+               ),
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(

@@ -76,7 +76,7 @@ async function getAllProductsFromDB() {
       `)
       .eq('is_active', true)
       .order('created_at', { ascending: false })
-      .limit(1000)
+      .limit(300)
 
     if (error) {
       console.error('Product Fetch Error:', error)
