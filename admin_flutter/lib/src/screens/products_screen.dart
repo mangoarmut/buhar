@@ -419,9 +419,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
               margin: const EdgeInsets.symmetric(horizontal: 24),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.1),
+                color: AppColors.primary.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                border: Border.all(color: AppColors.primary.withOpacity(0.2)),
               ),
               child: isDesktop 
                   ? Row(
@@ -627,7 +627,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: _getStockColor(product).withValues(alpha: 0.1),
+                        color: _getStockColor(product).withOpacity(0.1),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text('${product.stockQuantity}', style: TextStyle(color: _getStockColor(product), fontWeight: FontWeight.bold, fontSize: 12)),
@@ -1024,7 +1024,7 @@ class _ProductListItemState extends State<ProductListItem> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-            color: _isExpanded ? AppColors.primary.withValues(alpha: 0.5) : Theme.of(context).dividerColor,
+            color: _isExpanded ? AppColors.primary.withOpacity(0.5) : Theme.of(context).dividerColor,
           width: _isExpanded ? 1.5 : 1
         ),
       ),
@@ -1087,7 +1087,7 @@ class _ProductListItemState extends State<ProductListItem> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: _getStockColor(widget.product).withValues(alpha: 0.1),
+                  color: _getStockColor(widget.product).withOpacity(0.1),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(

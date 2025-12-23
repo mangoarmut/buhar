@@ -59,7 +59,7 @@ class StatCardV2 extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: (iconColor ?? AppColors.slate500).withValues(alpha: 0.1), // V2 Opacity
+                  color: (iconColor ?? AppColors.slate500).withOpacity(0.1), // V2 Opacity
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(icon, size: 24, color: iconColor ?? AppColors.slate500),
@@ -73,7 +73,7 @@ class StatCardV2 extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: isTrendUp ? AppColors.emerald.withValues(alpha: 0.1) : AppColors.rose.withValues(alpha: 0.1),
+                    color: isTrendUp ? AppColors.emerald.withOpacity(0.1) : AppColors.rose.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Row(

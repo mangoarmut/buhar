@@ -182,7 +182,7 @@ class _CategoryDialogState extends State<_CategoryDialog> {
   final _descCtrl = TextEditingController();
   final _seoTitleCtrl = TextEditingController();
   final _seoDescCtrl = TextEditingController();
-  final _seoDescCtrl = TextEditingController();
+
   final _repo = CategoryRepository();
   
   String? _parentId;
