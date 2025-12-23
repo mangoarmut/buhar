@@ -26,7 +26,7 @@ _archive_backend/
 .vscode/
 
 # Supabase
-# supabase/functions/
+supabase/functions/
 supabase_data/
 # keep supabase/migrations/ if any
 
