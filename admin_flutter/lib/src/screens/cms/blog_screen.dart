@@ -44,110 +44,207 @@ class _BlogScreenState extends State<BlogScreen> {
     final imageController = TextEditingController(text: post?.coverImage);
     final contentController = TextEditingController(text: post?.contentHtml);
     
+    String selectedTemplate = post?.template ?? 'classic';
     bool isPublished = post?.isPublished ?? false;
+
+    // Template options
+    final templates = {
+      'classic': '📰 Klasik (Sol resim + metin)',
+      'grid': '🔲 Kart Grid (Pinterest tarzı)',
+      'magazine': '📖 Magazine (Hero + grid)',
+    };
 
     await showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(post == null ? 'Yeni Yazı' : 'Yazıyı Düzenle'),
-        content: SizedBox(
+      builder: (context) => Dialog(
+        child: Container(
           width: 900,
-          height: 700,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: titleController,
-                  decoration: const InputDecoration(labelText: 'Başlık', border: OutlineInputBorder()),
-                  onChanged: (val) {
-                    if (post == null && val.isNotEmpty) {
-                       slugController.text = val.toLowerCase().replaceAll(' ', '-').replaceAll(RegExp(r'[^a-z0-9-]'), '');
-                    }
-                  },
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: slugController,
-                  decoration: const InputDecoration(labelText: 'URL (Slug)', border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: excerptController,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Özet', border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: imageController,
-                  decoration: const InputDecoration(labelText: 'Kapak Resmi URL', border: OutlineInputBorder(), prefixIcon: Icon(LucideIcons.image)),
-                ),
-                const SizedBox(height: 16),
-                const Text('İçerik', style: TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                Container(
-                  height: 400,
-                  decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(8)),
-                  child: TextField(
-                    controller: contentController,
-                    maxLines: null,
-                    expands: true,
-                    textAlignVertical: TextAlignVertical.top,
-                    decoration: const InputDecoration(
-                       border: InputBorder.none,
-                       contentPadding: EdgeInsets.all(16),
-                       hintText: 'HTML veya Düz Yazı İçerik...'
-                    ),
+          height: 750,
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    post == null ? '✨ Yeni Blog Yazısı' : '✏️ Yazıyı Düzenle',
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  ),
+                  IconButton(
+                    icon: const Icon(LucideIcons.x),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+              const Divider(),
+              // Content
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Row 1: Title + Slug
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 2,
+                            child: TextField(
+                              controller: titleController,
+                              decoration: const InputDecoration(
+                                labelText: 'Başlık',
+                                border: OutlineInputBorder(),
+                                prefixIcon: Icon(LucideIcons.type),
+                              ),
+                              onChanged: (val) {
+                                if (post == null && val.isNotEmpty) {
+                                  slugController.text = val.toLowerCase()
+                                      .replaceAll(' ', '-')
+                                      .replaceAll(RegExp(r'[^a-z0-9-]'), '');
+                                }
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: TextField(
+                              controller: slugController,
+                              decoration: const InputDecoration(
+                                labelText: 'URL (Slug)',
+                                border: OutlineInputBorder(),
+                                prefixIcon: Icon(LucideIcons.link),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      
+                      // Row 2: Template + Cover Image
+                      Row(
+                        children: [
+                          Expanded(
+                            child: StatefulBuilder(
+                              builder: (context, setStateLocal) => DropdownButtonFormField<String>(
+                                value: selectedTemplate,
+                                decoration: const InputDecoration(
+                                  labelText: '🎨 Şablon Görünümü',
+                                  border: OutlineInputBorder(),
+                                ),
+                                items: templates.entries.map((e) => DropdownMenuItem(
+                                  value: e.key,
+                                  child: Text(e.value),
+                                )).toList(),
+                                onChanged: (val) => setStateLocal(() => selectedTemplate = val ?? 'classic'),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: TextField(
+                              controller: imageController,
+                              decoration: const InputDecoration(
+                                labelText: 'Kapak Resmi URL',
+                                border: OutlineInputBorder(),
+                                prefixIcon: Icon(LucideIcons.image),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      
+                      // Excerpt
+                      TextField(
+                        controller: excerptController,
+                        maxLines: 2,
+                        decoration: const InputDecoration(
+                          labelText: '📝 Özet (Liste görünümünde gösterilir)',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      
+                      // Content with Markdown Editor
+                      const Text('📄 İçerik', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                      const SizedBox(height: 8),
+                      _SimpleMdEditor(controller: contentController),
+                      const SizedBox(height: 16),
+                      
+                      // Publish switch
+                      StatefulBuilder(builder: (context, setStateLocal) {
+                        return SwitchListTile(
+                          title: const Text('Yayınla'),
+                          subtitle: Text(isPublished ? 'Yazı yayında' : 'Yazı taslak olarak kaydedilecek'),
+                          value: isPublished,
+                          onChanged: (val) => setStateLocal(() => isPublished = val),
+                          contentPadding: EdgeInsets.zero,
+                        );
+                      }),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 16),
-                StatefulBuilder(builder: (context, setState) {
-                  return SwitchListTile(
-                    title: const Text('Yayınla'),
-                    value: isPublished,
-                    onChanged: (val) => setState(() => isPublished = val),
-                  );
-                }),
-              ],
-            ),
+              ),
+              const SizedBox(height: 16),
+              // Actions
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('İptal'),
+                  ),
+                  const SizedBox(width: 12),
+                  ElevatedButton.icon(
+                    icon: const Icon(LucideIcons.save),
+                    label: const Text('Kaydet'),
+                    onPressed: () async {
+                      if (titleController.text.isNotEmpty && slugController.text.isNotEmpty) {
+                        final data = {
+                          'title': titleController.text,
+                          'slug': slugController.text,
+                          'excerpt': excerptController.text,
+                          'content_html': contentController.text,
+                          'cover_image': imageController.text,
+                          'template': selectedTemplate,
+                          'is_published': isPublished,
+                          if (isPublished && post?.publishedAt == null) 
+                            'published_at': DateTime.now().toIso8601String(),
+                        };
+                        
+                        try {
+                          Navigator.pop(context);
+                          if (post == null) {
+                            await _cmsRepo.createBlogPost(data);
+                          } else {
+                            await _cmsRepo.updateBlogPost(post.id, data);
+                          }
+                          _loadPosts();
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('✅ Kaydedildi'), backgroundColor: Colors.green),
+                            );
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red),
+                            );
+                          }
+                        }
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('İptal')),
-          ElevatedButton(
-            onPressed: () async {
-              if (titleController.text.isNotEmpty && slugController.text.isNotEmpty) {
-                final content = contentController.text; // Text Field value
-                final data = {
-                  'title': titleController.text,
-                  'slug': slugController.text,
-                  'excerpt': excerptController.text,
-                  'content_html': content,
-                  'cover_image': imageController.text,
-                  'is_published': isPublished,
-                  if (isPublished && post?.publishedAt == null) 'published_at': DateTime.now().toIso8601String(),
-                };
-                
-                try {
-                  Navigator.pop(context);
-                  if (post == null) {
-                    await _cmsRepo.createBlogPost(data);
-                  } else {
-                    await _cmsRepo.updateBlogPost(post.id, data);
-                  }
-                  _loadPosts();
-                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kaydedildi')));
-                } catch (e) {
-                   if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e')));
-                }
-              }
-            },
-            child: const Text('Kaydet'),
-          ),
-        ],
       ),
     );
   }
+
 
   Future<void> _deletePost(BlogPost post) async {
     final confirm = await showDialog<bool>(
@@ -209,6 +306,107 @@ class _BlogScreenState extends State<BlogScreen> {
                     );
                   },
                 ),
+    );
+  }
+}
+
+// Simple Markdown Editor for Blog Content
+class _SimpleMdEditor extends StatefulWidget {
+  final TextEditingController controller;
+  const _SimpleMdEditor({required this.controller});
+
+  @override
+  State<_SimpleMdEditor> createState() => _SimpleMdEditorState();
+}
+
+class _SimpleMdEditorState extends State<_SimpleMdEditor> {
+  void _insert(String prefix, [String suffix = '']) {
+    final text = widget.controller.text;
+    final selection = widget.controller.selection;
+    final position = selection.isValid ? selection.start : text.length;
+    final newText = text.substring(0, position) + prefix + suffix + text.substring(position);
+    widget.controller.text = newText;
+    widget.controller.selection = TextSelection.collapsed(offset: position + prefix.length);
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey.shade300),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Toolbar
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.grey.shade100,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(7)),
+            ),
+            child: Wrap(
+              spacing: 4,
+              children: [
+                _ToolBtn(icon: Icons.format_bold, tooltip: 'Kalın', onTap: () => _insert('**', '**')),
+                _ToolBtn(icon: Icons.format_italic, tooltip: 'İtalik', onTap: () => _insert('*', '*')),
+                _ToolBtn(icon: Icons.title, tooltip: 'Başlık', onTap: () => _insert('\n## ')),
+                _ToolBtn(icon: Icons.format_list_bulleted, tooltip: 'Liste', onTap: () => _insert('\n- ')),
+                _ToolBtn(icon: Icons.link, tooltip: 'Link', onTap: () => _insert('[', '](https://)')),
+                _ToolBtn(icon: Icons.horizontal_rule, tooltip: 'Çizgi', onTap: () => _insert('\n\n---\n\n')),
+              ],
+            ),
+          ),
+          // TextField
+          SizedBox(
+            height: 250,
+            child: TextField(
+              controller: widget.controller,
+              maxLines: null,
+              expands: true,
+              textAlignVertical: TextAlignVertical.top,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+              decoration: const InputDecoration(
+                border: InputBorder.none,
+                contentPadding: EdgeInsets.all(12),
+                hintText: 'Markdown formatında yazın...',
+              ),
+            ),
+          ),
+          // Hint
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Text(
+              '💡 **kalın**, *italik*, ## Başlık, - liste, [link](url)',
+              style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ToolBtn extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  const _ToolBtn({required this.icon, required this.tooltip, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(4),
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Icon(icon, size: 18, color: Colors.grey.shade700),
+        ),
+      ),
     );
   }
 }
