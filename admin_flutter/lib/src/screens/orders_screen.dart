@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
+
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:provider/provider.dart';
@@ -289,6 +292,27 @@ class _OrdersScreenState extends State<OrdersScreen> {
       // 2. Perform API Call
       await _orderRepo.updateStatus(orderId, newStatus);
       
+      // 3. Trigger Push Notification via Webhook
+      final userProvider = Provider.of<UserProvider>(context, listen: false);
+      try {
+        await http.post(
+          Uri.parse('https://hlwlikit.com/api/webhooks/order-update'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'order_id': orderId,
+            'order_number': order.orderNumber,
+            'customer_email': order.customerEmail,
+            'new_status': newStatus,
+            'store_id': userProvider.assignedStoreId,
+            'tracking_number': order.trackingNumber,
+          }),
+        );
+        print('[OrderUpdate] Push notification triggered');
+      } catch (webhookErr) {
+        print('[OrderUpdate] Webhook failed (non-critical): $webhookErr');
+        // Non-blocking: order updated successfully even if push fails
+      }
+      
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -312,6 +336,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       }
     }
   }
+
 
   String _getStatusLabel(String status) {
     switch (status) {
