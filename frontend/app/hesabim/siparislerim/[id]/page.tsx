@@ -127,12 +127,14 @@ export default function SiparisDetayPage({ params }: { params: Promise<{ id: str
         })
     }
 
-    const formatPrice = (price: number) => {
+    const formatPrice = (price: number | null | undefined) => {
+        const safePrice = typeof price === 'number' && !isNaN(price) ? price : 0
         return new Intl.NumberFormat('tr-TR', {
             style: 'currency',
             currency: 'TRY',
-        }).format(price)
+        }).format(safePrice)
     }
+
 
     if (loading) {
         return (
