@@ -139,11 +139,22 @@ export async function createOrder(orderData: CreateOrderData): Promise<OrderResu
     // Customer full name
     const customerName = `${orderData.billing.first_name} ${orderData.billing.last_name}`
 
+    // Get store_id for multi-tenant support
+    // Default to HLW Likit store for now - could be passed from frontend
+    const { data: storeData } = await supabase
+        .from('stores')
+        .select('id')
+        .eq('domain', 'hlwlikit.com')
+        .single()
+    
+    const storeId = storeData?.id || '65f6415b-d952-4a54-9141-382197739038' // Fallback to HLW store
+
     // Create order - using schema columns directly
     const { data: order, error: orderError } = await supabase
         .from('orders')
         .insert({
             order_number: orderNumber,
+            store_id: storeId, // CRITICAL: Add store_id for multi-tenant!
             customer_name: customerName,
             customer_email: orderData.billing.email,
             customer_phone: orderData.billing.phone,
