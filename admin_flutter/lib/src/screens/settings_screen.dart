@@ -184,8 +184,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         });
 
         if (store != null) {
-          print('DEBUG: Store Loaded ID: ${store.id}');
-          print('DEBUG: Store Integrations: ${store.integrations}');
 
           _nameController.text = store.name;
           _domainController.text = store.domain ?? '';
@@ -386,7 +384,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
 
     try {
-      print('DEBUG: Saving Updates: $updates');
       await _settingsRepo.updateStoreSettings(_store!.id, updates);
         if (mounted) {
           await _saveFaqs(); // Save FAQs specifically
@@ -403,9 +400,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 'secret': 'hlwlikit-revalidate-secret-2024',
               }
             });
-            print('DEBUG: Cache revalidation triggered');
           } catch (revalidateError) {
-            print('DEBUG: Revalidation failed (non-critical): $revalidateError');
             // Non-blocking: settings saved successfully even if revalidation fails
           }
           

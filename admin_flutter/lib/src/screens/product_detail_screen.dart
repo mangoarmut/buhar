@@ -97,13 +97,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     _selectedBrandId = p?.brandId;
     _selectedCategoryId = p?.categoryId;
     _selectedCategoryIds = List.from(p?.categoryIds ?? []);
-    print('📂 DEBUG _initializeControllers: p?.categoryIds = ${p?.categoryIds}');
-    print('📂 DEBUG _initializeControllers: _selectedCategoryIds = $_selectedCategoryIds');
     
     // Fallback: If categoryIds empty but categoryId exists (legacy data), add it
     if (_selectedCategoryIds.isEmpty && p?.categoryId != null) {
       _selectedCategoryIds.add(p!.categoryId!);
-      print('📂 DEBUG: Added legacy categoryId fallback');
     }
     _imageUrl = p?.imageUrl;
     _galleryUrls = List.from(p?.galleryUrls ?? []);
@@ -161,7 +158,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         if (widget.product != null) {
           final fullProduct = await _productRepo.getById(widget.product!.id);
           if (fullProduct != null && mounted) {
-            print('📂 DEBUG _loadData: Reloaded fullProduct.categoryIds = ${fullProduct.categoryIds}');
             setState(() {
               _selectedCategoryIds = List.from(fullProduct.categoryIds);
               _variants = List.from(fullProduct.variants ?? []);

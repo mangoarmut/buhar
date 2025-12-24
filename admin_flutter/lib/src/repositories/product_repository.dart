@@ -50,10 +50,7 @@ class ProductRepository {
         .eq('id', id)
         .maybeSingle();
 
-    print('🔍 DEBUG getById: response = $response');
     if (response != null) {
-      print('🔍 DEBUG getById: product_categories = ${response['product_categories']}');
-      print('🔍 DEBUG getById: variants = ${response['variants']}');
     }
 
     return response != null ? Product.fromJson(response) : null;
@@ -167,9 +164,7 @@ class ProductRepository {
         .order('stock_quantity', ascending: false) // Highest stock first
         .limit(limit);
 
-    print('DEBUG: Fetched ${response.length} sufficient products');
     if (response.isNotEmpty) {
-      print('DEBUG: First product variants: ${(response[0]['variants'] as List?)?.length}');
     }
 
     return (response as List).map((e) => Product.fromJson(e)).toList();
@@ -191,12 +186,9 @@ class ProductRepository {
 
     // 3. Sync Categories if changed
     if (categoryIds != null) {
-      print('🔧 DEBUG: Syncing ${categoryIds.length} categories for product $id');
-      print('🔧 DEBUG: Category IDs: $categoryIds');
       
       // Simplest Strategy: Delete All & Re-Insert (Transaction ideal but this works)
       await _client.from('product_categories').delete().eq('product_id', id);
-      print('🔧 DEBUG: Deleted old categories');
       
       if (categoryIds.isNotEmpty) {
         final pivotData = categoryIds.map((catId) => {
@@ -205,7 +197,6 @@ class ProductRepository {
         }).toList();
         
         await _client.from('product_categories').insert(pivotData);
-        print('🔧 DEBUG: Inserted new categories: $pivotData');
         
         // Also update the legacy category_id for backwards compatibility (Set to first one)
         await _client.from('products').update({

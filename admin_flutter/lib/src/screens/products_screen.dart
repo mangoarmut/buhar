@@ -323,7 +323,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
         _hasMore = true;
       });
       final currentStoreId = Provider.of<UserProvider>(context, listen: false).assignedStoreId;
-      print('🔍 DEBUG: Loading Products for Store ID: $currentStoreId 🔍');
     }
     
     try {
