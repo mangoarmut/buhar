@@ -45,51 +45,53 @@ export function HeroSection({ features, heroConfig }: HeroSectionProps) {
   return (
     <section className="relative overflow-hidden bg-background">
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary/20 via-transparent to-transparent" />
-      <div className="container mx-auto px-4 py-16 md:py-24">
-        <div className="grid gap-8 lg:grid-cols-2 lg:gap-12 items-center">
-          <div className="space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-2 text-sm text-primary">
-              <Zap className="h-4 w-4" />
+      <div className="container mx-auto px-4 py-8 md:py-16 lg:py-24">
+        <div className="grid gap-6 lg:grid-cols-2 lg:gap-12 items-center">
+          {/* Text Content - First on mobile */}
+          <div className="space-y-4 md:space-y-6 order-2 lg:order-1">
+            <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 md:px-4 md:py-2 text-xs md:text-sm text-primary">
+              <Zap className="h-3 w-3 md:h-4 md:w-4" />
               {badge}
             </div>
-            <h1 className="text-4xl font-bold tracking-tight text-foreground md:text-5xl lg:text-6xl text-balance">
+            <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl xl:text-6xl font-bold tracking-tight text-foreground text-balance">
               {title.includes('Doğru Adres')
                 ? <>Kaliteli Vape Ürünleri İçin <span className="text-primary">Doğru Adres</span></>
                 : title
               }
             </h1>
-            <p className="text-lg text-muted-foreground max-w-xl text-pretty">
+            <p className="text-sm md:text-base lg:text-lg text-muted-foreground max-w-xl text-pretty">
               {subtitle}
             </p>
-            <div className="flex flex-wrap gap-4">
-              <Button size="lg" asChild className="bg-primary text-primary-foreground hover:bg-primary/90">
+            <div className="flex flex-wrap gap-3 md:gap-4">
+              <Button size="default" asChild className="bg-primary text-primary-foreground hover:bg-primary/90 text-sm md:text-base">
                 <Link href="/urunler">
                   Ürünleri İncele <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
               </Button>
-              <Button size="lg" variant="outline" asChild>
+              <Button size="default" variant="outline" asChild className="text-sm md:text-base">
                 <Link href="/hakkimizda">Hakkımızda</Link>
               </Button>
             </div>
-            <div className="flex flex-wrap gap-6 pt-4">
+            <div className="flex flex-wrap gap-4 md:gap-6 pt-2 md:pt-4">
               {displayFeatures.map((feature, idx) => {
                 const IconComponent = ICON_MAP[feature.icon] || Star
                 return (
-                  <div key={idx} className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <IconComponent className="h-5 w-5 text-primary" />
+                  <div key={idx} className="flex items-center gap-1.5 md:gap-2 text-xs md:text-sm text-muted-foreground">
+                    <IconComponent className="h-4 w-4 md:h-5 md:w-5 text-primary" />
                     {feature.title}
                   </div>
                 )
               })}
             </div>
           </div>
-          <div className="relative">
-            <div className="relative aspect-square overflow-hidden rounded-2xl bg-secondary">
+          {/* Image - Small on mobile, large on desktop */}
+          <div className="relative order-1 lg:order-2">
+            <div className="relative aspect-[4/3] sm:aspect-square max-h-[200px] sm:max-h-[300px] lg:max-h-none overflow-hidden rounded-xl lg:rounded-2xl bg-secondary mx-auto lg:mx-0 w-full max-w-[300px] sm:max-w-[400px] lg:max-w-none">
               <Image
                 src={imageUrl}
                 alt="Premium Vape Koleksiyonu"
                 fill
-                sizes="(max-width: 1024px) 100vw, 50vw"
+                sizes="(max-width: 640px) 300px, (max-width: 1024px) 400px, 50vw"
                 className="object-cover"
                 priority
               />
@@ -99,5 +101,6 @@ export function HeroSection({ features, heroConfig }: HeroSectionProps) {
       </div>
     </section>
   )
+
 }
 
