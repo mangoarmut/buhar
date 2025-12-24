@@ -76,6 +76,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   List<Map<String, dynamic>> _faqs = [];
   List<Map<String, dynamic>> _heroFeatures = [];
 
+  // Hero Content (NEW)
+  final _heroTitleController = TextEditingController(text: 'Kaliteli Vape Ürünleri İçin Doğru Adres');
+  final _heroSubtitleController = TextEditingController(text: 'En popüler markalar, premium likitler ve güvenilir hizmet.');
+  final _heroBadgeController = TextEditingController(text: 'Premium Vaping Deneyimi');
+  final _heroImageController = TextEditingController();
+
 
 
   
@@ -239,12 +245,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
              final homepage = store.themeConfig['homepage'] ?? {};
              _themeShowHero = homepage['show_hero'] ?? true;
              
+             // Hero Content (NEW)
+             final heroContent = homepage['hero'] ?? {};
+             _heroTitleController.text = heroContent['title'] ?? 'Kaliteli Vape Ürünleri İçin Doğru Adres';
+             _heroSubtitleController.text = heroContent['subtitle'] ?? 'En popüler markalar, premium likitler ve güvenilir hizmet.';
+             _heroBadgeController.text = heroContent['badge'] ?? 'Premium Vaping Deneyimi';
+             _heroImageController.text = heroContent['image'] ?? '';
+             
              final catSection = homepage['category_section'] ?? {};
              _themeCategoryMode = catSection['mode'] ?? 'grid';
              _themeCategoryTitleController.text = catSection['title'] ?? 'Popüler Kategoriler';
 
              _baseTheme = store.themeConfig['base_theme'] ?? 'halloween';
           }
+
 
           // Load Shipping Settings (NEW)
           if (store.shippingSettings.isNotEmpty) {
@@ -324,6 +338,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         },
         'homepage': {
           'show_hero': _themeShowHero,
+          'hero': {
+            'title': _heroTitleController.text,
+            'subtitle': _heroSubtitleController.text,
+            'badge': _heroBadgeController.text,
+            'image': _heroImageController.text,
+          },
           'category_section': {
             'mode': _themeCategoryMode,
             'title': _themeCategoryTitleController.text,
@@ -331,6 +351,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           },
           'features': _heroFeatures,
         }
+
       },
       // Shipping Settings (NEW)
       'shipping_settings': {
@@ -679,7 +700,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         onChanged: (val) => setState(() => _themeShowHero = val),
                         contentPadding: EdgeInsets.zero,
                       ),
+                      // Hero Content Fields (Collapsible when enabled)
+                      if (_themeShowHero) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: AppColors.slate50,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.slate200),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('🎨 Hero İçeriği', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                              const SizedBox(height: 12),
+                              _buildInput('Başlık', _heroTitleController, hint: 'Kaliteli Vape Ürünleri...'),
+                              _buildInput('Alt Başlık', _heroSubtitleController, hint: 'En popüler markalar...', maxLines: 2),
+                              _buildInput('Badge Yazısı', _heroBadgeController, hint: 'Premium Vaping Deneyimi'),
+                              _buildInput('Görsel URL (isteğe bağlı)', _heroImageController, hint: 'https://cdn.hlwlikit.com/hero.jpg'),
+                              const Text('Boş bırakılırsa varsayılan görsel kullanılır.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                            ],
+                          ),
+                        ),
+                      ],
                       const Divider(),
+
                       const Text('Kategori Vitrini', style: TextStyle(fontWeight: FontWeight.bold)),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(

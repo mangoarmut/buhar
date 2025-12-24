@@ -20,15 +20,27 @@ interface HeroSectionProps {
     title: string
     desc: string
   }>
+  heroConfig?: {
+    title?: string
+    subtitle?: string
+    badge?: string
+    image?: string
+  }
 }
 
-export function HeroSection({ features }: HeroSectionProps) {
+export function HeroSection({ features, heroConfig }: HeroSectionProps) {
   // Default features if none provided
   const displayFeatures = features && features.length > 0 ? features : [
     { icon: 'shield', title: 'Orijinal Ürünler', desc: 'Garantili' },
     { icon: 'truck', title: 'Hızlı Kargo', desc: '81 İle' },
     { icon: 'zap', title: 'Güvenli Ödeme', desc: '256-bit SSL' },
   ]
+
+  // Use heroConfig values or defaults
+  const title = heroConfig?.title || 'Kaliteli Vape Ürünleri İçin Doğru Adres'
+  const subtitle = heroConfig?.subtitle || 'En popüler markalar, premium likitler ve güvenilir hizmet. Türkiye genelinde hızlı kargo ile kapınıza kadar.'
+  const badge = heroConfig?.badge || 'Premium Vaping Deneyimi'
+  const imageUrl = heroConfig?.image || '/premium-vape-devices-collection-modern-style.jpg'
 
   return (
     <section className="relative overflow-hidden bg-background">
@@ -38,14 +50,16 @@ export function HeroSection({ features }: HeroSectionProps) {
           <div className="space-y-6">
             <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-2 text-sm text-primary">
               <Zap className="h-4 w-4" />
-              Premium Vaping Deneyimi
+              {badge}
             </div>
             <h1 className="text-4xl font-bold tracking-tight text-foreground md:text-5xl lg:text-6xl text-balance">
-              Kaliteli Vape Ürünleri İçin <span className="text-primary">Doğru Adres</span>
+              {title.includes('Doğru Adres')
+                ? <>Kaliteli Vape Ürünleri İçin <span className="text-primary">Doğru Adres</span></>
+                : title
+              }
             </h1>
             <p className="text-lg text-muted-foreground max-w-xl text-pretty">
-              En popüler markalar, premium likitler ve güvenilir hizmet. Türkiye genelinde hızlı kargo ile kapınıza
-              kadar.
+              {subtitle}
             </p>
             <div className="flex flex-wrap gap-4">
               <Button size="lg" asChild className="bg-primary text-primary-foreground hover:bg-primary/90">
@@ -72,7 +86,7 @@ export function HeroSection({ features }: HeroSectionProps) {
           <div className="relative">
             <div className="relative aspect-square overflow-hidden rounded-2xl bg-secondary">
               <Image
-                src="/premium-vape-devices-collection-modern-style.jpg"
+                src={imageUrl}
                 alt="Premium Vape Koleksiyonu"
                 fill
                 sizes="(max-width: 1024px) 100vw, 50vw"
@@ -86,3 +100,4 @@ export function HeroSection({ features }: HeroSectionProps) {
     </section>
   )
 }
+

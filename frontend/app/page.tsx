@@ -34,6 +34,7 @@ export default async function HomePage() {
     const themeConfig = store?.theme_config || {}
     const homepageConfig = themeConfig.homepage || {}
     const showHero = homepageConfig.show_hero ?? true
+    const heroConfig = homepageConfig.hero || {}
     const categoryConfig = homepageConfig.category_section || {}
 
     // Fetch data from DB
@@ -48,7 +49,8 @@ export default async function HomePage() {
       <div className="flex min-h-screen flex-col">
         <Header />
         <main className="flex-1">
-          {showHero && <HeroSection features={homepageConfig.features} />}
+          {showHero && <HeroSection features={homepageConfig.features} heroConfig={heroConfig} />}
+
 
           <CategorySection
             title={categoryConfig.title || "Popüler Kategoriler"}
