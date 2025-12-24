@@ -36,14 +36,18 @@ export default async function HomePage() {
     const showHero = homepageConfig.show_hero ?? true
     const heroConfig = homepageConfig.hero || {}
     const categoryConfig = homepageConfig.category_section || {}
+    const categoryLimit = categoryConfig.limit || 8
 
     // Fetch data from DB
     const [featuredProducts, podProducts, liquidProducts, categories] = await Promise.all([
       fetchFeaturedProducts(8).catch(e => { console.error('Featured Error:', e); return [] }),
       fetchProductsByCategory('pod-sistemler', { limit: 4 }).catch(e => { console.error('Pod Error:', e); return [] }),
       fetchProductsByCategory('likitler', { limit: 4 }).catch(e => { console.error('Liquid Error:', e); return [] }),
-      fetchCategories({ hide_empty: true, per_page: 8 }).catch(e => { console.error('Cat Error:', e); return [] }),
+      fetchCategories({ hide_empty: true, per_page: categoryLimit }).catch(e => { console.error('Cat Error:', e); return [] }),
     ])
+
+    // Apply category limit (in case DB returns more)
+    const limitedCategories = categories.slice(0, categoryLimit)
 
     return (
       <div className="flex min-h-screen flex-col">
@@ -51,12 +55,12 @@ export default async function HomePage() {
         <main className="flex-1">
           {showHero && <HeroSection features={homepageConfig.features} heroConfig={heroConfig} />}
 
-
           <CategorySection
             title={categoryConfig.title || "Popüler Kategoriler"}
             mode={categoryConfig.mode || "grid"}
-            categories={categories}
+            categories={limitedCategories}
           />
+
 
           <HomePageClient
             featuredProducts={featuredProducts}

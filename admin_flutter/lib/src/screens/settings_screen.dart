@@ -89,8 +89,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _themeHeaderStyle = 'default';
   bool _themeShowHero = true;
   String _themeCategoryMode = 'grid'; 
+  int _themeCategoryLimit = 8; // NEW: How many categories to show
   final _themeCategoryTitleController = TextEditingController(text: 'Popüler Kategoriler');
   String _baseTheme = 'halloween';
+
   
   // Predefined Brand Colors
   final List<Map<String, String>> _brandColors = [
@@ -254,9 +256,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
              
              final catSection = homepage['category_section'] ?? {};
              _themeCategoryMode = catSection['mode'] ?? 'grid';
+             _themeCategoryLimit = catSection['limit'] ?? 8;
              _themeCategoryTitleController.text = catSection['title'] ?? 'Popüler Kategoriler';
 
              _baseTheme = store.themeConfig['base_theme'] ?? 'halloween';
+
           }
 
 
@@ -346,10 +350,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           },
           'category_section': {
             'mode': _themeCategoryMode,
+            'limit': _themeCategoryLimit,
             'title': _themeCategoryTitleController.text,
-            // 'categories': [] // TODO: Add multi-select
           },
           'features': _heroFeatures,
+
         }
 
       },
@@ -739,7 +744,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       const SizedBox(height: 8),
                       _buildInput('Bölüm Başlığı', _themeCategoryTitleController, hint: 'Popüler Kategoriler'),
+                      const SizedBox(height: 16),
+                      // Category Limit Slider
+                      Row(
+                        children: [
+                          const Text('Kategori Sayısı: ', style: TextStyle(fontWeight: FontWeight.w500)),
+                          Expanded(
+                            child: Slider(
+                              value: _themeCategoryLimit.toDouble(),
+                              min: 4,
+                              max: 12,
+                              divisions: 8,
+                              label: '$_themeCategoryLimit',
+                              activeColor: AppColors.primary,
+                              onChanged: (val) => setState(() => _themeCategoryLimit = val.round()),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text('$_themeCategoryLimit', style: const TextStyle(fontWeight: FontWeight.bold)),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        _themeCategoryLimit > 6 
+                          ? '💡 6\'dan fazla kategori için carousel modu önerilir!' 
+                          : 'Grid görünümü için ideal sayı',
+                        style: TextStyle(fontSize: 11, color: _themeCategoryLimit > 6 ? Colors.orange : Colors.grey),
+                      ),
                       const Divider(),
+
                       const Text('Gelişmiş Görseller', style: TextStyle(fontWeight: FontWeight.bold)),
                       const SizedBox(height: 8),
                       _buildInput('Büyük Logo URL (Masaüstü Header)', _logoLargeController, hint: 'https://...'),
