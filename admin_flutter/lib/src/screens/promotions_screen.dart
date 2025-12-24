@@ -80,32 +80,36 @@ class _PromotionsScreenState extends State<PromotionsScreen> with SingleTickerPr
         throw Exception('OneSignal ayarları eksik. Lütfen Ayarlar > Entegrasyonlar kısmından yapılandırın.');
       }
 
-      // 2. Send Request
-      final url = Uri.parse('https://onesignal.com/api/v1/notifications');
+      // 2. Send via Proxy API (bypasses CORS)
+      final proxyUrl = Uri.parse('https://hlwlikit.com/api/notifications/send');
       final headers = {
         'Content-Type': 'application/json; charset=utf-8',
-        'Authorization': 'Basic $apiKey',
       };
 
       final body = jsonEncode({
-        'app_id': appId,
-        'included_segments': [_selectedSegment],
-        'headings': {'en': _notifTitleCtrl.text}, // OneSignal uses 'en' as default if others not present
-        'contents': {'en': _notifMsgCtrl.text},
+        'onesignal_app_id': appId,
+        'onesignal_api_key': apiKey,
+        'title': _notifTitleCtrl.text,
+        'message': _notifMsgCtrl.text,
         // 'url': 'https://hlwlikit.com', // Optional: Deep link
       });
 
-      final response = await http.post(url, headers: headers, body: body);
+      final response = await http.post(proxyUrl, headers: headers, body: body);
+      final result = jsonDecode(response.body);
 
-      if (response.statusCode == 200) {
+      if (response.statusCode == 200 && result['success'] == true) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bildirim gönderildi! 🚀'), backgroundColor: Colors.green));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Bildirim gönderildi! 🚀 (${result['recipients'] ?? 0} kişiye)'), 
+            backgroundColor: Colors.green
+          ));
           _notifTitleCtrl.clear();
           _notifMsgCtrl.clear();
         }
       } else {
-        throw Exception('OneSignal Error: ${response.body}');
+        throw Exception(result['error'] ?? 'Bilinmeyen hata');
       }
+
 
     } catch (e) {
       if (mounted) {
