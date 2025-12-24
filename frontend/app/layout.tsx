@@ -94,11 +94,18 @@ export default async function RootLayout({
     if (data) {
       store = data
     } else if (domain === 'localhost') {
-      // Dev Fallback: Get First Store
-      const { data: fallback } = await supabase.from('stores').select('*').limit(1).maybeSingle()
-      store = fallback
+      // Dev Fallback: Prefer HLW Likit store for local development
+      const { data: hlwStore } = await supabase.from('stores').select('*').eq('domain', 'hlwlikit.com').maybeSingle()
+      if (hlwStore) {
+        store = hlwStore
+      } else {
+        // Ultimate fallback: first store by created_at
+        const { data: fallback } = await supabase.from('stores').select('*').order('created_at', { ascending: true }).limit(1).maybeSingle()
+        store = fallback
+      }
       console.log('[Dev] Loaded Fallback Store:', store?.name)
     }
+
 
     if (store?.theme_config?.base_theme) {
       baseTheme = store.theme_config.base_theme as Theme
