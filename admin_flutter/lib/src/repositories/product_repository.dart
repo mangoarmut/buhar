@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'dart:math';
 import '../models/product.dart';
 
 class ProductRepository {
@@ -45,9 +46,15 @@ class ProductRepository {
   Future<Product?> getById(String id) async {
     final response = await _client
         .from('products')
-        .select('*, variants:product_variants(*)')
+        .select('*, variants:product_variants(*), product_categories(category_id)')
         .eq('id', id)
         .maybeSingle();
+
+    print('🔍 DEBUG getById: response = $response');
+    if (response != null) {
+      print('🔍 DEBUG getById: product_categories = ${response['product_categories']}');
+      print('🔍 DEBUG getById: variants = ${response['variants']}');
+    }
 
     return response != null ? Product.fromJson(response) : null;
   }
@@ -184,8 +191,12 @@ class ProductRepository {
 
     // 3. Sync Categories if changed
     if (categoryIds != null) {
+      print('🔧 DEBUG: Syncing ${categoryIds.length} categories for product $id');
+      print('🔧 DEBUG: Category IDs: $categoryIds');
+      
       // Simplest Strategy: Delete All & Re-Insert (Transaction ideal but this works)
       await _client.from('product_categories').delete().eq('product_id', id);
+      print('🔧 DEBUG: Deleted old categories');
       
       if (categoryIds.isNotEmpty) {
         final pivotData = categoryIds.map((catId) => {
@@ -194,6 +205,7 @@ class ProductRepository {
         }).toList();
         
         await _client.from('product_categories').insert(pivotData);
+        print('🔧 DEBUG: Inserted new categories: $pivotData');
         
         // Also update the legacy category_id for backwards compatibility (Set to first one)
         await _client.from('products').update({
@@ -292,7 +304,7 @@ class ProductRepository {
        if (warehouse != null) {
           await _client.from('inventory').insert({
              'product_id': data['product_id'],
-             'variant_id': res['id'],
+             'product_variant_id': res['id'],
              'warehouse_id': warehouse['id'],
              'quantity': stock
           });
@@ -373,7 +385,7 @@ class ProductRepository {
         final randomCode = DateTime.now().microsecondsSinceEpoch.toString().substring(8) + 
                            (1000 + (original.sku.hashCode % 8999)).toString(); 
         
-        final newSku = '$skuSuffix-${_generateRandomString(5)}'; 
+        var newSku = '$skuSuffix-${_generateRandomString(5)}'; 
         
         final newProductData = {
           'name': original.name, 
@@ -401,27 +413,46 @@ class ProductRepository {
           'seo_description': original.seoDescription,
         };
 
-        // 3. Insert new Product
-        final newProductRes = await _client.from('products').insert(newProductData).select().single();
-        final newProductId = newProductRes['id'];
-
-        // 4. Duplicate Variants (Only if requested)
-        if (includeVariants && original.variants != null && original.variants!.isNotEmpty) {
-          for (final variant in original.variants!) {
-             final newVariantSku = '$newSku-${variant.name.replaceAll(" ", "").substring(0, 3)}'; // Sku-Var
-             await _client.from('product_variants').insert({
-               'product_id': newProductId,
-               'name': variant.name,
-               'sku': newVariantSku,
-               'price': variant.price,
-               'stock_quantity': variant.stockQuantity,
-               'stock_status': variant.stockStatus,
-               'options': variant.options,
-             });
+        // 3. Insert new Product with Retry Logic
+        bool inserted = false;
+        int attempts = 0;
+        
+        while (!inserted && attempts < 3) {
+          try {
+             attempts++;
+             final newProductRes = await _client.from('products').insert(newProductData).select().single();
+             final newProductId = newProductRes['id'];
+             inserted = true;
+     
+             // 4. Duplicate Variants (Only if requested)
+             if (includeVariants && original.variants != null && original.variants!.isNotEmpty) {
+               for (final variant in original.variants!) {
+                  final newVariantSku = '$newSku-${variant.name.replaceAll(" ", "").substring(0, 3)}'; // Sku-Var
+                  await _client.from('product_variants').insert({
+                    'product_id': newProductId,
+                    'name': variant.name,
+                    'sku': newVariantSku,
+                    'price': variant.price,
+                    'stock_quantity': variant.stockQuantity,
+                    'stock_status': variant.stockStatus,
+                    'options': variant.options,
+                  });
+               }
+             }
+             
+             successCount++;
+          } catch (e) {
+             // If duplicate key error, retry with new SKU
+             if (e.toString().contains('duplicate key') || e.toString().contains('23505')) {
+                print('Duplicate SKU collision for $newSku, retrying ($attempts/3)...');
+                newSku = '$skuSuffix-${_generateRandomString(5)}';
+                newProductData['sku'] = newSku;
+             } else {
+               print('Error duplicating product ${original.name}: $e');
+               break; // Non-recoverable error
+             }
           }
         }
-        
-        successCount++;
       } catch (e) {
         print('Error duplicating product ${original.name}: $e');
       }
@@ -432,8 +463,10 @@ class ProductRepository {
 
   String _generateRandomString(int length) {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-    return List.generate(length, (index) => chars[(DateTime.now().microsecond + index * 7) % chars.length]).join();
+    final random = Random.secure();
+    return List.generate(length, (index) => chars[random.nextInt(chars.length)]).join();
   }
+
 
   Future<void> bulkAddVariants({
     required List<String> productIds,
@@ -539,7 +572,7 @@ class ProductRepository {
            await inventoryRepo.upsert({
              'product_id': productId,
              'warehouse_id': warehouseId,
-             'variant_id': variantId,
+             'product_variant_id': variantId,
              'quantity': newQty,
            });
        } else {
@@ -585,5 +618,18 @@ class ProductRepository {
 
       await _client.from('products').upsert(cleanBatch);
     }
+  }
+  Future<void> delete(String id) async {
+    await _client.from('products').delete().eq('id', id);
+  }
+
+  Future<void> bulkDelete(List<String> ids) async {
+    // Manually Cascade Delete dependencies to avoid 409 Conflict
+    // 1. Delete Dependencies
+    await _client.from('product_variants').delete().filter('product_id', 'in', ids);
+    await _client.from('product_categories').delete().filter('product_id', 'in', ids);
+    await _client.from('product_reviews').delete().filter('product_id', 'in', ids);
+    // 2. Delete Products
+    await _client.from('products').delete().filter('id', 'in', ids);
   }
 }

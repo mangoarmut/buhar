@@ -250,4 +250,13 @@ class OrderRepository {
       'revenue': productRevenue[e.key] ?? 0,
     }).toList();
   }
+  Future<void> deleteOrder(String id) async {
+    // Manually delete related items first to avoid foreign key constraints (409 Conflict)
+    try { await _client.from('order_items').delete().eq('order_id', id); } catch (_) {}
+    try { await _client.from('shipments').delete().eq('order_id', id); } catch (_) {}
+    try { await _client.from('invoices').delete().eq('order_id', id); } catch (_) {}
+    try { await _client.from('payments').delete().eq('order_id', id); } catch (_) {}
+
+    await _client.from('orders').delete().eq('id', id);
+  }
 }

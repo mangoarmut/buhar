@@ -17,9 +17,14 @@ class CategoriesScreen extends StatefulWidget {
 
 class _CategoriesScreenState extends State<CategoriesScreen> {
   final _repository = CategoryRepository();
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  
   List<Category> _categories = [];
   bool _isLoading = true;
   String _searchQuery = '';
+  
+  // Side Panel State
+  Category? _editingCategory;
 
   @override
   void initState() {
@@ -30,7 +35,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Future<void> _loadCategories() async {
     setState(() => _isLoading = true);
     try {
-      // Fetch all for admin (ignoring pagination for now as categories are usually < 100)
       final items = await _repository.getCategories(searchQuery: _searchQuery, pageSize: 100);
       setState(() {
         _categories = items;
@@ -44,18 +48,14 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     }
   }
 
-  void _showEditDialog([Category? category]) {
-    showDialog(
-      context: context,
-      builder: (context) => _CategoryDialog(
-        category: category,
-        allCategories: _categories,
-        onSave: () {
-          _loadCategories();
-          Navigator.pop(context);
-        },
-      ),
-    );
+  void _openSidePanel([Category? category]) {
+    setState(() => _editingCategory = category);
+    _scaffoldKey.currentState?.openEndDrawer();
+  }
+
+  void _closeSidePanel() {
+    _scaffoldKey.currentState?.closeEndDrawer();
+    setState(() => _editingCategory = null);
   }
 
   Future<void> _deleteCategory(Category category) async {
@@ -79,134 +79,155 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       await _repository.delete(category.id);
       _loadCategories();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kategori silindi/pasife alındı')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kategori silindi')));
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = MediaQuery.of(context).size.width > 768;
+    
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: Colors.transparent,
+      endDrawerEnableOpenDragGesture: false,
+      endDrawer: SizedBox(
+        width: isDesktop ? 450 : MediaQuery.of(context).size.width * 0.85,
+        child: _CategorySidePanel(
+          category: _editingCategory,
+          allCategories: _categories,
+          onSave: () {
+            _loadCategories();
+            _closeSidePanel();
+          },
+          onClose: _closeSidePanel,
+        ),
+      ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-        // Header
-        Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                   Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('KATEGORİ YÖNETİMİ',
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.5)),
-                      const Text('Kategoriler', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                  ElevatedButton.icon(
-                    onPressed: () => _showEditDialog(),
-                    icon: const Icon(LucideIcons.plus, size: 18),
-                    label: const Text('Yeni Kategori'),
-                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        
-        // Search & Filter
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: TextField(
-            decoration: InputDecoration(
-              hintText: 'Kategori ara...',
-              prefixIcon: Icon(LucideIcons.search, size: 20, color: AppColors.slate400),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppColors.slate200)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppColors.slate200)),
-              contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
+          // Header
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('KATEGORİ YÖNETİMİ',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.5)),
+                    const Text('Kategoriler', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+                ElevatedButton.icon(
+                  onPressed: () => _openSidePanel(),
+                  icon: const Icon(LucideIcons.plus, size: 18),
+                  label: const Text('Yeni Kategori'),
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                ),
+              ],
             ),
-            onChanged: (val) {
-              _searchQuery = val;
-              _loadCategories();
-            },
           ),
-        ),
-        const SizedBox(height: 16),
+          
+          // Search
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: TextField(
+              decoration: InputDecoration(
+                hintText: 'Kategori ara...',
+                prefixIcon: Icon(LucideIcons.search, size: 20, color: AppColors.slate400),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppColors.slate200)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppColors.slate200)),
+                contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
+              ),
+              onChanged: (val) {
+                _searchQuery = val;
+                _loadCategories();
+              },
+            ),
+          ),
+          const SizedBox(height: 16),
 
-        // Table List
-        Expanded(
-          child: _isLoading 
-            ? const Center(child: CircularProgressIndicator())
-            : Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Card(
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    side: BorderSide(color: AppColors.slate200),
-                  ),
-                  child: ListView.separated(
-                    itemCount: _categories.length,
-                    separatorBuilder: (ctx, index) => const Divider(height: 1),
-                    itemBuilder: (context, index) {
-                      final cat = _categories[index];
-                      return ListTile(
-                        leading: Container(
-                          width: 40, height: 40,
-                          decoration: BoxDecoration(color: AppColors.slate100, borderRadius: BorderRadius.circular(8)),
-                          child: cat.imageUrl != null 
-                            ? ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: Image.network(cat.imageUrl!, fit: BoxFit.cover, errorBuilder: (_,__,___) => const Icon(LucideIcons.image, size: 20))
-                              )
-                            : Icon(LucideIcons.layers, size: 20, color: AppColors.slate400),
-                        ),
-                        title: Text(cat.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                        subtitle: Text(cat.slug, style: TextStyle(fontSize: 12, color: AppColors.slate500)),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon: const Icon(LucideIcons.pencil, size: 18, color: Colors.blue),
-                              onPressed: () => _showEditDialog(cat),
-                            ),
-                            IconButton(
-                              icon: const Icon(LucideIcons.trash2, size: 18, color: Colors.red),
-                              onPressed: () => _deleteCategory(cat),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+          // Table List
+          Expanded(
+            child: _isLoading 
+              ? const Center(child: CircularProgressIndicator())
+              : Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Card(
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: BorderSide(color: AppColors.slate200),
+                    ),
+                    child: ListView.separated(
+                      itemCount: _categories.length,
+                      separatorBuilder: (ctx, index) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final cat = _categories[index];
+                        return ListTile(
+                          leading: Container(
+                            width: 40, height: 40,
+                            decoration: BoxDecoration(color: AppColors.slate100, borderRadius: BorderRadius.circular(8)),
+                            child: cat.imageUrl != null 
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Image.network(cat.imageUrl!, fit: BoxFit.cover, errorBuilder: (_,__,___) => const Icon(LucideIcons.image, size: 20))
+                                )
+                              : Icon(LucideIcons.layers, size: 20, color: AppColors.slate400),
+                          ),
+                          title: Text(cat.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                          subtitle: Text(cat.slug, style: TextStyle(fontSize: 12, color: AppColors.slate500)),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: Icon(LucideIcons.pencil, size: 18, color: AppColors.primary),
+                                onPressed: () => _openSidePanel(cat),
+                              ),
+                              IconButton(
+                                icon: Icon(LucideIcons.trash2, size: 18, color: Colors.red.shade400),
+                                onPressed: () => _deleteCategory(cat),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
-              ),
-        ),
-      ],
+          ),
+        ],
       ),
     );
   }
 }
 
-class _CategoryDialog extends StatefulWidget {
+// ============================================
+// Modern Side Panel Widget
+// ============================================
+class _CategorySidePanel extends StatefulWidget {
   final Category? category;
   final List<Category> allCategories;
   final VoidCallback onSave;
+  final VoidCallback onClose;
 
-  const _CategoryDialog({this.category, required this.allCategories, required this.onSave});
+  const _CategorySidePanel({
+    this.category,
+    required this.allCategories,
+    required this.onSave,
+    required this.onClose,
+  });
 
   @override
-  State<_CategoryDialog> createState() => _CategoryDialogState();
+  State<_CategorySidePanel> createState() => _CategorySidePanelState();
 }
 
-class _CategoryDialogState extends State<_CategoryDialog> {
+class _CategorySidePanelState extends State<_CategorySidePanel> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _slugCtrl = TextEditingController();
@@ -220,11 +241,6 @@ class _CategoryDialogState extends State<_CategoryDialog> {
   String? _imageUrl;
   bool _isSaving = false;
   bool _isUploading = false;
-  // Initialize Image Service
-  // Note: We need Provider/Context for api url, but let's assume standard behavior or pass it.
-  // Ideally ImageUploadService should be provided or instantiated with base URL.
-  // We'll use a local helper or mixin if possible, but for now let's use the one from ProductDetail logic pattern.
-  // Actually, let's grab it from Provider like ProductDetailScreen.
   late ImageUploadService _uploadService;
 
   @override
@@ -233,9 +249,7 @@ class _CategoryDialogState extends State<_CategoryDialog> {
     try {
       final apiUrl = Provider.of<String>(context, listen: false);
       _uploadService = ImageUploadService(apiBaseUrl: apiUrl);
-    } catch (_) {
-       // Fallback or handle error if provider missing
-    }
+    } catch (_) {}
   }
 
   @override
@@ -299,133 +313,238 @@ class _CategoryDialogState extends State<_CategoryDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.category == null ? 'Yeni Kategori' : 'Kategori Düzenle'),
-      content: SizedBox(
-        width: 500,
-        child: SingleChildScrollView(
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final isNew = widget.category == null;
+    
+    return Drawer(
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.only(topLeft: Radius.circular(16), bottomLeft: Radius.circular(16)),
+      ),
+      child: Column(
+        children: [
+          // Header
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withOpacity(0.05),
+              border: Border(bottom: BorderSide(color: AppColors.slate200)),
+            ),
+            child: Row(
               children: [
-                // 1. General Info
-                const Text('GENEL', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.grey)),
-                const SizedBox(height: 8),
-                Row(
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(isNew ? LucideIcons.folderPlus : LucideIcons.folderEdit, color: AppColors.primary, size: 22),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(isNew ? 'Yeni Kategori' : 'Kategori Düzenle', 
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      if (!isNew) Text(widget.category!.name, style: TextStyle(color: AppColors.slate500, fontSize: 13)),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: widget.onClose,
+                  icon: const Icon(LucideIcons.x),
+                  style: IconButton.styleFrom(backgroundColor: AppColors.slate100),
+                ),
+              ],
+            ),
+          ),
+          
+          // Form Content
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Form(
+                key: _formKey,
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Image Picker
-                    InkWell(
-                      onTap: _isUploading ? null : _pickAndUploadImage,
-                      child: Container(
-                        width: 80, height: 80,
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade100,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.grey.shade300),
-                        ),
-                        child: _imageUrl != null 
-                             ? ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(_imageUrl!, fit: BoxFit.cover))
-                             : (_isUploading ? const Center(child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(LucideIcons.imagePlus, color: Colors.grey)),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        children: [
-                           TextFormField(
-                            controller: _nameCtrl,
-                            decoration: const InputDecoration(labelText: 'Kategori Adı', isDense: true),
-                            validator: (v) => v!.isEmpty ? 'Gerekli' : null,
-                            onChanged: (val) {
-                              if (widget.category == null) {
-                                 _slugCtrl.text = val.toLowerCase().replaceAll(' ', '-').replaceAll(RegExp(r'[^a-z0-9-]'), '');
-                              }
-                            },
+                    // Image & Name Row
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Image Picker
+                        InkWell(
+                          onTap: _isUploading ? null : _pickAndUploadImage,
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            width: 80, height: 80,
+                            decoration: BoxDecoration(
+                              color: AppColors.slate100,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.slate200, width: 2),
+                            ),
+                            child: _imageUrl != null 
+                                 ? ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(_imageUrl!, fit: BoxFit.cover))
+                                 : (_isUploading 
+                                     ? const Center(child: CircularProgressIndicator(strokeWidth: 2)) 
+                                     : Column(
+                                         mainAxisAlignment: MainAxisAlignment.center,
+                                         children: [
+                                           Icon(LucideIcons.imagePlus, color: AppColors.slate400, size: 24),
+                                           const SizedBox(height: 4),
+                                           Text('Resim', style: TextStyle(color: AppColors.slate400, fontSize: 10)),
+                                         ],
+                                       )),
                           ),
-                          const SizedBox(height: 8),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            children: [
+                               TextFormField(
+                                controller: _nameCtrl,
+                                decoration: InputDecoration(
+                                  labelText: 'Kategori Adı',
+                                  hintText: 'Örn: Likitler',
+                                  prefixIcon: Icon(LucideIcons.tag, size: 18, color: AppColors.slate400),
+                                ),
+                                validator: (v) => v!.isEmpty ? 'Gerekli' : null,
+                                onChanged: (val) {
+                                  if (widget.category == null) {
+                                     _slugCtrl.text = val.toLowerCase().replaceAll(' ', '-').replaceAll(RegExp(r'[^a-z0-9-]'), '');
+                                  }
+                                },
+                              ),
+                              const SizedBox(height: 12),
+                              TextFormField(
+                                controller: _slugCtrl,
+                                decoration: InputDecoration(
+                                  labelText: 'Slug (URL)',
+                                  hintText: 'likitler',
+                                  prefixIcon: Icon(LucideIcons.link, size: 18, color: AppColors.slate400),
+                                ),
+                                validator: (v) => v!.isEmpty ? 'Gerekli' : null,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    
+                    // Description
+                    TextFormField(
+                      controller: _descCtrl,
+                      decoration: InputDecoration(
+                        labelText: 'Açıklama (Opsiyonel)',
+                        prefixIcon: Icon(LucideIcons.fileText, size: 18, color: AppColors.slate400),
+                        alignLabelWithHint: true,
+                      ),
+                      maxLines: 2,
+                    ),
+                    const SizedBox(height: 20),
+                    
+                    // Parent Category
+                    DropdownButtonFormField<String>(
+                      value: _parentId,
+                      decoration: InputDecoration(
+                        labelText: 'Üst Kategori',
+                        prefixIcon: Icon(LucideIcons.folderTree, size: 18, color: AppColors.slate400),
+                      ),
+                      items: [
+                        const DropdownMenuItem(value: null, child: Text('Yok (Ana Kategori)')),
+                        ...widget.allCategories
+                           .where((c) => c.id != widget.category?.id)
+                           .map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))),
+                      ],
+                      onChanged: (v) => setState(() => _parentId = v),
+                    ),
+
+                    const SizedBox(height: 28),
+                    
+                    // SEO Section
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: AppColors.info.withOpacity(0.05),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.info.withOpacity(0.2)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(LucideIcons.search, size: 16, color: AppColors.info),
+                              const SizedBox(width: 8),
+                              Text('SEO Ayarları', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.info)),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
                           TextFormField(
-                            controller: _slugCtrl,
-                            decoration: const InputDecoration(labelText: 'Slug', isDense: true),
-                            validator: (v) => v!.isEmpty ? 'Gerekli' : null,
+                            controller: _seoTitleCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'SEO Başlığı',
+                              helperText: 'Boş bırakılırsa otomatik oluşturulur',
+                              filled: true,
+                              fillColor: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _seoDescCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Meta Açıklama',
+                              filled: true,
+                              fillColor: Colors.white,
+                            ),
+                            maxLines: 2,
                           ),
                         ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _descCtrl,
-                  decoration: const InputDecoration(labelText: 'Açıklama (Opsiyonel)'),
-                  maxLines: 2,
-                ),
-                const SizedBox(height: 16),
-                
-                // Parent Category Selection
-                DropdownButtonFormField<String>(
-                  value: _parentId,
-                  decoration: const InputDecoration(labelText: 'Üst Kategori (Opsiyonel)', isDense: true, border: OutlineInputBorder()),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('Yok (Ana Kategori)')),
-                    ...widget.allCategories
-                       .where((c) => c.id != widget.category?.id) // Prevent self-parenting
-                       .map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))),
-                  ],
-                  onChanged: (v) => setState(() => _parentId = v),
-                ),
-
-                const SizedBox(height: 24),
-                // 2. SEO Settings
-                const Text('SEO AYARLARI', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.blue)),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.blue.withOpacity(0.05),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.blue.withOpacity(0.1)),
+              ),
+            ),
+          ),
+          
+          // Footer Actions
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.slate200)),
+              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -2))],
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: widget.onClose,
+                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                    child: const Text('İptal'),
                   ),
-                  child: Column(
-                    children: [
-                      TextFormField(
-                        controller: _seoTitleCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'SEO Başlığı (Title)',
-                          helperText: 'Boş bırakılırsa otomatik oluşturulur.',
-                          isDense: true,
-                          filled: true,
-                          fillColor: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _seoDescCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Meta Açıklama (Description)',
-                          isDense: true,
-                          filled: true,
-                          fillColor: Colors.white,
-                        ),
-                        maxLines: 2,
-                      ),
-                    ],
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: ElevatedButton.icon(
+                    onPressed: _isSaving ? null : _save,
+                    icon: _isSaving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(LucideIcons.check, size: 18),
+                    label: Text(_isSaving ? 'Kaydediliyor...' : 'Kaydet'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-        ),
+        ],
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('İptal')),
-        ElevatedButton(
-          onPressed: _isSaving ? null : _save,
-          child: _isSaving ? const CircularProgressIndicator(strokeWidth: 2) : const Text('Kaydet'),
-        ),
-      ],
     );
   }
 }

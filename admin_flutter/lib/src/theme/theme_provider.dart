@@ -6,7 +6,7 @@ export 'app_colors.dart';
 class ThemeProvider extends ChangeNotifier {
   // Config
   ThemeMode _themeMode = ThemeMode.light;
-  Color _primaryColor = const Color(0xFFF97316); // Default Orange
+  Color _primaryColor = const Color(0xFF0EA5E9); // Sky Blue (softer, professional)
 
   // Getters
   ThemeMode get themeMode => _themeMode;
@@ -33,7 +33,7 @@ class ThemeProvider extends ChangeNotifier {
     try {
       return Color(int.parse('0x$hex'));
     } catch (e) {
-      return const Color(0xFFF97316);
+      return const Color(0xFF0EA5E9); // Sky Blue fallback
     }
   }
 

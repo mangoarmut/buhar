@@ -1,10 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import '../theme/app_colors.dart';
+
+/// Pricing mode for variant bulk edit
+enum PricingMode { absolute, modifier, percentage }
 
 class ProductVariationGenerator extends StatefulWidget {
   final Function(List<Map<String, dynamic>>) onGenerate;
+  final String? parentSku;
+  final double? parentPrice; // NEW: Parent product price for modifier calculations
 
-  const ProductVariationGenerator({Key? key, required this.onGenerate}) : super(key: key);
+  const ProductVariationGenerator({
+    Key? key, 
+    required this.onGenerate, 
+    this.parentSku,
+    this.parentPrice,
+  }) : super(key: key);
 
   @override
   State<ProductVariationGenerator> createState() => _ProductVariationGeneratorState();
@@ -21,6 +32,9 @@ class _ProductVariationGeneratorState extends State<ProductVariationGenerator> {
   final _bulkPriceController = TextEditingController();
   final _bulkStockController = TextEditingController();
   final _bulkSkuPrefixController = TextEditingController(); // To auto-generate SKUs
+  
+  // NEW: Pricing mode for bulk edit
+  PricingMode _pricingMode = PricingMode.absolute;
 
   void _addOption() {
     setState(() {
@@ -88,26 +102,60 @@ class _ProductVariationGeneratorState extends State<ProductVariationGenerator> {
       _previewVariants = combinations.map((combo) {
         // Generate Name
         final name = combo.values.join(' / ');
+        
+        // Generate SKU if Parent SKU exists
+        String sku = '';
+        if (widget.parentSku != null && widget.parentSku!.isNotEmpty) {
+           final suffix = combo.values
+               .map((e) => e.toString().toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), ''))
+               .join('-');
+           sku = '${widget.parentSku}-$suffix';
+        }
+
         return {
           'name': name,
           'options': combo,
           'price': 0.0,
           'stock': 0,
-          'sku': '', 
+          'sku': sku, 
           'is_active': true,
         };
       }).toList();
+      
+      // Also pre-fill the bulk SKU prefix controller if empty
+      if (_bulkSkuPrefixController.text.isEmpty && widget.parentSku != null) {
+        _bulkSkuPrefixController.text = widget.parentSku!;
+      }
     });
   }
 
   void _applyBulkEdit() {
-    final price = double.tryParse(_bulkPriceController.text);
+    final inputValue = double.tryParse(_bulkPriceController.text);
     final stock = int.tryParse(_bulkStockController.text);
     final skuPrefix = _bulkSkuPrefixController.text.trim();
+    final parentPrice = widget.parentPrice ?? 0.0;
 
     setState(() {
       for (var v in _previewVariants) {
-        if (price != null) v['price'] = price;
+        // Calculate price based on mode
+        if (inputValue != null) {
+          switch (_pricingMode) {
+            case PricingMode.absolute:
+              v['price'] = inputValue;
+              break;
+            case PricingMode.modifier:
+              // +/- fixed amount from parent price
+              v['price'] = parentPrice + inputValue;
+              break;
+            case PricingMode.percentage:
+              // +/- percentage of parent price
+              v['price'] = parentPrice * (1 + inputValue / 100);
+              break;
+          }
+          // Ensure non-negative price
+          if ((v['price'] as double) < 0) v['price'] = 0.0;
+        }
+        
         if (stock != null) v['stock'] = stock;
         if (skuPrefix.isNotEmpty) {
            // Generate nice SKU: PREFIX-RED-S
@@ -212,18 +260,36 @@ class _ProductVariationGeneratorState extends State<ProductVariationGenerator> {
                          backgroundColor: Colors.white,
                          side: BorderSide(color: Colors.grey.shade300),
                        )),
-                       SizedBox(
-                         width: 120,
-                         child: TextField(
-                           controller: opt['controller'],
-                           decoration: const InputDecoration(
-                             hintText: 'Değer yazıp Enter',
-                             isDense: true,
-                             contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                             border: OutlineInputBorder(),
+                       Row(
+                         children: [
+                           SizedBox(
+                             width: 140,
+                             child: TextField(
+                               controller: opt['controller'],
+                               decoration: const InputDecoration(
+                                 hintText: 'Değer', // Shortened
+                                 isDense: true,
+                                 contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                                 border: OutlineInputBorder(),
+                               ),
+                               onSubmitted: (v) => _addValue(index, v),
+                             ),
                            ),
-                           onSubmitted: (v) => _addValue(index, v),
-                         ),
+                           const SizedBox(width: 4),
+                           Container(
+                             decoration: BoxDecoration(
+                               color: AppColors.primary,
+                               borderRadius: BorderRadius.circular(4),
+                             ),
+                             child: IconButton(
+                               icon: const Icon(LucideIcons.plus, size: 16, color: Colors.white),
+                               onPressed: () => _addValue(index, (opt['controller'] as TextEditingController).text),
+                               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                               padding: EdgeInsets.zero,
+                               tooltip: 'Ekle',
+                             ),
+                           )
+                         ],
                        )
                      ],
                    )
@@ -234,7 +300,36 @@ class _ProductVariationGeneratorState extends State<ProductVariationGenerator> {
 
           if (_previewVariants.isNotEmpty) ...[
             const Divider(height: 32),
-            const Text('Toplu Düzenleme (Bulk Edit)', style: TextStyle(fontWeight: FontWeight.bold)),
+            Row(
+              children: [
+                const Text('Toplu Düzenleme (Bulk Edit)', style: TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(width: 16),
+                if (widget.parentPrice != null)
+                  Text('Ana Fiyat: ₺${widget.parentPrice!.toStringAsFixed(0)}', 
+                       style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            // NEW: Pricing Mode Selector
+            Row(
+              children: [
+                const Text('Fiyat Modu: ', style: TextStyle(fontSize: 13)),
+                const SizedBox(width: 8),
+                SegmentedButton<PricingMode>(
+                  segments: const [
+                    ButtonSegment(value: PricingMode.absolute, label: Text('Sabit', style: TextStyle(fontSize: 12))),
+                    ButtonSegment(value: PricingMode.modifier, label: Text('+/- ₺', style: TextStyle(fontSize: 12))),
+                    ButtonSegment(value: PricingMode.percentage, label: Text('%', style: TextStyle(fontSize: 12))),
+                  ],
+                  selected: {_pricingMode},
+                  onSelectionChanged: (v) => setState(() => _pricingMode = v.first),
+                  style: ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 12),
             Row(
               children: [
@@ -248,7 +343,16 @@ class _ProductVariationGeneratorState extends State<ProductVariationGenerator> {
                 Expanded(
                   child: TextField(
                     controller: _bulkPriceController,
-                    decoration: const InputDecoration(labelText: 'Fiyat', isDense: true, border: OutlineInputBorder()),
+                    decoration: InputDecoration(
+                      labelText: _pricingMode == PricingMode.absolute 
+                          ? 'Fiyat (₺)' 
+                          : _pricingMode == PricingMode.modifier 
+                              ? 'Fark (+/- ₺)' 
+                              : 'Yüzde (%)',
+                      hintText: _pricingMode == PricingMode.modifier ? '+50 veya -20' : _pricingMode == PricingMode.percentage ? '10 veya -5' : null,
+                      isDense: true, 
+                      border: const OutlineInputBorder(),
+                    ),
                     keyboardType: TextInputType.number,
                   ),
                 ),
@@ -287,25 +391,83 @@ class _ProductVariationGeneratorState extends State<ProductVariationGenerator> {
             ),
             const SizedBox(height: 12),
             Container(
-              height: 300,
-              decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300)),
-              child: SingleChildScrollView(
-                child: DataTable(
-                  columns: const [
-                     DataColumn(label: Text('Ad')),
-                     DataColumn(label: Text('SKU')),
-                     DataColumn(label: Text('Fiyat')),
-                     DataColumn(label: Text('Stok')),
-                  ],
-                  rows: _previewVariants.map((v) {
-                    return DataRow(cells: [
-                      DataCell(Text(v['name'] ?? '-')),
-                      DataCell(Text(v['sku'] ?? '-')),
-                      DataCell(Text('₺${v['price']}')),
-                      DataCell(Text(v['stock'].toString())),
-                    ]);
-                  }).toList(),
-                ),
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.grey.shade300),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                children: [
+                  // Header Row
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade100,
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(8),
+                        topRight: Radius.circular(8),
+                      ),
+                    ),
+                    child: const Row(
+                      children: [
+                        Expanded(flex: 1, child: Text('#', style: TextStyle(fontWeight: FontWeight.bold))),
+                        Expanded(flex: 3, child: Text('Ad', style: TextStyle(fontWeight: FontWeight.bold))),
+                        Expanded(flex: 2, child: Text('Fiyat (₺)', style: TextStyle(fontWeight: FontWeight.bold))),
+                        Expanded(flex: 2, child: Text('Stok', style: TextStyle(fontWeight: FontWeight.bold))),
+                      ],
+                    ),
+                  ),
+                  // Editable Rows
+                  ...List.generate(_previewVariants.length, (index) {
+                    final v = _previewVariants[index];
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      decoration: BoxDecoration(
+                        border: Border(top: BorderSide(color: Colors.grey.shade200)),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(flex: 1, child: Text('${index + 1}', style: TextStyle(color: Colors.grey.shade600))),
+                          Expanded(flex: 3, child: Text(v['name'] ?? '-', style: const TextStyle(fontWeight: FontWeight.w500))),
+                          Expanded(
+                            flex: 2,
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: TextFormField(
+                                key: ValueKey('price_${index}_${v['price']}'), // Force rebuild on value change
+                                initialValue: v['price']?.toString() ?? '0',
+                                decoration: const InputDecoration(
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                                  border: OutlineInputBorder(),
+                                ),
+                                keyboardType: TextInputType.number,
+                                onChanged: (val) {
+                                  _previewVariants[index]['price'] = double.tryParse(val) ?? 0.0;
+                                },
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            flex: 2,
+                            child: TextFormField(
+                              key: ValueKey('stock_${index}_${v['stock']}'), // Force rebuild on value change
+                              initialValue: v['stock']?.toString() ?? '0',
+                              decoration: const InputDecoration(
+                                isDense: true,
+                                contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                                border: OutlineInputBorder(),
+                              ),
+                              keyboardType: TextInputType.number,
+                              onChanged: (val) {
+                                _previewVariants[index]['stock'] = int.tryParse(val) ?? 0;
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
               ),
             ),
           ]

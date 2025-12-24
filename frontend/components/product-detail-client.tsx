@@ -303,24 +303,53 @@ export default function ProductDetailClient({
                                                 <div key={key}>
                                                     <span className="text-sm font-medium text-muted-foreground block mb-2">{key}</span>
                                                     <div className="flex flex-wrap gap-2">
-                                                        {values.map(val => (
-                                                            <Button
-                                                                key={val}
-                                                                variant={selectedOptions[key] === val ? "default" : "outline"}
-                                                                className={selectedOptions[key] === val ? "bg-primary text-primary-foreground min-w-[3rem]" : "min-w-[3rem]"}
-                                                                onClick={() => setSelectedOptions(prev => ({ ...prev, [key]: val }))}
-                                                            >
-                                                                {val}
-                                                            </Button>
-                                                        ))}
+                                                        {values.map(val => {
+                                                            // Check availability based on other selections
+                                                            const isAvailable = product.variants!.some(v => {
+                                                                // Must match this value for this key
+                                                                if (v.options[key] !== val) return false;
+
+                                                                // Must match ALL other currently selected options (ignoring this key)
+                                                                return Object.entries(selectedOptions).every(([k, vVal]) => {
+                                                                    if (k === key) return true; // Ignore self
+                                                                    return v.options[k] === vVal;
+                                                                });
+                                                            });
+
+                                                            const isSelected = selectedOptions[key] === val;
+
+                                                            return (
+                                                                <Button
+                                                                    key={val}
+                                                                    variant={isSelected ? "default" : "outline"}
+                                                                    disabled={!isAvailable}
+                                                                    className={`min-w-[3rem] ${isSelected ? "bg-primary text-primary-foreground" : ""} ${!isAvailable ? "opacity-50 cursor-not-allowed border-dashed" : ""}`}
+                                                                    onClick={() => setSelectedOptions(prev => {
+                                                                        const next = { ...prev, [key]: val };
+
+                                                                        // Auto-select valid options for OTHER keys if current selection becomes invalid?
+                                                                        // For now, keep simple: just select. 
+                                                                        // If user picks something that makes others invalid, those buttons will look disabled, causing "invalid state".
+                                                                        // Better: If selection leads to invalid state, we might want to clear others? 
+                                                                        // Let's stick to basic disable logic first.
+                                                                        return next;
+                                                                    })}
+                                                                >
+                                                                    {val}
+                                                                </Button>
+                                                            );
+                                                        })}
                                                     </div>
                                                 </div>
                                             );
                                         })}
                                         {/* Show Stock Status of Selection */}
                                         {/* Checks if current selected combination is valid */}
-                                        {!currentVariant && Object.keys(selectedOptions).length === optionKeys.length && (
-                                            <p className="text-destructive text-sm font-medium">Bu kombinasyon mevcut değil.</p>
+                                        {!currentVariant && (
+                                            <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive font-medium flex items-center gap-2">
+                                                <Shield className="h-4 w-4" />
+                                                <span>Bu kombinasyon mevcut değil. Lütfen farklı seçenekler deneyin.</span>
+                                            </div>
                                         )}
                                     </div>
                                 );

@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:provider/provider.dart';
+import '../providers/user_provider.dart';
+import '../providers/badge_provider.dart';
 import '../repositories/notification_repository.dart';
 import '../models/notification.dart';
 import '../theme/theme_provider.dart';
@@ -30,6 +33,20 @@ class AdminLayout extends StatefulWidget {
 
 class _AdminLayoutState extends State<AdminLayout> {
   final _notificationRepo = NotificationRepository();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final userProvider = Provider.of<UserProvider>(context, listen: false);
+      if (userProvider.assignedStoreId != null) {
+         Provider.of<BadgeProvider>(context, listen: false).loadCounts(storeId: userProvider.assignedStoreId);
+      } else {
+         // Should we load global if no store? Yes, for Super Admin.
+         Provider.of<BadgeProvider>(context, listen: false).loadCounts();
+      }
+    });
+  }
 
   void _showNotifications() {
     showDialog(

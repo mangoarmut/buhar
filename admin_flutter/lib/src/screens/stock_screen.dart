@@ -10,6 +10,7 @@ import '../repositories/inventory_repository.dart';
 import '../widgets/widgets.dart';
 import 'package:provider/provider.dart';
 import '../providers/user_provider.dart';
+import '../theme/theme_provider.dart';
 
 class StockScreen extends StatefulWidget {
   const StockScreen({super.key});
@@ -302,11 +303,11 @@ class _StockScreenState extends State<StockScreen> {
                             ),
                             child: TabBar(
                               indicator: BoxDecoration(
-                                color: Colors.blue,
+                                color: AppColors.primary,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               labelColor: Colors.white,
-                              unselectedLabelColor: Colors.grey,
+                              unselectedLabelColor: AppColors.slate500,
                               tabs: [
                                 Tab(text: 'Stok Yok (${_outOfStockProducts.length})'),
                                 Tab(text: 'Kritik Stok (${_lowStockProducts.length})'),
@@ -502,22 +503,35 @@ class _StockScreenState extends State<StockScreen> {
               children: hasVariants 
                   ? [_buildVariantList(product)]
                   : [
-                      // If no variants, allow editing main stock here essentially or just show details
+                      // Inline Stock Edit for Products without Variants
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
-                         child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        child: Row(
                           children: [
-                            Text('Mevcut Stok: ${product.stockQuantity}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                             ElevatedButton.icon(
-                              onPressed: () => _showStockUpdateDialog(product),
-                              icon: const Icon(LucideIcons.edit, size: 14),
-                              label: const Text('Stoğu Düzenle'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: accentColor,
-                                foregroundColor: Colors.white,
+                            Text('Stok:', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+                            const SizedBox(width: 12),
+                            SizedBox(
+                              width: 80,
+                              height: 36,
+                              child: TextField(
+                                controller: TextEditingController(text: product.stockQuantity.toString()),
+                                keyboardType: TextInputType.number,
+                                style: const TextStyle(fontSize: 13),
+                                decoration: InputDecoration(
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: accentColor)),
+                                ),
+                                onSubmitted: (val) {
+                                  final newStock = int.tryParse(val);
+                                  if (newStock != null) {
+                                    _updateStock(product.id, newStock);
+                                  }
+                                },
                               ),
                             ),
+                            const SizedBox(width: 8),
+                            Text('(Enter ile kaydet)', style: TextStyle(color: Colors.grey.shade400, fontSize: 11)),
                           ],
                         ),
                       )

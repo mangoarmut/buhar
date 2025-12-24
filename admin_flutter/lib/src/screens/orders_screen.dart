@@ -449,6 +449,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
                      tooltip: 'Toplu Yazdır',
                    ),
                    IconButton(
+                     onPressed: _performBulkDelete,
+                     icon: const Icon(LucideIcons.trash2, size: 18, color: AppColors.rose),
+                     tooltip: 'Seçilileri Sil',
+                   ),
+                   IconButton(
                      onPressed: _performBulkStatusUpdate,
                      icon: const Icon(LucideIcons.refreshCw, size: 18, color: AppColors.primary),
                      tooltip: 'Toplu Durum Güncelle',
@@ -555,8 +560,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                         : _buildMobileList(),
           ),
           
-          // Pagination (if needed, but infinite scroll is also fine. Let's keep simpler pagination for now or infinite scroll button)
-          if (_hasMore && !isDesktop) // Mobile load more
+          // Pagination - Enable for Desktop AND Mobile
+          if (_hasMore)
              Padding(
                padding: const EdgeInsets.all(16),
                child: Center(
@@ -569,6 +574,39 @@ class _OrdersScreenState extends State<OrdersScreen> {
         ],
       ),
     );
+  }
+  
+  Future<void> _performBulkDelete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${_selectedIds.length} Siparişi Sil'),
+        content: const Text('Seçili siparişleri silmek istediğinize emin misiniz? Bu işlem geri alınamaz.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('İptal')),
+          TextButton(
+             onPressed: () => Navigator.pop(context, true), 
+             style: TextButton.styleFrom(foregroundColor: Colors.red),
+             child: const Text('SİL'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        await Future.wait(_selectedIds.map((id) => _orderRepo.deleteOrder(id)));
+        
+        if (mounted) {
+           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Siparişler silindi'), backgroundColor: Colors.green));
+           setState(() => _selectedIds.clear());
+           _loadOrders();
+           _loadStatusCounts();
+        }
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red));
+      }
+    }
   }
 
   Widget _buildDesktopTable() {
@@ -593,7 +631,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             const DataGridColumn(label: 'TUTAR', width: FlexColumnWidth(1.5), align: TextAlign.right),
             const DataGridColumn(label: 'DURUM', width: FlexColumnWidth(1.5), align: TextAlign.center),
             const DataGridColumn(label: 'TARİH', width: FlexColumnWidth(1.5), align: TextAlign.right),
-            const DataGridColumn(label: 'İŞLEMLER', width: FlexColumnWidth(1), align: TextAlign.right),
+            const DataGridColumn(label: 'İŞLEMLER', width: FlexColumnWidth(2), align: TextAlign.right),
           ],
           rows: _orders.map((order) {
             final isSelected = _selectedIds.contains(order.id);
@@ -674,6 +712,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
                        tooltip: 'Yazdır',
                      ),
                      Icon(LucideIcons.chevronRight, size: 16, color: AppColors.slate300),
+                     IconButton(
+                       icon: const Icon(LucideIcons.trash2, size: 16, color: AppColors.rose),
+                       onPressed: () => _confirmDelete(order),
+                       tooltip: 'Sil',
+                     ),
                   ],
                 ),
               ],
@@ -790,6 +833,48 @@ class _OrdersScreenState extends State<OrdersScreen> {
     } catch (e) {
       // Table might not exist yet if user hasn't run SQL
       print('Could not load shipping companies: $e');
+    }
+  }
+
+  Future<void> _confirmDelete(Order order) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Siparişi Sil'),
+        content: Text('#${order.orderNumber} numaralı siparişi silmek istediğinize emin misiniz? Bu işlem geri alınamaz.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('İptal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Sil'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        await _orderRepo.deleteOrder(order.id);
+        setState(() {
+          _orders.removeWhere((o) => o.id == order.id);
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Sipariş silindi'), backgroundColor: Colors.green),
+          );
+        }
+        _loadStatusCounts();
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red),
+          );
+        }
+      }
     }
   }
 

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 // V2 Design System: Slate Scale
 class AppColors {
   // Primary (Fallback)
-  static const primary = Color(0xFFF97316); 
+  static const primary = Color(0xFF0EA5E9); // Sky Blue (professional, modern)
   
   // Slate Scale (Cool Gray)
   static const slate50 = Color(0xFFF8FAFC);

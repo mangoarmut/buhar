@@ -9,6 +9,7 @@ import '../theme/theme_provider.dart';
 import '../widgets/admin_layout.dart';
 import 'dashboard_screen.dart';
 import '../widgets/widgets.dart';
+import '../providers/user_provider.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   final Product? product;
@@ -63,6 +64,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   bool _isSaving = false;
   bool _isUploading = false;
   bool _isUploadingGallery = false;
+  
+  // Bulk variant price update
+  final _bulkVariantPriceController = TextEditingController();
 
   @override
   void didChangeDependencies() {
@@ -93,10 +97,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     _selectedBrandId = p?.brandId;
     _selectedCategoryId = p?.categoryId;
     _selectedCategoryIds = List.from(p?.categoryIds ?? []);
+    print('📂 DEBUG _initializeControllers: p?.categoryIds = ${p?.categoryIds}');
+    print('📂 DEBUG _initializeControllers: _selectedCategoryIds = $_selectedCategoryIds');
     
     // Fallback: If categoryIds empty but categoryId exists (legacy data), add it
     if (_selectedCategoryIds.isEmpty && p?.categoryId != null) {
       _selectedCategoryIds.add(p!.categoryId!);
+      print('📂 DEBUG: Added legacy categoryId fallback');
     }
     _imageUrl = p?.imageUrl;
     _galleryUrls = List.from(p?.galleryUrls ?? []);
@@ -150,6 +157,26 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           _categories = categories;
         });
         
+        // 🔧 FIX: Reload product with full data (categories, variants) via getById
+        if (widget.product != null) {
+          final fullProduct = await _productRepo.getById(widget.product!.id);
+          if (fullProduct != null && mounted) {
+            print('📂 DEBUG _loadData: Reloaded fullProduct.categoryIds = ${fullProduct.categoryIds}');
+            setState(() {
+              _selectedCategoryIds = List.from(fullProduct.categoryIds);
+              _variants = List.from(fullProduct.variants ?? []);
+              // Fallback if still empty
+              if (_selectedCategoryIds.isEmpty && fullProduct.categoryId != null) {
+                _selectedCategoryIds.add(fullProduct.categoryId!);
+              }
+              // 🔧 FIX: Auto-sync stock from variants total
+              if (_variants.isNotEmpty) {
+                _stockController.text = _calculateTotalStock().toString();
+              }
+            });
+          }
+        }
+        
         // Load Attributes
         final attrs = await _attributeRepo.getAttributes();
         _availableAttributes = attrs;
@@ -181,6 +208,52 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
   }
 
+  /// Apply bulk price update to all variants
+  Future<void> _applyBulkVariantPriceUpdate() async {
+    final input = _bulkVariantPriceController.text.trim();
+    if (input.isEmpty) return;
+    
+    final parentPrice = double.tryParse(_priceController.text) ?? 0.0;
+    
+    try {
+      setState(() => _isSaving = true);
+      
+      for (final variant in _variants) {
+        double newPrice = variant.price ?? parentPrice;
+        
+        if (input.startsWith('%')) {
+          final percent = double.tryParse(input.substring(1)) ?? 0.0;
+          newPrice = newPrice * (1 + percent / 100);
+        } else if (input.startsWith('+')) {
+          final amount = double.tryParse(input.substring(1)) ?? 0.0;
+          newPrice = newPrice + amount;
+        } else if (input.startsWith('-')) {
+          final amount = double.tryParse(input.substring(1)) ?? 0.0;
+          newPrice = newPrice - amount;
+        } else {
+          newPrice = double.tryParse(input) ?? newPrice;
+        }
+        
+        if (newPrice < 0) newPrice = 0;
+        
+        await _productRepo.updateVariant(variant.id, {'price': newPrice});
+      }
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${_variants.length} varyant güncellendi'), backgroundColor: Colors.green),
+      );
+      
+      _bulkVariantPriceController.clear();
+      await _refreshProduct();
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red),
+      );
+    } finally {
+      setState(() => _isSaving = false);
+    }
+  }
+
   Future<void> _saveProduct() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -197,7 +270,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         'stock_quantity': int.tryParse(_stockController.text) ?? 0,
         'brand_id': _selectedBrandId,
         'category_id': _selectedCategoryIds.isNotEmpty ? _selectedCategoryIds.first : null, // Legacy Fallback
-        'category_ids': _selectedCategoryIds, // New Multi-Category payload
+        'category_ids': _selectedCategoryIds.toList(), // New Multi-Category payload (List)
         'image_url': _imageUrl,
         'gallery_urls': _galleryUrls,
         'is_active': _isActive,
@@ -205,6 +278,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         'seo_title': _seoTitleController.text.isEmpty ? null : _seoTitleController.text,
         'seo_description': _seoDescController.text.isEmpty ? null : _seoDescController.text,
         'product_type': _selectedProductType,
+        'store_id': Provider.of<UserProvider>(context, listen: false).assignedStoreId,
       };
 
       // Auto update stock status
@@ -256,6 +330,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         );
         if (url != null) {
           setState(() => _imageUrl = url);
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Resim başarıyla yüklendi ✅'), backgroundColor: Colors.green, duration: Duration(seconds: 2)),
+            );
+          }
         } else {
           throw Exception('Upload failed');
         }
@@ -562,8 +641,42 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               label: 'Açıklama',
               maxLines: 6,
             ),
-             const SizedBox(height: 24),
-             // Product Type Selector Removed (User Request)
+            const SizedBox(height: 16),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: _buildTextField(
+                    controller: _skuController,
+                    label: 'SKU (Stok Kodu)',
+                    helperText: 'Benzersiz ürün kodu',
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 24.0), // Align with input
+                  child: IconButton(
+                    onPressed: () {
+                      if (_nameController.text.isNotEmpty) {
+                         final slug = _slugify(_nameController.text);
+                         setState(() {
+                           _skuController.text = slug.toUpperCase().replaceAll('-', '_');
+                         });
+                         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('SKU Oluşturuldu')));
+                      }
+                    },
+                    icon: const Icon(LucideIcons.refreshCw, size: 18),
+                    tooltip: 'Otomatik Oluştur',
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.grey.shade100,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: Colors.grey.shade300)),
+                    ),
+                  ),
+                )
+              ],
+            ),
+            const SizedBox(height: 16),
+            // _buildProductTypeSelector removed
           ],
         ),
         const SizedBox(height: 24),
@@ -704,9 +817,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         ),
 
         const SizedBox(height: 24),
-        _buildSpecificationsCard(),
+        _buildVariantsSection(), // Variants moved ABOVE Specifications
+        
         const SizedBox(height: 24),
-        _buildVariantsSection(),
+        _buildSpecificationsCard(),
       ],
     );
   }
@@ -714,14 +828,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
 
   Widget _buildVariantsSection() {
-    if (widget.product == null) {
-      return _buildSectionCard(
-        title: 'Varyantlar',
-        children: [
-          const Text('Varyant eklemek için önce ürünü kaydedin.', style: TextStyle(color: Colors.grey)),
-        ],
-      );
-    }
+    // NOTE: No longer blocking new products - generator will auto-save product first
 
     return Column(
       children: [
@@ -729,32 +836,158 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           _buildSectionCard(
             title: 'Varyant Listesi (${_variants.length})',
             children: [
-              ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: _variants.length,
-                separatorBuilder: (context, index) => const Divider(),
-                itemBuilder: (context, index) {
-                  final variant = _variants[index];
-                  return ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(variant.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text('SKU: ${variant.sku} | Stok: ${variant.stockQuantity} | Fiyat: ${_formatCurrency(variant.price ?? 0)}'),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(LucideIcons.edit, size: 18),
-                          onPressed: () => _showVariantDialog(variant),
+              // Bulk Price Update Row
+              Container(
+                padding: const EdgeInsets.all(12),
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: Colors.blue.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.blue.shade200),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(LucideIcons.calculator, size: 16, color: Colors.blue),
+                    const SizedBox(width: 8),
+                    const Text('Toplu Fiyat:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 80,
+                      child: TextField(
+                        controller: _bulkVariantPriceController,
+                        decoration: const InputDecoration(
+                          hintText: '+50 / %10',
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                          border: OutlineInputBorder(),
                         ),
-                        IconButton(
-                          icon: const Icon(LucideIcons.trash2, size: 18, color: Colors.red),
-                          onPressed: () => _deleteVariant(variant.id),
-                        ),
-                      ],
+                        style: const TextStyle(fontSize: 12),
+                        keyboardType: TextInputType.number,
+                      ),
                     ),
-                  );
-                },
+                    const SizedBox(width: 8),
+                    ElevatedButton.icon(
+                      onPressed: _applyBulkVariantPriceUpdate,
+                      icon: const Icon(LucideIcons.check, size: 14),
+                      label: const Text('Uygula', style: TextStyle(fontSize: 12)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.blue,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      ),
+                    ),
+                    const Spacer(),
+                    Text('Örn: +50 (₺ ekle), -20 (₺ çıkar), %10 (yüzde ekle)', 
+                         style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
+                  ],
+                ),
+              ),
+              // Inline Editable Variant Table
+              Container(
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey.shade300),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  children: [
+                    // Header
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade100,
+                        borderRadius: const BorderRadius.only(
+                          topLeft: Radius.circular(8),
+                          topRight: Radius.circular(8),
+                        ),
+                      ),
+                      child: const Row(
+                        children: [
+                          Expanded(flex: 2, child: Text('Ad', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                          Expanded(flex: 2, child: Text('SKU', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                          Expanded(flex: 1, child: Text('Fiyat', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                          Expanded(flex: 1, child: Text('Stok', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                          SizedBox(width: 80), // Actions column
+                        ],
+                      ),
+                    ),
+                    // Variant Rows
+                    ...List.generate(_variants.length, (index) {
+                      final variant = _variants[index];
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          border: Border(top: BorderSide(color: Colors.grey.shade200)),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(flex: 2, child: Text(variant.name, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13))),
+                            Expanded(flex: 2, child: Text(variant.sku, style: TextStyle(fontSize: 11, color: Colors.grey.shade600))),
+                            Expanded(
+                              flex: 1,
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 4),
+                                child: TextFormField(
+                                  key: ValueKey('ev_price_${variant.id}_${variant.price}'),
+                                  initialValue: (variant.price ?? 0).toStringAsFixed(0),
+                                  decoration: const InputDecoration(
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                                    border: OutlineInputBorder(),
+                                  ),
+                                  style: const TextStyle(fontSize: 12),
+                                  keyboardType: TextInputType.number,
+                                  onFieldSubmitted: (val) async {
+                                    await _productRepo.updateVariant(variant.id, {'price': double.tryParse(val) ?? 0});
+                                    _refreshProduct();
+                                  },
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              flex: 1,
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 4),
+                                child: TextFormField(
+                                  key: ValueKey('ev_stock_${variant.id}_${variant.stockQuantity}'),
+                                  initialValue: variant.stockQuantity.toString(),
+                                  decoration: const InputDecoration(
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                                    border: OutlineInputBorder(),
+                                  ),
+                                  style: const TextStyle(fontSize: 12),
+                                  keyboardType: TextInputType.number,
+                                  onFieldSubmitted: (val) async {
+                                    final stock = int.tryParse(val) ?? 0;
+                                    await _productRepo.updateVariant(variant.id, {
+                                      'stock_quantity': stock,
+                                      'stock_status': stock > 0 ? 'in_stock' : 'out_of_stock',
+                                    });
+                                    _refreshProduct();
+                                  },
+                                ),
+                              ),
+                            ),
+                            SizedBox(
+                              width: 80,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(LucideIcons.trash2, size: 16, color: Colors.red),
+                                    onPressed: () => _deleteVariant(variant.id),
+                                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                    padding: EdgeInsets.zero,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
+                ),
               ),
               const SizedBox(height: 16),
               Row(
@@ -775,12 +1008,54 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         
         // Shopify Style Generator
         ProductVariationGenerator(
+          parentSku: _skuController.text.isNotEmpty ? _skuController.text : null,
+          parentPrice: double.tryParse(_priceController.text),
           onGenerate: (variants) async {
              setState(() => _isSaving = true);
              int count = 0;
+             String? productId;
+             
              try {
+               // AUTO-SAVE: If product is new, save it first
+               if (widget.product == null) {
+                 if (!_formKey.currentState!.validate()) {
+                   setState(() => _isSaving = false);
+                   ScaffoldMessenger.of(context).showSnackBar(
+                     const SnackBar(content: Text('Lütfen zorunlu alanları doldurun'), backgroundColor: Colors.orange),
+                   );
+                   return;
+                 }
+                 
+                 final data = {
+                   'name': _nameController.text,
+                   'slug': _slugController.text,
+                   'sku': _skuController.text,
+                   'description': _descriptionController.text,
+                   'price': double.tryParse(_priceController.text) ?? 0.0,
+                   'compare_price': double.tryParse(_comparePriceController.text),
+                   'stock_quantity': int.tryParse(_stockController.text) ?? 0,
+                   'brand_id': _selectedBrandId,
+                   'category_id': _selectedCategoryIds.isNotEmpty ? _selectedCategoryIds.first : null,
+                   'category_ids': _selectedCategoryIds.toList(),
+                   'image_url': _imageUrl,
+                   'gallery_urls': _galleryUrls,
+                   'is_active': _isActive,
+                   'store_id': Provider.of<UserProvider>(context, listen: false).assignedStoreId,
+                 };
+                 data['stock_status'] = (data['stock_quantity'] as int) <= 0 ? 'out_of_stock' : 'in_stock';
+                 
+                 final newProduct = await _productRepo.create(data);
+                 productId = newProduct.id;
+                 
+                 ScaffoldMessenger.of(context).showSnackBar(
+                   const SnackBar(content: Text('Ürün kaydedildi, varyantlar ekleniyor...'), backgroundColor: Colors.blue, duration: Duration(seconds: 1)),
+                 );
+               } else {
+                 productId = widget.product!.id;
+               }
+               
                for (var v in variants) {
-                  v['product_id'] = widget.product!.id;
+                  v['product_id'] = productId;
                   // Ensure numeric types
                   if (v['price'] is String) v['price'] = double.tryParse(v['price']) ?? 0.0;
                   if (v['stock'] is String) v['stock'] = int.tryParse(v['stock']) ?? 0;
@@ -790,12 +1065,28 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   v['stock_status'] = (v['stock_quantity'] as int) > 0 ? 'in_stock' : 'out_of_stock';
                   v['options'] = v['options']; 
                   
-                  await _createVariantAsync(v);
+                  // Clean payload for DB
+                  // Generate Unique SKU (BaseSKU - Option - RandomSuffix) to avoid 409 Conflict
+                  final randomSuffix = DateTime.now().microsecondsSinceEpoch.toString().substring(10);
+                  var variantSku = '${v['sku']}-$randomSuffix';
+                  
+                  final variantData = {
+                    'product_id': v['product_id'],
+                    'name': v['name'],
+                    'sku': variantSku,
+                    'price': v['price'],
+                    'stock_quantity': v['stock_quantity'],
+                    'stock_status': v['stock_status'],
+                    'options': v['options'],
+                    'is_active': v['is_active'],
+                  };
+                  
+                  await _createVariantAsync(variantData);
                   count++;
                }
                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$count varyant başarıyla oluşturuldu 🚀'), backgroundColor: Colors.green));
              } catch (e) {
-               ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e')));
+               ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red));
              } finally {
                setState(() => _isSaving = false);
              }
@@ -1107,6 +1398,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       if (mounted) _refreshProduct();
     } catch (e) {
       print('Variant creation failed: $e');
+      rethrow; // Let the caller handle it
     }
   }
 
@@ -1125,12 +1417,24 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       setState(() {
          // Update variants list
          _variants = updatedProduct.variants ?? [];
+         // Auto-update total stock state
+         if (_variants.isNotEmpty) {
+           _stockController.text = _calculateTotalStock().toString();
+         }
       });
     }
   }
 
   String _formatCurrency(double value) {
     return '₺${value.toStringAsFixed(2)}';
+  }
+
+  int _calculateTotalStock() {
+    int total = 0;
+    for (var v in _variants) {
+      if (v.stockQuantity != null) total += v.stockQuantity;
+    }
+    return total;
   }
 
   Widget _buildSideSection() {
@@ -1295,11 +1599,34 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               required: true,
             ),
             const SizedBox(height: 16),
+            if (_variants.isNotEmpty)
+              Container(
+                 padding: const EdgeInsets.all(12),
+                 decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(8)),
+                 child: Row(
+                   children: [
+                      const Icon(LucideIcons.alertCircle, color: Colors.orange, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Bu ürünün ${_variants.length} varyasyonu var. Ana stok adedi varyasyonların toplamı (${_calculateTotalStock()}) olarak otomatik güncellenir.', 
+                          style: TextStyle(color: Colors.orange.shade900, fontSize: 13)
+                        )
+                      ),
+                   ],
+                 ),
+              ),
+            const SizedBox(height: 16),
             _buildTextField(
               controller: _stockController,
               label: 'Stok Adedi',
               isNumber: true,
               required: true,
+              // Disable if variants exist to avoid conflict
+              readOnly: _variants.isNotEmpty, 
+              filled: _variants.isNotEmpty,
+              fillColor: Colors.grey.shade100,
+              helperText: _variants.isNotEmpty ? 'Varyasyonlardan otomatik hesaplanır' : null,
             ),
           ],
         ),
@@ -1335,9 +1662,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     String? helperText,
     bool filled = false,
     Color? fillColor,
+    bool readOnly = false,
   }) {
     return TextFormField(
       controller: controller,
+      readOnly: readOnly,
       keyboardType: isNumber ? TextInputType.number : TextInputType.text,
       maxLines: maxLines,
       validator: required ? (v) => v?.isEmpty == true ? 'Gerekli alan' : null : null,
@@ -1352,16 +1681,18 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   InputDecoration _inputDecoration(String label) {
     return InputDecoration(
       labelText: label,
-      border: const OutlineInputBorder(),
-      enabledBorder: const OutlineInputBorder(),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.slate200)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.slate200)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.primary, width: 2)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      filled: true,
+      fillColor: Colors.white,
     );
-
   }
 
   Widget _buildSpecificationsCard() {
     return _buildSectionCard(
-      title: 'Ürün Özellikleri (Spesifikasyonlar)',
+      title: '🔍 Teknik Özellikler (Filtreleme & Bilgi)',
       children: [
         if (_availableAttributes.isEmpty)
            Padding(
@@ -1419,7 +1750,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           }).toList(),
           
           const Divider(),
-          Text('Not: Bu özellikler ürün sayfasında "Teknik Özellikler" tablosunda görünür. SEO için önemlidir.', style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: Colors.blue.withOpacity(0.05), borderRadius: BorderRadius.circular(4)),
+            child: const Row(
+              children: [
+                 Icon(LucideIcons.info, size: 16, color: Colors.blue),
+                 SizedBox(width: 8),
+                 Expanded(child: Text('DİKKAT: Buradan seçilenler sadece bilgi amaçlıdır (Örn: VG/PG oranı). Müşteri bunları değiştiremez. Satın alma seçenekleri (Örn: Nikotin) için yukarıdaki "Varyantlar" kısmını kullanın.', style: TextStyle(fontSize: 12, color: Colors.blueGrey))),
+              ],
+            ),
+          )
       ],
     );
   }

@@ -66,8 +66,13 @@ class Product {
   factory Product.fromJson(Map<String, dynamic> json) {
     // Handle category_ids if returned by DB view or joined query
     // If not present, fallback to empty list or single category_id
+    // Handle nested product_categories (Many-to-Many via pivot)
     List<String> validCategoryIds = [];
-    if (json['category_ids'] != null) {
+    if (json['product_categories'] != null) {
+      final list = json['product_categories'] as List;
+      validCategoryIds = list.map((e) => (e['category_id'] ?? '').toString()).where((s) => s.isNotEmpty).toList();
+    } else if (json['category_ids'] != null) {
+       // Fallback for View or other sources
       validCategoryIds = List<String>.from(json['category_ids']);
     }
 

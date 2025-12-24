@@ -57,16 +57,16 @@ class BadgeProvider extends ChangeNotifier {
     super.dispose();
   }
 
-  Future<void> loadCounts() async {
+  Future<void> loadCounts({String? storeId}) async {
     // Avoid loading state flickering for every update, just fetch quietly
     // _isLoading = true; 
     // notifyListeners();
     
     try {
       final results = await Future.wait([
-        _messageRepo.getUnreadCount(),
-        _orderRepo.getCount(status: 'pending'), 
-        _reviewRepo.getCount(status: 'pending'),
+        _messageRepo.getUnreadCount(storeId: storeId),
+        _orderRepo.getCount(status: 'pending', storeId: storeId), 
+        _reviewRepo.getCount(status: 'pending', storeId: storeId),
       ]);
       
       _unreadMessages = results[0];

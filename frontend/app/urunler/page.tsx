@@ -89,6 +89,11 @@ async function getAllProductsFromDB() {
       .order('created_at', { ascending: false })
       .limit(300)
 
+    console.log('🔍 PRODUCTS QUERY DEBUG:')
+    console.log('  - Error:', error)
+    console.log('  - Data count:', data?.length || 0)
+    console.log('  - First product:', data?.[0]?.name || 'NONE')
+
     if (error) {
       console.error('Product Fetch Error:', error)
       // Fallback request if pivot table unrelated error (e.g. table missing)

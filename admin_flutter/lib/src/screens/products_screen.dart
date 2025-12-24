@@ -122,7 +122,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
     // Show dialog
     await showDialog(
       context: context,
-      builder: (context) => BulkPriceUpdateDialog(
+      builder: (dialogContext) => BulkPriceUpdateDialog(
         selectedCount: _selectedIds.length,
         onUpdate: (type, value, rounding) async {
            await _productRepo.bulkUpdatePrice(
@@ -142,7 +142,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   Future<void> _performBulkCategoryUpdate() async {
     await showDialog(
       context: context,
-      builder: (context) => BulkCategoryUpdateDialog(
+      builder: (dialogContext) => BulkCategoryUpdateDialog(
         selectedCount: _selectedIds.length,
         categories: _categories,
         onUpdate: (categoryId) async {
@@ -158,7 +158,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   Future<void> _performBulkStockStatusUpdate() async {
     await showDialog(
       context: context,
-      builder: (context) => BulkStockStatusDialog(
+      builder: (dialogContext) => BulkStockStatusDialog(
         selectedCount: _selectedIds.length,
         onUpdate: (status) async {
           await _productRepo.bulkUpdateStockStatus(_selectedIds.toList(), status);
@@ -176,11 +176,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
   Future<void> _performBulkDuplicate() async {
     await showDialog(
       context: context,
-      builder: (context) => BulkDuplicateDialog(
+      builder: (dialogContext) => BulkDuplicateDialog(
         selectedCount: _selectedIds.length,
         categories: _categories,
         onDuplicate: (targetCategoryId, targetBrandId, skuSuffix, includeVariants) async {
-          Navigator.pop(context); // Close dialog first
+          Navigator.pop(dialogContext); // Close dialog first
           setState(() => _isLoading = true);
           
           try {
@@ -322,6 +322,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
         _currentPage = 1;
         _hasMore = true;
       });
+      final currentStoreId = Provider.of<UserProvider>(context, listen: false).assignedStoreId;
+      print('🔍 DEBUG: Loading Products for Store ID: $currentStoreId 🔍');
     }
     
     try {
@@ -442,6 +444,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
                       children: [
                         Text('${_selectedIds.length} ürün seçildi', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
                         const Spacer(),
+                        _buildBulkActionButton(LucideIcons.trash2, 'Sil', AppColors.rose, _performBulkDelete),
+                        const SizedBox(width: 8),
                         _buildBulkActionButton(LucideIcons.power, 'Durum', Colors.blueGrey, _performBulkStatusUpdate),
                         const SizedBox(width: 8),
                         _buildBulkActionButton(LucideIcons.tag, 'Fiyat', AppColors.primary, _performBulkPriceUpdate),
@@ -550,7 +554,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         : _buildMobileList(),
           ),
           
-           if (_hasMore && !isDesktop)
+           if (_hasMore)
              Padding(
                padding: const EdgeInsets.all(16),
                child: Center(
@@ -563,6 +567,38 @@ class _ProductsScreenState extends State<ProductsScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _performBulkDelete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${_selectedIds.length} Ürünü Sil'),
+        content: const Text('Seçili ürünleri silmek istediğinize emin misiniz? Bu işlem geri alınamaz.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('İptal')),
+          TextButton(
+             onPressed: () => Navigator.pop(context, true), 
+             style: TextButton.styleFrom(foregroundColor: Colors.red),
+             child: const Text('SİL'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        await _productRepo.bulkDelete(_selectedIds.toList());
+        
+        if (mounted) {
+           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ürünler silindi'), backgroundColor: Colors.green));
+           setState(() => _selectedIds.clear());
+           _loadProducts();
+        }
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red));
+      }
+    }
   }
 
   
@@ -669,13 +705,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
               }).toList(),
             ),
           ),
-          if (_hasMore)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Center(
-                child: TextButton(onPressed: () => _loadProducts(loadMore: true), child: const Text('Daha Fazla Yükle')),
-              ),
-            ),
+
         ],
       ),
     );
@@ -690,11 +720,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
         crossAxisSpacing: 16,
         childAspectRatio: 0.75,
       ),
-      itemCount: _products.length + (_hasMore ? 1 : 0),
+      itemCount: _products.length,
       itemBuilder: (context, index) {
-        if (index == _products.length) {
-            return Center(child: OutlinedButton(onPressed: () => _loadProducts(loadMore: true), child: const Text('Yükle')));
-        }
+        // if (index == _products.length) was removed to avoid duplicate button
         final product = _products[index];
         final isSelected = _selectedIds.contains(product.id);
         return ModernCard(
@@ -840,6 +868,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   Widget _buildStockDropdown() {
     return DropdownButtonFormField<String>(
+      isExpanded: true,
       value: _selectedStockStatus,
       decoration: const InputDecoration(
         hintText: 'Stok Durumu',
@@ -860,6 +889,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   Widget _buildPageSizeDropdown() {
     return DropdownButtonFormField<int>(
+      isExpanded: true,
       value: _pageSize,
       decoration: const InputDecoration(
         labelText: 'Adet',
@@ -882,6 +912,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   Widget _buildCategoryDropdown() {
     return DropdownButtonFormField<String>(
+      isExpanded: true,
       value: _filterCategoryId,
       decoration: const InputDecoration(
         hintText: 'Kategori',
@@ -900,6 +931,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   Widget _buildBrandDropdown() {
     return DropdownButtonFormField<String>(
+      isExpanded: true,
       value: _filterBrandId,
       decoration: const InputDecoration(
         hintText: 'Marka',
