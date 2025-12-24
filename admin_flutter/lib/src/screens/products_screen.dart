@@ -394,39 +394,63 @@ class _ProductsScreenState extends State<ProductsScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header & Stats
+          // Header & Stats - Responsive
           Padding(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(isDesktop ? 24.0 : 12.0),
             child: Column(
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
+                isDesktop
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('ÜRÜN YÖNETİMİ',
+                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.5)),
+                            const Text('Ürünler', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                          ],
+                        ),
+                        Row(
+                          children: [
+                            ..._buildHeaderActions(),
+                            const SizedBox(width: 12),
+                            ElevatedButton.icon(
+                              onPressed: () => setState(() => _isCreating = true),
+                              icon: const Icon(LucideIcons.plus, size: 18),
+                              label: const Text('Yeni Ürün'),
+                              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                            ),
+                          ],
+                        ),
+                      ],
+                    )
+                  : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('ÜRÜN YÖNETİMİ',
                             style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.5)),
-                        const Text('Ürünler', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        ..._buildHeaderActions(),
-                        const SizedBox(width: 12),
-                        ElevatedButton.icon(
-                          onPressed: () => setState(() => _isCreating = true),
-                          icon: const Icon(LucideIcons.plus, size: 18),
-                          label: const Text('Yeni Ürün'),
-                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                        const Text('Ürünler', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            onPressed: () => setState(() => _isCreating = true),
+                            icon: const Icon(LucideIcons.plus, size: 16),
+                            label: const Text('Yeni Ürün', style: TextStyle(fontSize: 12)),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary, 
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                  ],
-                ),
               ],
             ),
           ),
+
 
           // Bulk Action Bar 
           if (_selectedIds.isNotEmpty)

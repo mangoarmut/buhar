@@ -395,64 +395,96 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Header & Stats
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final isMobile = constraints.maxWidth < 600;
+          final padding = isMobile ? 12.0 : 24.0;
+          
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Header & Stats
+              Padding(
+                padding: EdgeInsets.all(padding),
+                child: Column(
                   children: [
-                     Column(
-                       crossAxisAlignment: CrossAxisAlignment.start,
-                       children: [
-                         Text('SİPARİŞ YÖNETİMİ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary)),
-                         const Text('Siparişler', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                       ],
-                     ),
-                     ElevatedButton.icon(
-                        onPressed: () {
-                           Navigator.push(context, MaterialPageRoute(builder: (_) => const CreateOrderScreen()));
-                        },
-                        icon: const Icon(LucideIcons.plus, size: 18),
-                        label: const Text('Yeni Sipariş'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    // Header - Wrap on mobile
+                    isMobile 
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('SİPARİŞ YÖNETİMİ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                            const Text('Siparişler', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                onPressed: () {
+                                  Navigator.push(context, MaterialPageRoute(builder: (_) => const CreateOrderScreen()));
+                                },
+                                icon: const Icon(LucideIcons.plus, size: 16),
+                                label: const Text('Yeni Sipariş', style: TextStyle(fontSize: 12)),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primary,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('SİPARİŞ YÖNETİMİ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                                const Text('Siparişler', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                              ],
+                            ),
+                            ElevatedButton.icon(
+                              onPressed: () {
+                                Navigator.push(context, MaterialPageRoute(builder: (_) => const CreateOrderScreen()));
+                              },
+                              icon: const Icon(LucideIcons.plus, size: 18),
+                              label: const Text('Yeni Sipariş'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                            ),
+                          ],
                         ),
-                     ),
+                    SizedBox(height: isMobile ? 16 : 24),
+                    // Status Filter Chips (Horizontal Scroll)
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _buildFilterChip('Tümü', null, _statusCounts.values.fold(0, (a, b) => a + b)),
+                          const SizedBox(width: 8),
+                          _buildFilterChip('Beklemede', 'pending', _statusCounts['pending'] ?? 0),
+                          const SizedBox(width: 8),
+                          _buildFilterChip('Hazırlanıyor', 'processing', _statusCounts['processing'] ?? 0),
+                          const SizedBox(width: 8),
+                          _buildFilterChip('Kargoda', 'shipped', _statusCounts['shipped'] ?? 0),
+                          const SizedBox(width: 8),
+                          _buildFilterChip('Tamamlandı', 'completed', _statusCounts['completed'] ?? 0),
+                          const SizedBox(width: 8),
+                          _buildFilterChip('İptal', 'cancelled', _statusCounts['cancelled'] ?? 0),
+                          const SizedBox(width: 8),
+                          _buildFilterChip('İade', 'refunded', _statusCounts['refunded'] ?? 0),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 24),
-                // Status Filter Chips (Horizontal Scroll)
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _buildFilterChip('Tümü', null, _statusCounts.values.fold(0, (a, b) => a + b)),
-                      const SizedBox(width: 8),
-                      _buildFilterChip('Beklemede', 'pending', _statusCounts['pending'] ?? 0),
-                      const SizedBox(width: 8),
-                      _buildFilterChip('Hazırlanıyor', 'processing', _statusCounts['processing'] ?? 0),
-                      const SizedBox(width: 8),
-                      _buildFilterChip('Kargoda', 'shipped', _statusCounts['shipped'] ?? 0),
-                      const SizedBox(width: 8),
-                      _buildFilterChip('Tamamlandı', 'completed', _statusCounts['completed'] ?? 0),
-                      const SizedBox(width: 8),
-                      _buildFilterChip('İptal', 'cancelled', _statusCounts['cancelled'] ?? 0),
-                      const SizedBox(width: 8),
-                      _buildFilterChip('İade', 'refunded', _statusCounts['refunded'] ?? 0),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+              ),
+
           
           // Bulk Action Bar (Overlay or Header)
           if (_selectedIds.isNotEmpty)
@@ -494,78 +526,107 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
           const SizedBox(height: 16),
 
-          // Filters Row
+          // Filters Row - Responsive padding
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _searchController,
-                    decoration: InputDecoration(
-                      hintText: 'Sipariş ara (No, Müşteri, Telefon)...',
-                      prefixIcon: const Icon(LucideIcons.search, size: 20, color: AppColors.slate400),
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: AppColors.slate200),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: AppColors.slate200),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
+            padding: EdgeInsets.symmetric(horizontal: padding),
+            child: isMobile 
+              ? TextField(
+                  controller: _searchController,
+                  decoration: InputDecoration(
+                    hintText: 'Sipariş ara...',
+                    prefixIcon: const Icon(LucideIcons.search, size: 18, color: AppColors.slate400),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: const BorderSide(color: AppColors.slate200),
                     ),
-                    onChanged: (value) {
-                      if (_debounce?.isActive ?? false) _debounce!.cancel();
-                      _debounce = Timer(const Duration(milliseconds: 500), () {
-                        setState(() {
-                          _searchQuery = value;
-                          _currentPage = 1;
-                        });
-                        _loadOrders();
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: const BorderSide(color: AppColors.slate200),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
+                  ),
+                  onChanged: (value) {
+                    if (_debounce?.isActive ?? false) _debounce!.cancel();
+                    _debounce = Timer(const Duration(milliseconds: 500), () {
+                      setState(() {
+                        _searchQuery = value;
+                        _currentPage = 1;
                       });
-                    },
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Container(
-                  width: 100,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.slate200),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<int>(
-                      value: _pageSize,
-                      isExpanded: true,
-                      items: const [
-                        DropdownMenuItem(value: 10, child: Text('10 / sf')),
-                        DropdownMenuItem(value: 20, child: Text('20 / sf')),
-                        DropdownMenuItem(value: 50, child: Text('50 / sf')),
-                      ],
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() {
-                            _pageSize = value;
-                            _currentPage = 1;
+                      _loadOrders();
+                    });
+                  },
+                )
+              : Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _searchController,
+                        decoration: InputDecoration(
+                          hintText: 'Sipariş ara (No, Müşteri, Telefon)...',
+                          prefixIcon: const Icon(LucideIcons.search, size: 20, color: AppColors.slate400),
+                          filled: true,
+                          fillColor: Colors.white,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: const BorderSide(color: AppColors.slate200),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: const BorderSide(color: AppColors.slate200),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
+                        ),
+                        onChanged: (value) {
+                          if (_debounce?.isActive ?? false) _debounce!.cancel();
+                          _debounce = Timer(const Duration(milliseconds: 500), () {
+                            setState(() {
+                              _searchQuery = value;
+                              _currentPage = 1;
+                            });
+                            _loadOrders();
                           });
-                          _loadOrders();
-                        }
-                      },
+                        },
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 16),
+                    Container(
+                      width: 100,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppColors.slate200),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<int>(
+                          value: _pageSize,
+                          isExpanded: true,
+                          items: const [
+                            DropdownMenuItem(value: 10, child: Text('10 / sf')),
+                            DropdownMenuItem(value: 20, child: Text('20 / sf')),
+                            DropdownMenuItem(value: 50, child: Text('50 / sf')),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() {
+                                _pageSize = value;
+                                _currentPage = 1;
+                              });
+                              _loadOrders();
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
           ),
           
           const SizedBox(height: 16),
 
-          // Content
+          // Content - Use isMobile from LayoutBuilder
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
@@ -580,15 +641,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           ],
                         ),
                       )
-                    : isDesktop 
-                        ? _buildDesktopTable()
-                        : _buildMobileList(),
+                    : isMobile 
+                        ? _buildMobileList()
+                        : _buildDesktopTable(),
           ),
           
           // Pagination - Enable for Desktop AND Mobile
           if (_hasMore)
              Padding(
-               padding: const EdgeInsets.all(16),
+               padding: EdgeInsets.all(padding),
                child: Center(
                  child: OutlinedButton(
                    onPressed: () => _loadOrders(loadMore: true),
@@ -597,9 +658,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
                ),
              ),
         ],
+      );
+        },
       ),
     );
   }
+
   
   Future<void> _performBulkDelete() async {
     final confirmed = await showDialog<bool>(
