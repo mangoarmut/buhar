@@ -527,17 +527,18 @@ export function Header() {
       {/* === DEFAULT LAYOUT (Classic E-commerce) === */}
       {headerStyle === 'default' && (
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-8">
-            <Logo />
-            <NavLinks />
+          <div className="flex items-center gap-4 min-w-0 flex-1">
+            <div className="shrink-0">
+              <Logo />
+            </div>
+            <div className="hidden lg:block overflow-hidden">
+              <NavLinks />
+            </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 shrink-0">
             <div className="hidden xl:block w-64"><SearchBar /></div>
             <Actions />
-            <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
-              <Menu className="h-5 w-5" />
-            </Button>
           </div>
         </div>
       )}
