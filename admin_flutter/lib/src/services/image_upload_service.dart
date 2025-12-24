@@ -13,16 +13,29 @@ class ImageUploadService {
   ImageUploadService({required this.apiBaseUrl});
   Future<String?> uploadImage(Uint8List bytes, String filename, {String contentType = 'image/jpeg'}) async {
     try {
-      // 1. Convert/Compress to WebP
-      print('Compressing image to WebP...');
-      final webpBytes = await FlutterImageCompress.compressWithList(
-        bytes,
-        format: CompressFormat.webp,
-        quality: 80,
-      );
+      Uint8List finalBytes;
+      String finalFilename;
+      String finalContentType;
 
-      final String webpFilename = '${filename.split('.').first}.webp';
-      const String webpContentType = 'image/webp';
+      // 1. Try to compress to WebP (may fail on some platforms)
+      try {
+        print('Compressing image to WebP...');
+        final webpBytes = await FlutterImageCompress.compressWithList(
+          bytes,
+          format: CompressFormat.webp,
+          quality: 80,
+        );
+        finalBytes = webpBytes;
+        finalFilename = '${filename.split('.').first}.webp';
+        finalContentType = 'image/webp';
+        print('Compression successful: ${bytes.length} -> ${webpBytes.length} bytes');
+      } catch (compressError) {
+        // Fallback: use original bytes if compression fails (mobile browser issue)
+        print('Compression failed, using original: $compressError');
+        finalBytes = bytes;
+        finalFilename = filename;
+        finalContentType = contentType;
+      }
 
       // 2. Get Presigned URL
       final session = Supabase.instance.client.auth.currentSession;
@@ -35,8 +48,8 @@ class ImageUploadService {
           'Authorization': 'Bearer ${session.accessToken}',
         },
         queryParameters: {
-          'filename': webpFilename,
-          'contentType': webpContentType,
+          'filename': finalFilename,
+          'contentType': finalContentType,
         },
       );
       
@@ -44,19 +57,19 @@ class ImageUploadService {
       final uploadUrl = data['uploadUrl'];
       final publicUrl = data['publicUrl'];
 
-      if (uploadUrl == null) throw Exception('No uploadUrl in response');
+      if (uploadUrl == null) throw Exception('No uploadUrl in response: ${res.data}');
 
-      print('Got upload URL. Uploading WebP...');
+      print('Got upload URL. Uploading ${finalBytes.length} bytes...');
 
       // 3. Upload File
       final uploadRes = await http.put(
         Uri.parse(uploadUrl),
-        headers: {'Content-Type': webpContentType},
-        body: webpBytes,
+        headers: {'Content-Type': finalContentType},
+        body: finalBytes,
       );
 
       if (uploadRes.statusCode != 200) {
-        throw Exception('Failed to upload file to storage: ${uploadRes.statusCode}');
+        throw Exception('Failed to upload file to storage: ${uploadRes.statusCode} - ${uploadRes.body}');
       }
 
       print('Upload successful! Public URL: $publicUrl');
@@ -66,6 +79,7 @@ class ImageUploadService {
       return null;
     }
   }
+
 
   Future<String?> pickAndUploadImage({
     required BuildContext context,
