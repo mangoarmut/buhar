@@ -1128,7 +1128,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               (states) {
                 if (states.contains(MaterialState.selected)) {
                   return _selectedProductType == 'salt' 
-                      ? Colors.purple.shade100 
+                      ? AppColors.primary.withOpacity(0.15) 
                       : _selectedProductType == 'disposable'
                           ? Colors.green.shade100
                           : Theme.of(context).primaryColor.withOpacity(0.2);
@@ -1143,15 +1143,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             margin: const EdgeInsets.only(top: 12),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.purple.shade50,
+              color: AppColors.info.withOpacity(0.1),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.purple.shade200),
+              border: Border.all(color: AppColors.info.withOpacity(0.3)),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(LucideIcons.info, size: 18, color: Colors.purple),
-                SizedBox(width: 8),
-                Expanded(child: Text('Salt Likit seçildiğinde otomatik olarak "Salt Likitler" kategorisi önerilir ve yüksek nikotin seçenekleri önceliklendirilir.', style: TextStyle(fontSize: 12, color: Colors.purple))),
+                Icon(LucideIcons.info, size: 18, color: AppColors.info),
+                const SizedBox(width: 8),
+                Expanded(child: Text('Salt Likit seçildiğinde otomatik olarak "Salt Likitler" kategorisi önerilir ve yüksek nikotin seçenekleri önceliklendirilir.', style: TextStyle(fontSize: 12, color: AppColors.info))),
               ],
             ),
           ),
@@ -1274,8 +1274,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                   padding: EdgeInsets.zero,
                                   visualDensity: VisualDensity.compact,
                                   onPressed: () => nicotineCtrl.text = val,
-                                  backgroundColor: Colors.purple.shade50,
-                                  side: BorderSide(color: Colors.purple.shade100),
+                                  backgroundColor: AppColors.primary.withOpacity(0.1),
+                                  side: BorderSide(color: AppColors.primary.withOpacity(0.2)),
                                 )
                               ),
                               if (_selectedProductType == 'standard') ...['0mg', '3mg', '6mg', '9mg', '12mg'].map((val) => 

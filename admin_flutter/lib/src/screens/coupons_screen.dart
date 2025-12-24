@@ -101,7 +101,7 @@ class _CouponsScreenState extends State<CouponsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('PAZARLAMA',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.purple.shade400)),
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary)),
                     const Text('Kuponlar', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
                   ],
                 ),

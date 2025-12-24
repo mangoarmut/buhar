@@ -375,7 +375,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   }
 
   Widget _buildUserGrowthChart() {
-    final List<Color> gradientColors = [Colors.purple.shade400, Colors.purple.shade600];
+    final List<Color> gradientColors = [AppColors.emerald, AppColors.emerald];
     
      // Determine interval
     double interval = 1;
@@ -385,7 +385,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     return _buildCard(
       title: 'Kullanıcı Büyümesi (Yeni Üyeler)',
       icon: LucideIcons.users,
-      headerColor: Colors.purple,
+      headerColor: AppColors.emerald,
       child: SizedBox(
         height: 300,
         child: BarChart(
@@ -396,7 +396,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 barRods: [
                   BarChartRodData(
                     toY: (e.value['count'] as int).toDouble(),
-                    color: Colors.purple.shade400,
+                    color: AppColors.emerald,
                     width: _selectedDays > 30 ? 4 : 12,
                     borderRadius: BorderRadius.circular(4),
                   )
@@ -668,7 +668,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       case 'delivered': return Colors.teal;
       case 'completed': return Colors.green;
       case 'cancelled': return Colors.red;
-      case 'refunded': return Colors.pink;
+      case 'refunded': return Colors.blueGrey;
       default: return Colors.grey;
     }
   }
