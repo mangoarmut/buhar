@@ -1,87 +1,111 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { revalidatePath, revalidateTag } from 'next/cache'
+import { revalidateTag, revalidatePath } from 'next/cache'
 
 /**
  * On-Demand Revalidation API
  * 
- * Usage:
- * POST /api/revalidate?secret=xxx&tag=settings  → Revalidate by tag
- * POST /api/revalidate?secret=xxx&path=/urunler → Revalidate by path
+ * This endpoint allows the admin panel to trigger cache invalidation
+ * when store settings, products, or other data changes.
  * 
- * Tags: settings, products, categories, blog, all
+ * Usage (from admin panel):
+ * POST /api/revalidate
+ * Body: { "tags": ["store-settings"], "secret": "your-secret" }
+ * 
+ * Available tags:
+ * - store-settings: Clears store settings cache (IBAN, kargo, etc.)
+ * - products: Clears product listing cache
+ * - categories: Clears category cache
+ * - all: Clears everything
  */
 
-const REVALIDATE_SECRET = process.env.REVALIDATE_SECRET || 'hlw-revalidate-2024'
+const REVALIDATION_SECRET = process.env.REVALIDATION_SECRET || 'hlwlikit-revalidate-secret-2024'
 
-export async function POST(request: NextRequest) {
-    try {
-        const searchParams = request.nextUrl.searchParams
-        const secret = searchParams.get('secret')
-        const tag = searchParams.get('tag')
-        const path = searchParams.get('path')
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json()
+    const { tags, paths, secret } = body
 
-        // Auth check
-        if (secret !== REVALIDATE_SECRET) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-        }
-
-        const revalidated: string[] = []
-
-        // Tag-based revalidation
-        if (tag) {
-            const validTags = ['settings', 'products', 'categories', 'blog', 'all']
-            if (!validTags.includes(tag)) {
-                return NextResponse.json({ error: `Invalid tag. Valid: ${validTags.join(', ')}` }, { status: 400 })
-            }
-
-            if (tag === 'all') {
-                revalidateTag('settings')
-                revalidateTag('products')
-                revalidateTag('categories')
-                revalidateTag('blog')
-                revalidated.push('all tags')
-            } else {
-                revalidateTag(tag)
-                revalidated.push(`tag:${tag}`)
-            }
-        }
-
-        // Path-based revalidation
-        if (path) {
-            revalidatePath(path)
-            revalidated.push(`path:${path}`)
-        }
-
-        // Legacy: If neither tag nor path, revalidate common paths
-        if (!tag && !path) {
-            // WooCommerce webhook fallback
-            revalidatePath('/')
-            revalidatePath('/urunler')
-            revalidateTag('products')
-            revalidated.push('/', '/urunler', 'tag:products')
-        }
-
-        console.log('[Revalidate]', revalidated.join(', '))
-
-        return NextResponse.json({
-            success: true,
-            revalidated,
-            timestamp: new Date().toISOString(),
-        })
-    } catch (error) {
-        console.error('[Revalidate Error]', error)
-        return NextResponse.json({ error: 'Internal error' }, { status: 500 })
+    // Verify secret
+    if (secret !== REVALIDATION_SECRET) {
+      return NextResponse.json({ error: 'Invalid secret' }, { status: 401 })
     }
-}
 
-export async function GET(request: NextRequest) {
-    const secret = request.nextUrl.searchParams.get('secret')
+    const revalidated: string[] = []
+
+    // Revalidate by tags
+    if (tags && Array.isArray(tags)) {
+      for (const tag of tags) {
+        try {
+          revalidateTag(tag)
+          revalidated.push(`tag:${tag}`)
+        } catch (e) {
+          console.error(`Failed to revalidate tag ${tag}:`, e)
+        }
+      }
+    }
+
+    // Revalidate by paths
+    if (paths && Array.isArray(paths)) {
+      for (const path of paths) {
+        try {
+          revalidatePath(path)
+          revalidated.push(`path:${path}`)
+        } catch (e) {
+          console.error(`Failed to revalidate path ${path}:`, e)
+        }
+      }
+    }
+
+    // Special "all" tag - revalidate common paths
+    if (tags?.includes('all')) {
+      const commonPaths = ['/', '/urunler', '/kategoriler', '/hakkimizda', '/iletisim']
+      for (const path of commonPaths) {
+        try {
+          revalidatePath(path)
+          revalidated.push(`path:${path}`)
+        } catch (e) {
+          console.error(`Failed to revalidate path ${path}:`, e)
+        }
+      }
+    }
 
     return NextResponse.json({
-        status: 'ok',
-        authenticated: secret === REVALIDATE_SECRET,
-        tags: ['settings', 'products', 'categories', 'blog', 'all'],
-        usage: 'POST ?secret=xxx&tag=settings OR ?secret=xxx&path=/urunler'
+      success: true,
+      revalidated,
+      timestamp: new Date().toISOString(),
     })
+  } catch (error) {
+    console.error('Revalidation error:', error)
+    return NextResponse.json({ error: 'Revalidation failed' }, { status: 500 })
+  }
 }
 
+// Also support GET for simple cache busting (e.g., webhook calls)
+export async function GET(req: NextRequest) {
+  const { searchParams } = new URL(req.url)
+  const tag = searchParams.get('tag')
+  const path = searchParams.get('path')
+  const secret = searchParams.get('secret')
+
+  if (secret !== REVALIDATION_SECRET) {
+    return NextResponse.json({ error: 'Invalid secret' }, { status: 401 })
+  }
+
+  const revalidated: string[] = []
+
+  if (tag) {
+    revalidateTag(tag)
+    revalidated.push(`tag:${tag}`)
+  }
+
+  if (path) {
+    revalidatePath(path)
+    revalidated.push(`path:${path}`)
+  }
+
+  return NextResponse.json({
+    success: true,
+    revalidated,
+    timestamp: new Date().toISOString(),
+  })
+}

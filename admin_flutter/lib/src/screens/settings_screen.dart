@@ -363,8 +363,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await _settingsRepo.updateStoreSettings(_store!.id, updates);
         if (mounted) {
           await _saveFaqs(); // Save FAQs specifically
+          
+          // ======= ON-DEMAND REVALIDATION =======
+          // Trigger Next.js cache invalidation so frontend gets new data immediately
+          try {
+            final revalidateUrl = 'https://hlwlikit.com/api/revalidate';
+            await Supabase.instance.client.functions.invoke('edge-proxy', body: {
+              'url': revalidateUrl,
+              'method': 'POST',
+              'body': {
+                'tags': ['store-settings', 'all'],
+                'secret': 'hlwlikit-revalidate-secret-2024',
+              }
+            });
+            print('DEBUG: Cache revalidation triggered');
+          } catch (revalidateError) {
+            print('DEBUG: Revalidation failed (non-critical): $revalidateError');
+            // Non-blocking: settings saved successfully even if revalidation fails
+          }
+          
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Tüm ayarlar ve içerikler kaydedildi ✅'), backgroundColor: Colors.green),
+            const SnackBar(content: Text('Tüm ayarlar kaydedildi ve site güncellendi ✅'), backgroundColor: Colors.green),
           );
         }
     } catch (e) {
@@ -375,6 +394,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
     }
   }
+
 
   Future<void> _updateSingleField(String key, dynamic value) async {
      if (_store == null) return;
@@ -431,7 +451,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         body: TabBarView(
           children: [
-            // TAB 1: GENEL (Basic, Contact, Social, SEO)
+            // TAB 1: GENEL (Basic, Contact, Kargo, IBAN, Social, SEO)
             SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: Column(
@@ -448,6 +468,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _buildInput('Adres', _addressController, icon: LucideIcons.mapPin, maxLines: 2),
                    ]),
                    const SizedBox(height: 24),
+                   
+                   // =================== KARGO AYARLARI (MOVED TO TOP) ===================
+                   _buildHighlightedSection(context, 'Kargo Ayarları', LucideIcons.truck, Colors.blue, [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildNumberCard('Ücretsiz Kargo', _freeShippingThresholdController, '₺', 'Bu tutarın üzerinde ücretsiz kargo'),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: _buildNumberCard('Kargo Ücreti', _defaultShippingCostController, '₺', 'Standart kargo ücreti'),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: _buildNumberCard('Kapıda Ödeme', _codFeeController, '₺', 'Ekstra ücret'),
+                          ),
+                        ],
+                      ),
+                   ]),
+                   const SizedBox(height: 24),
+                   
+                   // =================== BANKA BİLGİLERİ (MOVED TO TOP) ===================
+                   _buildHighlightedSection(context, 'Banka / IBAN Bilgileri', LucideIcons.wallet, Colors.green, [
+                      const Text('Havale/EFT ödemeleri için gösterilecek banka hesap bilgileri.', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(child: _buildInput('Banka Adı', _bankNameController, icon: LucideIcons.building)),
+                          const SizedBox(width: 16),
+                          Expanded(child: _buildInput('Hesap Sahibi', _bankAccountHolderController, icon: LucideIcons.user)),
+                        ],
+                      ),
+                      _buildInput('IBAN', _bankIbanController, icon: LucideIcons.creditCard, hint: 'TR00 0000 0000 0000 0000 0000 00'),
+                   ]),
+                   const SizedBox(height: 24),
+                   
                    _buildSection(context, 'Sosyal Medya', LucideIcons.share2, [
                       _buildInput('Instagram URL', _instagramController, icon: LucideIcons.instagram),
                       _buildInput('Facebook URL', _facebookController, icon: LucideIcons.facebook),
@@ -462,6 +518,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
             ),
+
 
             // TAB 2: GÖRÜNÜM (Theme Engine, Homepage)
             SingleChildScrollView(
@@ -814,31 +871,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _buildInput('Gizlilik Politikası', _policyPrivacyController, maxLines: 15),
                       _buildInput('Kullanım Koşulları', _policyTermsController, maxLines: 15),
                    ]),
-                   
-                   // KARGO AYARLARI (NEW SECTION)
-                   _buildSection(context, 'Kargo Ayarları', LucideIcons.truck, [
-                      const Text('Kargo ücretleri ve ücretsiz kargo limiti ayarları.', style: TextStyle(color: Colors.grey)),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          Expanded(child: _buildInput('Ücretsiz Kargo Limiti (₺)', _freeShippingThresholdController)),
-                          const SizedBox(width: 16),
-                          Expanded(child: _buildInput('Standart Kargo Ücreti (₺)', _defaultShippingCostController)),
-                        ],
-                      ),
-                      _buildInput('Kapıda Ödeme Ücreti (₺)', _codFeeController),
-                   ]),
-                   
-                   // ÖDEME AYARLARI (NEW SECTION)
-                   _buildSection(context, 'Banka & IBAN Bilgileri', LucideIcons.wallet, [
-                      const Text('Havale/EFT için banka hesap bilgileri. Ödeme sayfasında gösterilecektir.', style: TextStyle(color: Colors.grey)),
-                      const SizedBox(height: 16),
-                      _buildInput('Banka Adı', _bankNameController),
-                      _buildInput('Hesap Sahibi', _bankAccountHolderController),
-                      _buildInput('IBAN', _bankIbanController),
-                   ]),
-
                 ],
+
               ),
             ),
           ],
@@ -888,6 +922,95 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: children,
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  // ============ HIGHLIGHTED SECTION (Colorful Header) ============
+  Widget _buildHighlightedSection(BuildContext context, String title, IconData icon, Color color, List<Widget> children) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 16, offset: const Offset(0, 4))],
+        border: Border.all(color: color.withOpacity(0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Gradient Header
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [color.withOpacity(0.1), color.withOpacity(0.05)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: const BorderRadius.only(topLeft: Radius.circular(16), topRight: Radius.circular(16)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: color.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, size: 22, color: color),
+                ),
+                const SizedBox(width: 14),
+                Text(title, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: color.withOpacity(0.9))),
+              ],
+            ),
+          ),
+          // Content
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: children,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============ NUMBER CARD (For Kargo Settings) ============
+  Widget _buildNumberCard(String label, TextEditingController controller, String suffix, String hint) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  keyboardType: TextInputType.number,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  decoration: InputDecoration(
+                    suffixText: suffix,
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(hint, style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
         ],
       ),
     );
