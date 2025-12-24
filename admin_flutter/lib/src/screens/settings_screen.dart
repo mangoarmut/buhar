@@ -6,6 +6,7 @@ import '../providers/user_provider.dart';
 import '../repositories/repositories.dart';
 import '../models/models.dart';
 import '../models/store.dart';
+import '../widgets/markdown_editor.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'; // Direct DB access for FAQs
 
 class SettingsScreen extends StatefulWidget {
@@ -949,11 +950,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Column(
                 children: [
                    _buildSection(context, 'Yasal Metinler', LucideIcons.fileText, [
-                      const Text('Mağazanız için geçerli yasal metinleri buraya giriniz.', style: TextStyle(color: Colors.grey)),
+                      const Text('Mağazanız için geçerli yasal metinleri buraya giriniz. Markdown formatı desteklenmektedir.', style: TextStyle(color: Colors.grey)),
                       const SizedBox(height: 16),
-                      _buildInput('Mesafeli Satış Sözleşmesi & İptal İade', _policyCancellationController, maxLines: 15),
-                      _buildInput('Gizlilik Politikası', _policyPrivacyController, maxLines: 15),
-                      _buildInput('Kullanım Koşulları', _policyTermsController, maxLines: 15),
+                      MarkdownEditor(
+                        controller: _policyCancellationController,
+                        label: '📋 Mesafeli Satış Sözleşmesi & İptal İade',
+                        hint: 'Sözleşme metnini buraya giriniz...',
+                      ),
+                      const SizedBox(height: 24),
+                      MarkdownEditor(
+                        controller: _policyPrivacyController,
+                        label: '🔒 Gizlilik Politikası',
+                        hint: 'Gizlilik politikası metnini buraya giriniz...',
+                      ),
+                      const SizedBox(height: 24),
+                      MarkdownEditor(
+                        controller: _policyTermsController,
+                        label: '📜 Kullanım Koşulları',
+                        hint: 'Kullanım koşulları metnini buraya giriniz...',
+                      ),
                    ]),
                 ],
 
