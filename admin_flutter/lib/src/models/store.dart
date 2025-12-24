@@ -26,6 +26,8 @@ class Store {
   final Map<String, dynamic> workingHours;
   final Map<String, dynamic> integrations;
   final Map<String, dynamic> themeConfig;
+  final Map<String, dynamic> shippingSettings; // NEW
+  final Map<String, dynamic> paymentSettings;  // NEW
 
   Store({
     required this.id,
@@ -49,7 +51,10 @@ class Store {
     this.workingHours = const {},
     this.integrations = const {},
     this.themeConfig = const {},
+    this.shippingSettings = const {},
+    this.paymentSettings = const {},
   });
+
 
   factory Store.fromJson(Map<String, dynamic> json) {
     return Store(
@@ -74,6 +79,8 @@ class Store {
       workingHours: json['working_hours'] ?? {},
       integrations: json['integrations'] != null ? Map<String, dynamic>.from(json['integrations']) : {},
       themeConfig: json['theme_config'] != null ? Map<String, dynamic>.from(json['theme_config']) : {},
+      shippingSettings: json['shipping_settings'] != null ? Map<String, dynamic>.from(json['shipping_settings']) : {},
+      paymentSettings: json['payment_settings'] != null ? Map<String, dynamic>.from(json['payment_settings']) : {},
     );
   }
 
@@ -96,7 +103,9 @@ class Store {
       'seo_settings': seoSettings,
       'working_hours': workingHours,
       'integrations': integrations,
-      'theme_config': themeConfig, // Added theme_config to toJson
+      'theme_config': themeConfig,
+      'shipping_settings': shippingSettings,
+      'payment_settings': paymentSettings,
     };
   }
 }

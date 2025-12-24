@@ -56,6 +56,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _policyTermsController = TextEditingController();
   final _policyCancellationController = TextEditingController();
 
+  // Shipping Settings (NEW)
+  final _freeShippingThresholdController = TextEditingController(text: '500');
+  final _defaultShippingCostController = TextEditingController(text: '49.90');
+  final _codFeeController = TextEditingController(text: '10');
+
+  // Payment Settings (NEW) 
+  final _bankNameController = TextEditingController();
+  final _bankAccountHolderController = TextEditingController();
+  final _bankIbanController = TextEditingController();
+
   // Theme Engine
   bool _useCustomColor = false;
   final _themePrimaryColorController = TextEditingController(text: '#F97316');
@@ -65,6 +75,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // content
   List<Map<String, dynamic>> _faqs = [];
   List<Map<String, dynamic>> _heroFeatures = [];
+
 
 
   
@@ -234,6 +245,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
              _baseTheme = store.themeConfig['base_theme'] ?? 'halloween';
           }
+
+          // Load Shipping Settings (NEW)
+          if (store.shippingSettings.isNotEmpty) {
+            _freeShippingThresholdController.text = (store.shippingSettings['free_shipping_threshold'] ?? 500).toString();
+            _defaultShippingCostController.text = (store.shippingSettings['default_shipping_cost'] ?? 49.90).toString();
+            _codFeeController.text = (store.shippingSettings['cod_fee'] ?? 10).toString();
+          }
+
+          // Load Payment Settings (NEW)
+          if (store.paymentSettings.isNotEmpty) {
+            final bankAccounts = store.paymentSettings['bank_accounts'] as List? ?? [];
+            if (bankAccounts.isNotEmpty) {
+              final defaultBank = bankAccounts.first;
+              _bankNameController.text = defaultBank['bank_name'] ?? '';
+              _bankAccountHolderController.text = defaultBank['account_holder'] ?? '';
+              _bankIbanController.text = defaultBank['iban'] ?? '';
+            }
+          }
         }
       }
     } catch (e) {
@@ -245,6 +274,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
     }
   }
+
 
   Future<void> _saveAll() async {
     if (_store == null) return;
@@ -302,11 +332,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
           'features': _heroFeatures,
         }
       },
+      // Shipping Settings (NEW)
+      'shipping_settings': {
+        'free_shipping_threshold': double.tryParse(_freeShippingThresholdController.text) ?? 500,
+        'default_shipping_cost': double.tryParse(_defaultShippingCostController.text) ?? 49.90,
+        'cod_fee': double.tryParse(_codFeeController.text) ?? 10,
+      },
+      // Payment Settings (NEW)
+      'payment_settings': {
+        'bank_transfer_enabled': true,
+        'cod_enabled': true,
+        'bank_accounts': [
+          {
+            'bank_name': _bankNameController.text,
+            'account_holder': _bankAccountHolderController.text,
+            'iban': _bankIbanController.text,
+            'is_default': true,
+          }
+        ],
+      },
       'policy_privacy': _policyPrivacyController.text,
       'policy_terms': _policyTermsController.text,
       'policy_cancellation': _policyCancellationController.text,
       // Note: limits and maintenance mode handled by specific switches/inputs instantly
     };
+
 
     try {
       print('DEBUG: Saving Updates: $updates');
@@ -764,6 +814,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _buildInput('Gizlilik Politikası', _policyPrivacyController, maxLines: 15),
                       _buildInput('Kullanım Koşulları', _policyTermsController, maxLines: 15),
                    ]),
+                   
+                   // KARGO AYARLARI (NEW SECTION)
+                   _buildSection(context, 'Kargo Ayarları', LucideIcons.truck, [
+                      const Text('Kargo ücretleri ve ücretsiz kargo limiti ayarları.', style: TextStyle(color: Colors.grey)),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(child: _buildInput('Ücretsiz Kargo Limiti (₺)', _freeShippingThresholdController)),
+                          const SizedBox(width: 16),
+                          Expanded(child: _buildInput('Standart Kargo Ücreti (₺)', _defaultShippingCostController)),
+                        ],
+                      ),
+                      _buildInput('Kapıda Ödeme Ücreti (₺)', _codFeeController),
+                   ]),
+                   
+                   // ÖDEME AYARLARI (NEW SECTION)
+                   _buildSection(context, 'Banka & IBAN Bilgileri', LucideIcons.wallet, [
+                      const Text('Havale/EFT için banka hesap bilgileri. Ödeme sayfasında gösterilecektir.', style: TextStyle(color: Colors.grey)),
+                      const SizedBox(height: 16),
+                      _buildInput('Banka Adı', _bankNameController),
+                      _buildInput('Hesap Sahibi', _bankAccountHolderController),
+                      _buildInput('IBAN', _bankIbanController),
+                   ]),
+
                 ],
               ),
             ),
