@@ -18,7 +18,7 @@ class NotificationService {
         return;
       }
 
-      const functionUrl = 'http://127.0.0.1:54321/functions/v1/send-push'; 
+      final functionUrl = 'https://ocqekhxodmxaxuueiqcs.supabase.co/functions/v1/send-push'; 
       print('Sending Push to $userId: $title');
 
       final res = await http.post(
