@@ -3,7 +3,6 @@ import { Inter, Geist_Mono } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
 import { Providers } from "@/lib/providers"
 import { InstallPrompt } from "@/components/pwa/install-prompt"
-import OneSignalInit from "@/components/onesignal-init"
 import { generateOrganizationSchema, generateWebsiteSchema } from "@/lib/schema"
 import "./globals.css"
 import { headers } from "next/headers"
@@ -198,7 +197,27 @@ export default async function RootLayout({
         className={`font-sans antialiased`}
       >
         <Providers store={store}>
-          <OneSignalInit appId={store?.integrations?.onesignal_app_id || store?.integrations?.onesignalAppId} />
+          {/* OneSignal Vanilla JS SDK - more reliable than react-onesignal */}
+          {store?.integrations?.onesignal_app_id && (
+            <>
+              <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer />
+              <script
+                dangerouslySetInnerHTML={{
+                  __html: `
+                    window.OneSignalDeferred = window.OneSignalDeferred || [];
+                    OneSignalDeferred.push(async function(OneSignal) {
+                      await OneSignal.init({
+                        appId: "${store.integrations.onesignal_app_id}",
+                        notifyButton: {
+                          enable: true,
+                        },
+                      });
+                    });
+                  `,
+                }}
+              />
+            </>
+          )}
           <div className="relative flex min-h-screen flex-col">
             <InstallPrompt />
             {children}
