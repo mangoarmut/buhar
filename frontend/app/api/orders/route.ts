@@ -12,6 +12,7 @@ export async function POST(request: NextRequest) {
             phone,
             address,
             city,
+            district,
             postcode,
             paymentMethod,
             items,
@@ -19,7 +20,7 @@ export async function POST(request: NextRequest) {
         } = body
 
         // Validate required fields
-        if (!firstName || !lastName || !email || !phone || !address || !city || !items?.length) {
+        if (!firstName || !lastName || !email || !phone || !address || !city || !district || !items?.length) {
             return NextResponse.json(
                 { error: 'Gerekli alanlar eksik' },
                 { status: 400 }
@@ -50,6 +51,7 @@ export async function POST(request: NextRequest) {
                 last_name: lastName,
                 address_1: address,
                 city: city,
+                district: district,
                 postcode: postcode || '',
                 country: 'TR',
                 email: email,
@@ -60,6 +62,7 @@ export async function POST(request: NextRequest) {
                 last_name: lastName,
                 address_1: address,
                 city: city,
+                district: district,
                 postcode: postcode || '',
                 country: 'TR',
             },

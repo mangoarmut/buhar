@@ -48,6 +48,7 @@ export default function CheckoutPage() {
     phone: "",
     address: "",
     city: "",
+    district: "",
     postcode: "",
     customerNote: "",
   })
@@ -355,13 +356,25 @@ export default function CheckoutPage() {
                         name="city"
                         value={formData.city}
                         onChange={handleInputChange}
-                        placeholder="Şehir"
+                        placeholder="İstanbul"
                         className="mt-1 bg-secondary"
                         required
                       />
                     </div>
                     <div>
-                      <Label htmlFor="postcode">Posta Kodu</Label>
+                      <Label htmlFor="district">İlçe</Label>
+                      <Input
+                        id="district"
+                        name="district"
+                        value={formData.district}
+                        onChange={handleInputChange}
+                        placeholder="Kadıköy"
+                        className="mt-1 bg-secondary"
+                        required
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Label htmlFor="postcode">Posta Kodu (Opsiyonel)</Label>
                       <Input
                         id="postcode"
                         name="postcode"
@@ -439,14 +452,14 @@ export default function CheckoutPage() {
                 </div>
 
                 {/* Terms */}
-                <div className="flex items-start gap-3">
-                  <Checkbox id="terms" required />
-                  <Label htmlFor="terms" className="text-sm text-muted-foreground leading-relaxed">
-                    <Link href="#" className="text-primary hover:underline">
+                <div className="flex items-start gap-3 p-4 rounded-lg border-2 border-primary/30 bg-primary/5">
+                  <Checkbox id="terms" required className="mt-0.5 border-2 border-primary data-[state=checked]:bg-primary" />
+                  <Label htmlFor="terms" className="text-sm text-foreground leading-relaxed cursor-pointer">
+                    <Link href="#" className="text-primary font-medium hover:underline">
                       Satış Sözleşmesi
                     </Link>{" "}
                     ve{" "}
-                    <Link href="#" className="text-primary hover:underline">
+                    <Link href="#" className="text-primary font-medium hover:underline">
                       Gizlilik Politikası
                     </Link>
                     'nı okudum ve kabul ediyorum.

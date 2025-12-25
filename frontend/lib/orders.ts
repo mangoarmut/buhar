@@ -17,6 +17,7 @@ interface CreateOrderData {
         last_name: string
         address_1: string
         city: string
+        district: string
         postcode: string
         country: string
         email: string
@@ -27,6 +28,7 @@ interface CreateOrderData {
         last_name: string
         address_1: string
         city: string
+        district: string
         postcode: string
         country: string
     }
@@ -162,9 +164,9 @@ export async function createOrder(orderData: CreateOrderData): Promise<OrderResu
                 first_name: orderData.shipping.first_name,
                 last_name: orderData.shipping.last_name,
                 address_line: orderData.shipping.address_1,
-                district: '', // Not collected in checkout form yet
+                district: orderData.shipping.district || '',
                 city: orderData.shipping.city,
-                postal_code: orderData.shipping.postcode,
+                postal_code: orderData.shipping.postcode || null,
                 country: orderData.shipping.country,
             },
             payment_method: orderData.payment_method === 'bacs' ? 'transfer' : 'door',

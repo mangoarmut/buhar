@@ -74,6 +74,20 @@ export default function MesajlarimPage() {
                 .order("created_at", { ascending: false })
 
             setMessages(msgs || [])
+
+            // Mark all unread messages as read when visiting the page
+            const unreadMsgIds = (msgs || []).filter((m: ContactMessage) => !m.is_read_by_user).map((m: ContactMessage) => m.id)
+            if (unreadMsgIds.length > 0) {
+                await supabase
+                    .from("contact_messages")
+                    .update({ is_read_by_user: true })
+                    .in("id", unreadMsgIds)
+
+                // Update local state to reflect read status
+                setMessages(prev => prev.map(m => ({ ...m, is_read_by_user: true })))
+                setUnreadMessages(0)
+            }
+
             setLoading(false)
         }
 
@@ -250,7 +264,7 @@ export default function MesajlarimPage() {
                                                         </div>
                                                     </div>
                                                     <span className={`text-xs px-2 py-1 rounded-full font-medium border ${msg.admin_reply ? 'bg-green-100 text-green-800 border-green-200' :
-                                                            'bg-yellow-100 text-yellow-800 border-yellow-200'
+                                                        'bg-yellow-100 text-yellow-800 border-yellow-200'
                                                         }`}>
                                                         {msg.admin_reply ? 'Yanıtlandı' : 'Beklemede'}
                                                     </span>
