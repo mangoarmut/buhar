@@ -469,7 +469,7 @@ export default function ProductListClient({
                             {/* Product Grid */}
                             {visibleProducts.length > 0 ? (
                                 <>
-                                    <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+                                    <div className="grid gap-4 grid-cols-2 xl:grid-cols-3">
                                         {visibleProducts.map((product) => (
                                             <ProductCard key={product.id} product={product} onQuickView={setQuickViewProduct} />
                                         ))}

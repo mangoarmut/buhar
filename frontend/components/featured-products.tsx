@@ -26,7 +26,7 @@ export function FeaturedProducts({ products = [], onQuickView }: FeaturedProduct
             Tümünü Gör <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
           {featuredProducts.map((product) => (
             <ProductCard key={product.id} product={product} onQuickView={onQuickView} />
           ))}
