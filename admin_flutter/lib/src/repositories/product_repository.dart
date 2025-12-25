@@ -499,7 +499,7 @@ class ProductRepository {
   Future<List<Map<String, dynamic>>> getStockRequests() async {
     final response = await _client
         .from('stock_change_requests')
-        .select('*, products(name, sku), warehouses(name), profiles:requester_id(first_name, last_name)')
+        .select('*, products(name, sku), warehouses(name)')
         .eq('status', 'pending')
         .order('created_at', ascending: false);
     return List<Map<String, dynamic>>.from(response);
