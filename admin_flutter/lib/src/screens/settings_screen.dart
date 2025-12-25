@@ -74,8 +74,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _courierServiceEnabled = false;
   List<Map<String, dynamic>> _courierRegions = [];
   
-  // Payment at Door Settings (NEW)
-  bool _codPosEnabled = false; // Kapıda Makinalı Ödeme (POS)
+  // Payment at Door Settings (NEW - Separate options)
+  bool _codCashEnabled = true; // Kapıda Nakit Ödeme
+  final _codCashFeeController = TextEditingController(text: '10'); // Sabit ücret
+  bool _codPosEnabled = false; // Kapıda Kredi Kartı (POS)
+  final _codPosCommissionController = TextEditingController(text: '3'); // Yüzde komisyon
 
   // Theme Engine
   bool _useCustomColor = false;
@@ -368,8 +371,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _courierServiceEnabled = courierSettings['enabled'] ?? false;
           _courierRegions = List<Map<String, dynamic>>.from(courierSettings['regions'] ?? []);
           
-          // Load POS at Door Setting (NEW)
+          // Load COD Payment Settings (NEW - Cash & POS)
+          _codCashEnabled = store.paymentSettings['cod_cash_enabled'] ?? true;
+          _codCashFeeController.text = (store.paymentSettings['cod_cash_fee'] ?? 10).toString();
           _codPosEnabled = store.paymentSettings['cod_pos_enabled'] ?? false;
+          _codPosCommissionController.text = (store.paymentSettings['cod_pos_commission'] ?? 3).toString();
         }
       }
     } catch (e) {
@@ -465,8 +471,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       // Payment Settings (NEW)
       'payment_settings': {
         'bank_transfer_enabled': true,
-        'cod_enabled': true,
-        'cod_pos_enabled': _codPosEnabled, // Kapıda Makinalı Ödeme
+        // COD Cash
+        'cod_cash_enabled': _codCashEnabled,
+        'cod_cash_fee': double.tryParse(_codCashFeeController.text) ?? 10,
+        // COD POS
+        'cod_pos_enabled': _codPosEnabled,
+        'cod_pos_commission': double.tryParse(_codPosCommissionController.text) ?? 3,
         'bank_accounts': [
           {
             'bank_name': _bankNameController.text,
@@ -612,7 +622,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                    const SizedBox(height: 24),
                    
                    // =================== CHECKOUT AYARLARI (NEW) ===================
-                   _buildHighlightedSection(context, 'Checkout Ayarları', LucideIcons.shoppingCart, Colors.purple, [
+                   _buildHighlightedSection(context, 'Checkout & Ödeme Ayarları', LucideIcons.shoppingCart, Colors.purple, [
                       SwitchListTile(
                         title: const Text('Misafir Checkout İzin Ver', style: TextStyle(fontWeight: FontWeight.w500)),
                         subtitle: const Text('Giriş yapmadan alışveriş yapılabilsin', style: TextStyle(color: Colors.grey, fontSize: 12)),
@@ -621,13 +631,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         onChanged: (val) => setState(() => _allowGuestCheckout = val),
                       ),
                       const Divider(),
-                      SwitchListTile(
-                        title: const Text('Kapıda Makinalı Ödeme (POS)', style: TextStyle(fontWeight: FontWeight.w500)),
-                        subtitle: const Text('Kurye/Kargo tesliminde kredi kartı ile ödeme', style: TextStyle(color: Colors.grey, fontSize: 12)),
-                        value: _codPosEnabled,
-                        activeColor: Colors.green,
-                        onChanged: (val) => setState(() => _codPosEnabled = val),
-                        secondary: const Icon(LucideIcons.creditCard, color: Colors.green),
+                      const Text('Kapıda Ödeme Seçenekleri', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                      const SizedBox(height: 12),
+                      // Cash COD
+                      Row(
+                        children: [
+                          Expanded(
+                            child: SwitchListTile(
+                              title: const Text('💵 Kapıda Nakit', style: TextStyle(fontWeight: FontWeight.w500)),
+                              subtitle: const Text('Kurye/Kargo\'ya nakit ödeme', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                              value: _codCashEnabled,
+                              activeColor: Colors.green,
+                              onChanged: (val) => setState(() => _codCashEnabled = val),
+                            ),
+                          ),
+                          if (_codCashEnabled)
+                            SizedBox(
+                              width: 120,
+                              child: TextField(
+                                controller: _codCashFeeController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Ücret (₺)',
+                                  border: OutlineInputBorder(),
+                                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                ),
+                                keyboardType: TextInputType.number,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      // POS COD
+                      Row(
+                        children: [
+                          Expanded(
+                            child: SwitchListTile(
+                              title: const Text('💳 Kapıda Kredi Kartı (POS)', style: TextStyle(fontWeight: FontWeight.w500)),
+                              subtitle: const Text('Kurye/Kargo\'da POS ile ödeme', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                              value: _codPosEnabled,
+                              activeColor: Colors.blue,
+                              onChanged: (val) => setState(() => _codPosEnabled = val),
+                            ),
+                          ),
+                          if (_codPosEnabled)
+                            SizedBox(
+                              width: 120,
+                              child: TextField(
+                                controller: _codPosCommissionController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Komisyon (%)',
+                                  border: OutlineInputBorder(),
+                                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                ),
+                                keyboardType: TextInputType.number,
+                              ),
+                            ),
+                        ],
                       ),
                    ]),
                    const SizedBox(height: 24),

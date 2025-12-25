@@ -47,7 +47,12 @@ export default function CheckoutPage() {
     regions: Array<{ city: string; fee: number; min_order: number }>
   }>({ enabled: false, regions: [] })
   const [deliveryMethod, setDeliveryMethod] = useState<"standard" | "courier">("standard")
-  const [codPosEnabled, setCodPosEnabled] = useState(false) // Kapıda Makinalı Ödeme
+
+  // COD Payment Settings (NEW - Cash & POS separate)
+  const [codCashEnabled, setCodCashEnabled] = useState(true)
+  const [codCashFee, setCodCashFee] = useState(10)
+  const [codPosEnabled, setCodPosEnabled] = useState(false)
+  const [codPosCommission, setCodPosCommission] = useState(3)
 
   // Form state
   const [formData, setFormData] = useState({
@@ -133,8 +138,11 @@ export default function CheckoutPage() {
             regions: courierSettings.regions || []
           })
 
-          // POS at door payment setting
+          // COD Payment Settings (Cash & POS)
+          setCodCashEnabled(store.payment_settings?.cod_cash_enabled !== false)
+          setCodCashFee(store.payment_settings?.cod_cash_fee || 10)
           setCodPosEnabled(store.payment_settings?.cod_pos_enabled || false)
+          setCodPosCommission(store.payment_settings?.cod_pos_commission || 3)
         }
       } catch (err) {
         console.error('Error fetching store settings:', err)
@@ -172,7 +180,16 @@ export default function CheckoutPage() {
   const courierFee = courierRegion?.fee || 0
   const shippingCost = deliveryMethod === "courier" && isCourierAvailable ? courierFee : standardShippingCost
 
-  const codFee = selectedMethodObj?.additional_fee || 0
+  // COD Fee calculation (Cash = fixed, POS = percentage)
+  const calculateCodFee = () => {
+    if (paymentMethod === 'cod_cash') {
+      return codCashFee
+    } else if (paymentMethod === 'cod_pos') {
+      return Math.round(totalPrice * codPosCommission / 100 * 100) / 100 // Round to 2 decimals
+    }
+    return selectedMethodObj?.additional_fee || 0
+  }
+  const codFee = calculateCodFee()
   const grandTotal = totalPrice + shippingCost + codFee
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
