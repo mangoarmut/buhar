@@ -67,6 +67,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _bankAccountHolderController = TextEditingController();
   final _bankIbanController = TextEditingController();
 
+  // Checkout Settings (NEW)
+  bool _allowGuestCheckout = true;
+  
+  // Courier Service Settings (NEW)
+  bool _courierServiceEnabled = false;
+  List<Map<String, dynamic>> _courierRegions = [];
+
   // Theme Engine
   bool _useCustomColor = false;
   final _themePrimaryColorController = TextEditingController(text: '#F97316');
@@ -142,6 +149,76 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (e) {
       return Colors.transparent;
     }
+  }
+
+  void _addCourierRegion() {
+    final cityController = TextEditingController();
+    final feeController = TextEditingController(text: '0');
+    final minOrderController = TextEditingController(text: '100');
+    
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Kurye Bölgesi Ekle'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DropdownButtonFormField<String>(
+              decoration: const InputDecoration(labelText: 'Şehir', border: OutlineInputBorder()),
+              items: const [
+                DropdownMenuItem(value: 'İstanbul', child: Text('İstanbul')),
+                DropdownMenuItem(value: 'İzmir', child: Text('İzmir')),
+                DropdownMenuItem(value: 'Ankara', child: Text('Ankara')),
+                DropdownMenuItem(value: 'Bursa', child: Text('Bursa')),
+                DropdownMenuItem(value: 'Antalya', child: Text('Antalya')),
+              ],
+              onChanged: (val) => cityController.text = val ?? '',
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: feeController,
+              decoration: const InputDecoration(
+                labelText: 'Kurye Ücreti (₺)',
+                border: OutlineInputBorder(),
+                helperText: '0 = Ücretsiz',
+              ),
+              keyboardType: TextInputType.number,
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: minOrderController,
+              decoration: const InputDecoration(
+                labelText: 'Minimum Sipariş (₺)',
+                border: OutlineInputBorder(),
+              ),
+              keyboardType: TextInputType.number,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('İptal'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (cityController.text.isNotEmpty) {
+                setState(() {
+                  _courierRegions.add({
+                    'city': cityController.text,
+                    'fee': double.tryParse(feeController.text) ?? 0,
+                    'min_order': double.tryParse(minOrderController.text) ?? 100,
+                  });
+                });
+                Navigator.pop(ctx);
+              }
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
+            child: const Text('Ekle'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -280,6 +357,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _bankIbanController.text = defaultBank['iban'] ?? '';
             }
           }
+
+          // Load Checkout Settings (NEW)
+          final checkoutSettings = store.themeConfig['checkout_settings'] ?? {};
+          _allowGuestCheckout = checkoutSettings['allow_guest_checkout'] ?? true;
+          
+          // Load Courier Service Settings (NEW)
+          final courierSettings = store.shippingSettings['courier_service'] ?? {};
+          _courierServiceEnabled = courierSettings['enabled'] ?? false;
+          _courierRegions = List<Map<String, dynamic>>.from(courierSettings['regions'] ?? []);
         }
       }
     } catch (e) {
@@ -354,7 +440,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           },
           'features': _heroFeatures,
 
-        }
+        },
+        // Checkout Settings (NEW)
+        'checkout_settings': {
+          'allow_guest_checkout': _allowGuestCheckout,
+        },
 
       },
       // Shipping Settings (NEW)
@@ -362,6 +452,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'free_shipping_threshold': double.tryParse(_freeShippingThresholdController.text) ?? 500,
         'default_shipping_cost': double.tryParse(_defaultShippingCostController.text) ?? 49.90,
         'cod_fee': double.tryParse(_codFeeController.text) ?? 10,
+        // Courier Service (NEW)
+        'courier_service': {
+          'enabled': _courierServiceEnabled,
+          'regions': _courierRegions,
+        },
       },
       // Payment Settings (NEW)
       'payment_settings': {
@@ -508,6 +603,78 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ],
                       ),
+                   ]),
+                   const SizedBox(height: 24),
+                   
+                   // =================== CHECKOUT AYARLARI (NEW) ===================
+                   _buildHighlightedSection(context, 'Checkout Ayarları', LucideIcons.shoppingCart, Colors.purple, [
+                      SwitchListTile(
+                        title: const Text('Misafir Checkout İzin Ver', style: TextStyle(fontWeight: FontWeight.w500)),
+                        subtitle: const Text('Giriş yapmadan alışveriş yapılabilsin', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                        value: _allowGuestCheckout,
+                        activeColor: Colors.purple,
+                        onChanged: (val) => setState(() => _allowGuestCheckout = val),
+                      ),
+                   ]),
+                   const SizedBox(height: 24),
+                   
+                   // =================== MOTORLU KURYE SERVİSİ (NEW) ===================
+                   _buildHighlightedSection(context, 'Motorlu Kurye Servisi', LucideIcons.bike, Colors.orange, [
+                      SwitchListTile(
+                        title: const Text('Kurye Servisi Aktif', style: TextStyle(fontWeight: FontWeight.w500)),
+                        subtitle: const Text('Seçilen bölgelerde aynı gün teslim', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                        value: _courierServiceEnabled,
+                        activeColor: Colors.orange,
+                        onChanged: (val) => setState(() => _courierServiceEnabled = val),
+                      ),
+                      if (_courierServiceEnabled) ...[
+                        const SizedBox(height: 16),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text('Kurye Bölgeleri', style: TextStyle(fontWeight: FontWeight.w600)),
+                            ElevatedButton.icon(
+                              onPressed: _addCourierRegion,
+                              icon: const Icon(LucideIcons.plus, size: 16),
+                              label: const Text('Bölge Ekle'),
+                              style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        if (_courierRegions.isEmpty)
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: Colors.orange.shade200),
+                              borderRadius: BorderRadius.circular(8),
+                              color: Colors.orange.shade50,
+                            ),
+                            child: const Row(
+                              children: [
+                                Icon(LucideIcons.info, color: Colors.orange),
+                                SizedBox(width: 12),
+                                Expanded(child: Text('Henüz bölge eklenmemiş. "Bölge Ekle" ile başlayın.', style: TextStyle(color: Colors.orange))),
+                              ],
+                            ),
+                          )
+                        else
+                          ...List.generate(_courierRegions.length, (i) {
+                            final region = _courierRegions[i];
+                            return Card(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              child: ListTile(
+                                leading: const Icon(LucideIcons.mapPin, color: Colors.orange),
+                                title: Text(region['city'] ?? 'Bilinmeyen', style: const TextStyle(fontWeight: FontWeight.w500)),
+                                subtitle: Text('Ücret: ${region['fee']}₺ • Min: ${region['min_order']}₺'),
+                                trailing: IconButton(
+                                  icon: const Icon(LucideIcons.trash2, color: Colors.red),
+                                  onPressed: () => setState(() => _courierRegions.removeAt(i)),
+                                ),
+                              ),
+                            );
+                          }),
+                      ],
                    ]),
                    const SizedBox(height: 24),
                    

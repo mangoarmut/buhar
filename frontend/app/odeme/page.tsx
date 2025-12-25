@@ -40,6 +40,14 @@ export default function CheckoutPage() {
   const [userId, setUserId] = useState<string | null>(null)
   const [userEmail, setUserEmail] = useState<string | null>(null)
 
+  // Store settings for checkout
+  const [allowGuestCheckout, setAllowGuestCheckout] = useState(true)
+  const [courierService, setCourierService] = useState<{
+    enabled: boolean
+    regions: Array<{ city: string; fee: number; min_order: number }>
+  }>({ enabled: false, regions: [] })
+  const [deliveryMethod, setDeliveryMethod] = useState<"standard" | "courier">("standard")
+
   // Form state
   const [formData, setFormData] = useState({
     firstName: "",
@@ -102,7 +110,46 @@ export default function CheckoutPage() {
       }
     }
 
+    // Fetch Store Settings for checkout rules
+    const fetchStoreSettings = async () => {
+      try {
+        const { data: store } = await supabase
+          .from('stores')
+          .select('theme_config, shipping_settings')
+          .eq('domain', window.location.hostname.replace('www.', ''))
+          .single()
+
+        if (store) {
+          // Guest checkout setting
+          const checkoutSettings = store.theme_config?.checkout_settings || {}
+          const guestAllowed = checkoutSettings.allow_guest_checkout !== false
+          setAllowGuestCheckout(guestAllowed)
+
+          // Courier service settings
+          const courierSettings = store.shipping_settings?.courier_service || {}
+          setCourierService({
+            enabled: courierSettings.enabled || false,
+            regions: courierSettings.regions || []
+          })
+        }
+      } catch (err) {
+        console.error('Error fetching store settings:', err)
+      }
+    }
+
     fetchMethods()
+    fetchStoreSettings()
+
+    // Check guest checkout permission after user state is determined
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      // If no user and guest checkout is not allowed, redirect to login
+      // We need to check this after store settings are loaded
+      setTimeout(() => {
+        if (!user && !allowGuestCheckout) {
+          router.push('/giris?redirect=/odeme')
+        }
+      }, 500)
+    })
   }, [])
 
   // Scroll to top when order is complete
@@ -113,7 +160,14 @@ export default function CheckoutPage() {
   }, [isComplete])
 
   const selectedMethodObj = availableMethods.find(m => m.id === paymentMethod)
-  const shippingCost = totalPrice >= 500 ? 0 : 29.9
+
+  // Shipping cost calculation with courier option
+  const courierRegion = courierService.regions.find(r => r.city === formData.city)
+  const isCourierAvailable = courierService.enabled && courierRegion && totalPrice >= (courierRegion.min_order || 0)
+  const standardShippingCost = totalPrice >= 500 ? 0 : 29.9
+  const courierFee = courierRegion?.fee || 0
+  const shippingCost = deliveryMethod === "courier" && isCourierAvailable ? courierFee : standardShippingCost
+
   const codFee = selectedMethodObj?.additional_fee || 0
   const grandTotal = totalPrice + shippingCost + codFee
 
@@ -398,6 +452,56 @@ export default function CheckoutPage() {
                     </div>
                   </div>
                 </div>
+
+                {/* Delivery Method - Only show if courier is available */}
+                {courierService.enabled && (
+                  <div className="rounded-lg border border-border bg-card p-6">
+                    <h2 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
+                      <Truck className="h-5 w-5 text-primary" />
+                      Teslimat Yöntemi
+                    </h2>
+                    <RadioGroup value={deliveryMethod} onValueChange={(val) => setDeliveryMethod(val as "standard" | "courier")} className="space-y-3">
+                      {/* Standard Shipping */}
+                      <div className={`flex items-center gap-3 p-4 rounded-lg border ${deliveryMethod === "standard" ? "border-primary bg-primary/5" : "border-border"}`}>
+                        <RadioGroupItem value="standard" id="delivery-standard" />
+                        <Label htmlFor="delivery-standard" className="flex-1 cursor-pointer">
+                          <div className="font-medium">Standart Kargo</div>
+                          <div className="text-sm text-muted-foreground">2-4 iş günü teslim</div>
+                        </Label>
+                        <span className={`font-semibold ${standardShippingCost === 0 ? 'text-green-500' : 'text-foreground'}`}>
+                          {standardShippingCost === 0 ? 'Ücretsiz' : `${standardShippingCost.toFixed(2)} ₺`}
+                        </span>
+                      </div>
+
+                      {/* Courier Option */}
+                      <div className={`flex items-center gap-3 p-4 rounded-lg border ${!isCourierAvailable
+                          ? 'border-border/50 opacity-50 cursor-not-allowed'
+                          : deliveryMethod === "courier"
+                            ? "border-orange-500 bg-orange-500/5"
+                            : "border-border"
+                        }`}>
+                        <RadioGroupItem value="courier" id="delivery-courier" disabled={!isCourierAvailable} />
+                        <Label htmlFor="delivery-courier" className="flex-1 cursor-pointer">
+                          <div className="font-medium flex items-center gap-2">
+                            🏍️ Motorlu Kurye
+                            {isCourierAvailable && <span className="text-xs bg-orange-500 text-white px-2 py-0.5 rounded-full">Aynı Gün</span>}
+                          </div>
+                          <div className="text-sm text-muted-foreground">
+                            {isCourierAvailable
+                              ? `${formData.city} için anlık teslimat`
+                              : courierRegion
+                                ? `Min. sipariş: ${courierRegion.min_order}₺`
+                                : 'Bu şehir için mevcut değil'
+                            }
+                          </div>
+                        </Label>
+                        <span className={`font-semibold ${courierFee === 0 ? 'text-green-500' : 'text-orange-500'}`}>
+                          {isCourierAvailable ? (courierFee === 0 ? 'Ücretsiz' : `${courierFee.toFixed(2)} ₺`) : '-'}
+                        </span>
+                      </div>
+                    </RadioGroup>
+                  </div>
+                )}
 
                 {/* Payment Method */}
                 <div className="rounded-lg border border-border bg-card p-6">
