@@ -47,6 +47,7 @@ export default function CheckoutPage() {
     regions: Array<{ city: string; fee: number; min_order: number }>
   }>({ enabled: false, regions: [] })
   const [deliveryMethod, setDeliveryMethod] = useState<"standard" | "courier">("standard")
+  const [codPosEnabled, setCodPosEnabled] = useState(false) // Kapıda Makinalı Ödeme
 
   // Form state
   const [formData, setFormData] = useState({
@@ -115,7 +116,7 @@ export default function CheckoutPage() {
       try {
         const { data: store } = await supabase
           .from('stores')
-          .select('theme_config, shipping_settings')
+          .select('theme_config, shipping_settings, payment_settings')
           .eq('domain', window.location.hostname.replace('www.', ''))
           .single()
 
@@ -131,6 +132,9 @@ export default function CheckoutPage() {
             enabled: courierSettings.enabled || false,
             regions: courierSettings.regions || []
           })
+
+          // POS at door payment setting
+          setCodPosEnabled(store.payment_settings?.cod_pos_enabled || false)
         }
       } catch (err) {
         console.error('Error fetching store settings:', err)
@@ -475,10 +479,10 @@ export default function CheckoutPage() {
 
                       {/* Courier Option */}
                       <div className={`flex items-center gap-3 p-4 rounded-lg border ${!isCourierAvailable
-                          ? 'border-border/50 opacity-50 cursor-not-allowed'
-                          : deliveryMethod === "courier"
-                            ? "border-orange-500 bg-orange-500/5"
-                            : "border-border"
+                        ? 'border-border/50 opacity-50 cursor-not-allowed'
+                        : deliveryMethod === "courier"
+                          ? "border-orange-500 bg-orange-500/5"
+                          : "border-border"
                         }`}>
                         <RadioGroupItem value="courier" id="delivery-courier" disabled={!isCourierAvailable} />
                         <Label htmlFor="delivery-courier" className="flex-1 cursor-pointer">

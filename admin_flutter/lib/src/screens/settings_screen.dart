@@ -73,6 +73,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // Courier Service Settings (NEW)
   bool _courierServiceEnabled = false;
   List<Map<String, dynamic>> _courierRegions = [];
+  
+  // Payment at Door Settings (NEW)
+  bool _codPosEnabled = false; // Kapıda Makinalı Ödeme (POS)
 
   // Theme Engine
   bool _useCustomColor = false;
@@ -163,16 +166,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            DropdownButtonFormField<String>(
-              decoration: const InputDecoration(labelText: 'Şehir', border: OutlineInputBorder()),
-              items: const [
-                DropdownMenuItem(value: 'İstanbul', child: Text('İstanbul')),
-                DropdownMenuItem(value: 'İzmir', child: Text('İzmir')),
-                DropdownMenuItem(value: 'Ankara', child: Text('Ankara')),
-                DropdownMenuItem(value: 'Bursa', child: Text('Bursa')),
-                DropdownMenuItem(value: 'Antalya', child: Text('Antalya')),
-              ],
-              onChanged: (val) => cityController.text = val ?? '',
+            TextField(
+              controller: cityController,
+              decoration: const InputDecoration(
+                labelText: 'Bölge / Şehir',
+                border: OutlineInputBorder(),
+                helperText: 'Örn: İstanbul, Kadıköy, Anadolu Yakası',
+              ),
+              textCapitalization: TextCapitalization.words,
             ),
             const SizedBox(height: 16),
             TextField(
@@ -366,6 +367,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           final courierSettings = store.shippingSettings['courier_service'] ?? {};
           _courierServiceEnabled = courierSettings['enabled'] ?? false;
           _courierRegions = List<Map<String, dynamic>>.from(courierSettings['regions'] ?? []);
+          
+          // Load POS at Door Setting (NEW)
+          _codPosEnabled = store.paymentSettings['cod_pos_enabled'] ?? false;
         }
       }
     } catch (e) {
@@ -462,6 +466,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'payment_settings': {
         'bank_transfer_enabled': true,
         'cod_enabled': true,
+        'cod_pos_enabled': _codPosEnabled, // Kapıda Makinalı Ödeme
         'bank_accounts': [
           {
             'bank_name': _bankNameController.text,
@@ -614,6 +619,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         value: _allowGuestCheckout,
                         activeColor: Colors.purple,
                         onChanged: (val) => setState(() => _allowGuestCheckout = val),
+                      ),
+                      const Divider(),
+                      SwitchListTile(
+                        title: const Text('Kapıda Makinalı Ödeme (POS)', style: TextStyle(fontWeight: FontWeight.w500)),
+                        subtitle: const Text('Kurye/Kargo tesliminde kredi kartı ile ödeme', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                        value: _codPosEnabled,
+                        activeColor: Colors.green,
+                        onChanged: (val) => setState(() => _codPosEnabled = val),
+                        secondary: const Icon(LucideIcons.creditCard, color: Colors.green),
                       ),
                    ]),
                    const SizedBox(height: 24),
