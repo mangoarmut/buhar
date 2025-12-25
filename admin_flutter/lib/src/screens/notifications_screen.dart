@@ -14,6 +14,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   final _notificationRepo = NotificationRepository();
   List<NotificationItem> _notifications = [];
   bool _isLoading = true;
+  int _unreadCount = 0;
 
   @override
   void initState() {
@@ -25,14 +26,64 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     try {
       final notifications = await _notificationRepo.getNotifications();
       if (mounted) {
+        final unreadCount = notifications.where((n) => !n.isRead).length;
         setState(() {
           _notifications = notifications;
+          _unreadCount = unreadCount;
           _isLoading = false;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _markAllAsRead() async {
+    try {
+      await _notificationRepo.markAllAsRead();
+      setState(() {
+        for (int i = 0; i < _notifications.length; i++) {
+          _notifications[i] = NotificationItem(
+            id: _notifications[i].id,
+            title: _notifications[i].title,
+            message: _notifications[i].message,
+            type: _notifications[i].type,
+            isRead: true,
+            createdAt: _notifications[i].createdAt,
+          );
+        }
+        _unreadCount = 0;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Tüm bildirimler okundu olarak işaretlendi ✓'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hata: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteNotification(String id, int index) async {
+    try {
+      await _notificationRepo.deleteNotification(id);
+      setState(() {
+        _notifications.removeAt(index);
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Silinemedi: $e')),
+        );
       }
     }
   }
@@ -61,17 +112,50 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
                             color: Colors.blue.shade400)),
-                    const Text('Bildirimler',
-                        style: TextStyle(
-                            fontSize: 24, fontWeight: FontWeight.bold)),
+                    Row(
+                      children: [
+                        const Text('Bildirimler',
+                            style: TextStyle(
+                                fontSize: 24, fontWeight: FontWeight.bold)),
+                        if (_unreadCount > 0) ...[
+                          const SizedBox(width: 12),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.red,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              '$_unreadCount yeni',
+                              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ],
                 ),
-                IconButton(
-                  icon: const Icon(LucideIcons.refreshCw),
-                  onPressed: () {
-                    setState(() => _isLoading = true);
-                    _loadNotifications();
-                  },
+                Row(
+                  children: [
+                    if (_unreadCount > 0)
+                      ElevatedButton.icon(
+                        onPressed: _markAllAsRead,
+                        icon: const Icon(LucideIcons.checkCheck, size: 16),
+                        label: const Text('Tümünü Oku'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.green,
+                          foregroundColor: Colors.white,
+                        ),
+                      ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      icon: const Icon(LucideIcons.refreshCw),
+                      onPressed: () {
+                        setState(() => _isLoading = true);
+                        _loadNotifications();
+                      },
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -94,7 +178,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     itemCount: _notifications.length,
                     itemBuilder: (context, index) {
                       final item = _notifications[index];
-                      return _buildNotificationCard(item);
+                      return Dismissible(
+                        key: Key(item.id),
+                        direction: DismissDirection.endToStart,
+                        background: Container(
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 20),
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.red,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(LucideIcons.trash2, color: Colors.white),
+                        ),
+                        onDismissed: (_) => _deleteNotification(item.id, index),
+                        child: _buildNotificationCard(item),
+                      );
                     },
                   ),
           ),
@@ -150,7 +249,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(item.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      Row(
+                        children: [
+                          Text(item.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                          if (!item.isRead) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: Colors.blue,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                       Text(
                         _formatTime(item.createdAt),
                         style: TextStyle(fontSize: 12, color: Colors.grey.shade500),

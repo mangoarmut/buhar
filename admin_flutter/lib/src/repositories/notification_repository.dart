@@ -23,7 +23,26 @@ class NotificationRepository {
     return (response as List).map((e) => NotificationItem.fromJson(e)).toList();
   }
 
+  Future<int> getUnreadCount() async {
+    final response = await _client
+        .from('admin_notifications')
+        .select('id')
+        .eq('is_read', false);
+    return (response as List).length;
+  }
+
   Future<void> markAsRead(String id) async {
     await _client.from('admin_notifications').update({'is_read': true}).eq('id', id);
+  }
+
+  Future<void> markAllAsRead() async {
+    await _client
+        .from('admin_notifications')
+        .update({'is_read': true})
+        .eq('is_read', false);
+  }
+
+  Future<void> deleteNotification(String id) async {
+    await _client.from('admin_notifications').delete().eq('id', id);
   }
 }
