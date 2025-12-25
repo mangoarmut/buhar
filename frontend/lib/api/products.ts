@@ -207,7 +207,30 @@ export async function getRelatedProducts(productId: string, limit = 4): Promise<
 }
 
 export async function fetchCategories(options: { hide_empty?: boolean, per_page?: number } = {}) {
-    return []
+    const supabase = await createClient()
+    const limit = options.per_page || 100
+    
+    const { data, error } = await supabase
+        .from('categories')
+        .select('id, name, slug, description, image_url, parent_id')
+        .order('name', { ascending: true })
+        .limit(limit)
+    
+    if (error) {
+        console.error('Error fetching categories:', error)
+        return []
+    }
+    
+    // Transform to match expected Category type
+    return (data || []).map(cat => ({
+        id: cat.id,
+        name: cat.name,
+        slug: cat.slug,
+        description: cat.description || '',
+        image: cat.image_url || '/placeholder.svg',
+        parentId: cat.parent_id || null,
+        count: 0 // We don't have product counts here
+    }))
 }
 
 // Re-export specific helpers if they were there
