@@ -210,6 +210,24 @@ export default async function RootLayout({
                         appId: "${store.integrations.onesignal_app_id}",
                         notifyButton: {
                           enable: true,
+                          size: 'medium',
+                          position: 'bottom-right',
+                          prenotify: true,
+                          showCredit: false,
+                          text: {
+                            'tip.state.unsubscribed': 'Bildirimlere abone ol',
+                            'tip.state.subscribed': 'Bildirim ayarları',
+                            'tip.state.blocked': 'Bildirimler engellendi',
+                            'message.prenotify': 'Anlık bildirimler almak için tıklayın',
+                            'message.action.subscribed': 'Bildirimlere abone oldunuz! 🎉',
+                            'message.action.resubscribed': 'Bildirimlere tekrar abone oldunuz!',
+                            'message.action.unsubscribed': 'Bildirimlerden çıktınız',
+                            'dialog.main.title': 'Site Bildirimlerini Yönet',
+                            'dialog.main.button.subscribe': 'ABONE OL',
+                            'dialog.main.button.unsubscribe': 'Abonelikten Çık',
+                            'dialog.blocked.title': 'Bildirimler Engellendi',
+                            'dialog.blocked.message': 'Bildirimlere izin vermek için tarayıcı ayarlarından izin verin.'
+                          }
                         },
                       });
                     });
