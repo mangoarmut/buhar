@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from 'react'
 import { Switch } from '@/components/ui/switch'
-import { subscribeUserToPush, unsubscribeUserFromPush } from '@/lib/push-manager'
 import { toast } from 'sonner'
 import { Bell, BellOff } from 'lucide-react'
 
@@ -12,56 +11,64 @@ export function PushToggle() {
     const [supported, setSupported] = useState(false)
 
     useEffect(() => {
-        if ('serviceWorker' in navigator && 'PushManager' in window) {
-            setSupported(true)
-            navigator.serviceWorker.ready.then(reg => {
-                reg.pushManager.getSubscription().then(sub => {
-                    setIsSubscribed(!!sub)
-                    setLoading(false)
-                })
-            })
-        } else {
-            setSupported(false)
-            setLoading(false)
+        const checkStatus = async () => {
+            try {
+                // Dynamically import OneSignal
+                const OneSignal = (await import('react-onesignal')).default
+
+                // Check if OneSignal is initialized
+                if (typeof window !== 'undefined' && window.OneSignalDeferred) {
+                    setSupported(true)
+
+                    // Check current permission state
+                    const permission = await OneSignal.Notifications.permission
+                    setIsSubscribed(permission)
+                }
+            } catch (e) {
+                console.log('OneSignal not available')
+            } finally {
+                setLoading(false)
+            }
         }
+
+        // Wait a bit for OneSignal to initialize
+        const timeout = setTimeout(checkStatus, 1000)
+        return () => clearTimeout(timeout)
     }, [])
 
     const handleToggle = async (checked: boolean) => {
         setLoading(true)
         try {
+            const OneSignal = (await import('react-onesignal')).default
+
             if (checked) {
-                const sub = await subscribeUserToPush()
-                if (sub) {
+                // Request permission via OneSignal
+                await OneSignal.Notifications.requestPermission()
+                const granted = await OneSignal.Notifications.permission
+
+                if (granted) {
                     setIsSubscribed(true)
-                    toast.success("Bildirimler başarıyla açıldı")
+                    toast.success("Bildirimler başarıyla açıldı 🔔")
                 } else {
-                    // Permission denied or error
                     setIsSubscribed(false)
-                    // toast handled in push-manager usually, or we show generic error
-                    if (Notification.permission === 'denied') {
-                        toast.error("Bildirim izni reddedildi. Tarayıcı ayarlarından izin verin.")
-                    } else {
-                        toast.error("Bildirimler açılırken hata oluştu")
-                    }
+                    toast.error("Bildirim izni reddedildi")
                 }
             } else {
-                await unsubscribeUserFromPush()
+                // Unsubscribe from push
+                await OneSignal.User.PushSubscription.optOut()
                 setIsSubscribed(false)
                 toast.success("Bildirimler kapatıldı")
             }
         } catch (error) {
-            console.error(error)
+            console.error('Toggle error:', error)
             toast.error("Bir işlem hatası oluştu")
         } finally {
             setLoading(false)
         }
     }
 
-    if (!supported) return null
-
-    if (loading) {
-        return <div className="h-6 w-10 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800" />
-    }
+    // Don't render if not supported
+    if (!supported && !loading) return null
 
     return (
         <div className="flex items-center gap-3">
@@ -79,7 +86,9 @@ export function PushToggle() {
                 id="push-toggle"
                 checked={isSubscribed}
                 onCheckedChange={handleToggle}
+                disabled={loading}
             />
         </div>
     )
 }
+
