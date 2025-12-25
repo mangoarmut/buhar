@@ -7,68 +7,62 @@ import { Bell, BellOff } from 'lucide-react'
 
 export function PushToggle() {
     const [isSubscribed, setIsSubscribed] = useState(false)
-    const [loading, setLoading] = useState(true)
-    const [supported, setSupported] = useState(false)
+    const [loading, setLoading] = useState(false)
 
     useEffect(() => {
-        const checkStatus = async () => {
-            try {
-                // Dynamically import OneSignal
-                const OneSignal = (await import('react-onesignal')).default
-
-                // Check if OneSignal is initialized
-                if (typeof window !== 'undefined' && window.OneSignalDeferred) {
-                    setSupported(true)
-
-                    // Check current permission state
-                    const permission = await OneSignal.Notifications.permission
-                    setIsSubscribed(permission)
-                }
-            } catch (e) {
-                console.log('OneSignal not available')
-            } finally {
-                setLoading(false)
-            }
+        // Check current notification permission
+        if (typeof window !== 'undefined' && 'Notification' in window) {
+            setIsSubscribed(Notification.permission === 'granted')
         }
-
-        // Wait a bit for OneSignal to initialize
-        const timeout = setTimeout(checkStatus, 1000)
-        return () => clearTimeout(timeout)
     }, [])
 
     const handleToggle = async (checked: boolean) => {
+        if (loading) return
+
         setLoading(true)
         try {
-            const OneSignal = (await import('react-onesignal')).default
-
             if (checked) {
-                // Request permission via OneSignal
-                await OneSignal.Notifications.requestPermission()
-                const granted = await OneSignal.Notifications.permission
+                // Try to get OneSignal if available
+                try {
+                    const OneSignal = (await import('react-onesignal')).default
+                    await OneSignal.Notifications.requestPermission()
+                    const granted = await OneSignal.Notifications.permission
+                    setIsSubscribed(granted)
 
-                if (granted) {
-                    setIsSubscribed(true)
-                    toast.success("Bildirimler başarıyla açıldı 🔔")
-                } else {
-                    setIsSubscribed(false)
-                    toast.error("Bildirim izni reddedildi")
+                    if (granted) {
+                        toast.success("Bildirimler açıldı! 🔔")
+                    } else {
+                        toast.error("Bildirim izni reddedildi")
+                    }
+                } catch (e) {
+                    // Fallback to native API
+                    const permission = await Notification.requestPermission()
+                    setIsSubscribed(permission === 'granted')
+
+                    if (permission === 'granted') {
+                        toast.success("Bildirimler açıldı! 🔔")
+                    } else {
+                        toast.error("Bildirim izni reddedildi")
+                    }
                 }
             } else {
-                // Unsubscribe from push
-                await OneSignal.User.PushSubscription.optOut()
+                // Can't really unsubscribe from browser, just update UI
+                try {
+                    const OneSignal = (await import('react-onesignal')).default
+                    await OneSignal.User.PushSubscription.optOut()
+                } catch (e) {
+                    // Ignore
+                }
                 setIsSubscribed(false)
                 toast.success("Bildirimler kapatıldı")
             }
         } catch (error) {
             console.error('Toggle error:', error)
-            toast.error("Bir işlem hatası oluştu")
+            toast.error("Bir hata oluştu")
         } finally {
             setLoading(false)
         }
     }
-
-    // Don't render if not supported
-    if (!supported && !loading) return null
 
     return (
         <div className="flex items-center gap-3">
@@ -78,7 +72,7 @@ export function PushToggle() {
                 ) : (
                     <BellOff className="h-4 w-4 text-muted-foreground" />
                 )}
-                <label htmlFor="push-toggle" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                <label htmlFor="push-toggle" className="text-sm font-medium">
                     Bildirimler
                 </label>
             </div>
@@ -91,4 +85,3 @@ export function PushToggle() {
         </div>
     )
 }
-
