@@ -33,8 +33,11 @@ export default function OneSignalInit({ appId }: { appId?: string }) {
 
                 await OneSignal.init({
                     appId: finalAppId,
-                    allowLocalhostAsSecureOrigin: true, // For dev
-                    autoRegister: false, // Don't show the slidedown automatically
+                    allowLocalhostAsSecureOrigin: true,
+                    // @ts-ignore - notifyButton types may be incomplete
+                    notifyButton: {
+                        enable: true,
+                    },
                 })
 
                 // Login Logic
