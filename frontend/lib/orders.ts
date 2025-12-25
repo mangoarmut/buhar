@@ -161,9 +161,10 @@ export async function createOrder(orderData: CreateOrderData): Promise<OrderResu
             shipping_address: {
                 first_name: orderData.shipping.first_name,
                 last_name: orderData.shipping.last_name,
-                address: orderData.shipping.address_1,
+                address_line: orderData.shipping.address_1,
+                district: '', // Not collected in checkout form yet
                 city: orderData.shipping.city,
-                postcode: orderData.shipping.postcode,
+                postal_code: orderData.shipping.postcode,
                 country: orderData.shipping.country,
             },
             payment_method: orderData.payment_method === 'bacs' ? 'transfer' : 'door',

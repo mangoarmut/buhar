@@ -558,7 +558,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             const Text('Teslimat Adresi', style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             Text(_order!.customerName, style: const TextStyle(fontWeight: FontWeight.w500)),
-            Text('${_order!.shippingAddress['address_line'] ?? ''}', style: TextStyle(color: Colors.grey.shade600)),
+            Text('${_order!.shippingAddress['address_line'] ?? _order!.shippingAddress['address'] ?? ''}', style: TextStyle(color: Colors.grey.shade600)),
             Text('${_order!.shippingAddress['district']} / ${_order!.shippingAddress['city']}', style: TextStyle(color: Colors.grey.shade600)),
             if (_order!.shippingAddress['postal_code'] != null) Text(_order!.shippingAddress['postal_code']!, style: TextStyle(color: Colors.grey.shade600)),
           ],

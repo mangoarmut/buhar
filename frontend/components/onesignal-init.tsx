@@ -7,6 +7,15 @@ import { createClient } from '@/lib/supabase/client'
 export default function OneSignalInit({ appId }: { appId?: string }) {
     useEffect(() => {
         const initOneSignal = async () => {
+            // Only init on production domain to avoid "Can only be used on:" error
+            const hostname = typeof window !== 'undefined' ? window.location.hostname : ''
+            const isProduction = hostname === 'hlwlikit.com' || hostname === 'www.hlwlikit.com'
+
+            if (!isProduction) {
+                console.log('OneSignal: Skipping init on non-production domain:', hostname)
+                return
+            }
+
             const finalAppId = appId || process.env.NEXT_PUBLIC_ONESIGNAL_APP_ID
 
             if (!finalAppId) {
