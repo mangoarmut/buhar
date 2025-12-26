@@ -297,21 +297,57 @@ class _StockScreenState extends State<StockScreen> {
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 24),
                           child: Container(
+                            padding: const EdgeInsets.all(4),
                             decoration: BoxDecoration(
-                              color: Theme.of(context).cardColor,
-                              borderRadius: BorderRadius.circular(12),
+                              color: Colors.grey.shade100,
+                              borderRadius: BorderRadius.circular(14),
                             ),
                             child: TabBar(
                               indicator: BoxDecoration(
-                                color: AppColors.primary,
-                                borderRadius: BorderRadius.circular(12),
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.08),
+                                    blurRadius: 4,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
                               ),
-                              labelColor: Colors.white,
-                              unselectedLabelColor: AppColors.slate500,
+                              labelColor: Colors.grey.shade800,
+                              unselectedLabelColor: Colors.grey.shade500,
+                              labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                               tabs: [
-                                Tab(text: 'Stok Yok (${_outOfStockProducts.length})'),
-                                Tab(text: 'Kritik Stok (${_lowStockProducts.length})'),
-                                Tab(text: 'Yeterli (${_sufficientStockProducts.length})'),
+                                Tab(
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(LucideIcons.xCircle, size: 16, color: Colors.red.shade400),
+                                      const SizedBox(width: 6),
+                                      Text('Stok Yok (${_outOfStockProducts.length})'),
+                                    ],
+                                  ),
+                                ),
+                                Tab(
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(LucideIcons.alertTriangle, size: 16, color: Colors.orange.shade400),
+                                      const SizedBox(width: 6),
+                                      Text('Kritik (${_lowStockProducts.length})'),
+                                    ],
+                                  ),
+                                ),
+                                Tab(
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(LucideIcons.checkCircle, size: 16, color: Colors.green.shade400),
+                                      const SizedBox(width: 6),
+                                      Text('Yeterli (${_sufficientStockProducts.length})'),
+                                    ],
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -339,26 +375,32 @@ class _StockScreenState extends State<StockScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardTheme.color,
-        border: Border.all(color: Theme.of(context).dividerColor),
-        borderRadius: BorderRadius.circular(12),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [color.withOpacity(0.1), color.withOpacity(0.05)],
+        ),
+        border: Border.all(color: color.withOpacity(0.3)),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(12),
+              color: color.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: color.withOpacity(0.3)),
             ),
-            child: Icon(icon, color: color, size: 24),
+            child: Icon(icon, color: color, size: 28),
           ),
           const SizedBox(width: 16),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: TextStyle(color: Colors.grey.shade500, fontSize: 13, fontWeight: FontWeight.w500)),
-              Text(value, style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: color)), // Slightly smaller font
+              Text(title, style: TextStyle(color: Colors.grey.shade600, fontSize: 13, fontWeight: FontWeight.w500)),
+              const SizedBox(height: 4),
+              Text(value, style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: color)),
             ],
           ),
         ],
