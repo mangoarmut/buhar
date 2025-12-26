@@ -35,6 +35,7 @@ import 'promotions_screen.dart';
 import 'payment_settings_screen.dart';
 import 'shipping_settings_screen.dart';
 import 'stores_screen.dart';
+import 'branding_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   final int initialIndex;
@@ -154,6 +155,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       case 19: return const PagesScreen();
       case 20: return const BlogScreen();
       case 21: return const AttributeListScreen();
+      case 22: return const BrandingScreen();
       default: return const Center(child: Text('Sayfa bulunamadı'));
     }
   }

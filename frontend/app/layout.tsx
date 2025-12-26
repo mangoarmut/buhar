@@ -54,9 +54,17 @@ export async function generateMetadata(): Promise<Metadata> {
         template: `%s | ${store.name}`,
       },
       description: store.seo_settings?.meta_description || `Welcome to ${store.name}`,
+      manifest: '/api/manifest',
       icons: {
-        icon: store.logo_url || '/favicon.ico',
-        shortcut: store.logo_url || '/favicon.ico',
+        icon: store.branding?.favicon_32 || store.logo_url || '/favicon.ico',
+        shortcut: store.branding?.favicon_16 || store.logo_url || '/favicon.ico',
+        apple: store.branding?.apple_touch_icon || store.logo_url || '/icons/icon-180x180.png',
+      },
+      themeColor: store.branding?.primary_color || store.theme_config?.primary_color || '#3B82F6',
+      appleWebApp: {
+        capable: true,
+        title: store.branding?.pwa_short_name || store.name,
+        statusBarStyle: 'default',
       },
     }
   } catch (e) {
