@@ -23,6 +23,7 @@ class FuseSidebar extends StatelessWidget {
     final userProvider = Provider.of<UserProvider>(context);
     final name = userProvider.fullName ?? userProvider.email?.split('@').first ?? 'Admin';
     final email = userProvider.email ?? 'Loading...';
+    final avatarUrl = userProvider.avatarUrl; // Google avatar URL
     // final roleLabel = userProvider.isSuperAdmin ? 'Super Admin' : (userProvider.isStoreAdmin ? 'Mağaza Yöneticisi' : 'Personel');
 
     // V2: Always Light/Slate for now
@@ -92,37 +93,30 @@ class FuseSidebar extends StatelessWidget {
           ),
           // Profile Section V2 (Cleaner)
           Container(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(20),
             child: Row(
               children: [
-                // Avatar
+                // Avatar - Google Photo or Initials
                 Container(
                   width: 48, 
                   height: 48,
                   decoration: BoxDecoration(
                     color: AppColors.slate100,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.slate200),
+                    borderRadius: BorderRadius.circular(24), // Circular
+                    border: Border.all(color: AppColors.slate200, width: 2),
                   ),
-                  child: userProvider.storeLogoUrl != null && userProvider.storeLogoUrl!.isNotEmpty
+                  child: avatarUrl != null && avatarUrl.isNotEmpty
                       ? ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: userProvider.storeLogoUrl!.startsWith('assets/')
-                              ? Image.asset(userProvider.storeLogoUrl!, fit: BoxFit.cover)
-                              : Image.network(userProvider.storeLogoUrl!, fit: BoxFit.cover),
-                        )
-                      : Center(
-                          child: Text(
-                            name.isNotEmpty ? name[0].toUpperCase() : 'A',
-                            style: const TextStyle(
-                              color: AppColors.slate700,
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                            ),
+                          borderRadius: BorderRadius.circular(24),
+                          child: Image.network(
+                            avatarUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => _buildInitials(name),
                           ),
-                        ),
+                        )
+                      : _buildInitials(name),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,17 +125,18 @@ class FuseSidebar extends StatelessWidget {
                         name,
                         style: const TextStyle(
                           color: textColor,
-                          fontSize: 14,
+                          fontSize: 16, // Larger
                           fontWeight: FontWeight.w600,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      const SizedBox(height: 2),
                       Text(
                         email,
                         style: const TextStyle(
                           color: subTextColor,
-                          fontSize: 12,
+                          fontSize: 13, // Larger
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -307,7 +302,7 @@ class FuseSidebar extends StatelessWidget {
                     style: TextStyle(
                       color: textColor,
                       fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                      fontSize: 13, // Slightly smaller
+                      fontSize: 15, // Larger for better readability
                     ),
                   ),
                 ),
@@ -342,4 +337,17 @@ class _MenuItem {
   final IconData icon;
 
   _MenuItem(this.index, this.label, this.icon);
+}
+
+Widget _buildInitials(String name) {
+  return Center(
+    child: Text(
+      name.isNotEmpty ? name[0].toUpperCase() : 'A',
+      style: const TextStyle(
+        color: AppColors.slate700,
+        fontSize: 20,
+        fontWeight: FontWeight.bold,
+      ),
+    ),
+  );
 }

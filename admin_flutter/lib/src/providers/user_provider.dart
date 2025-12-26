@@ -9,6 +9,7 @@ class UserProvider extends ChangeNotifier {
   String? _fullName;
 
   String? _storeLogoUrl;
+  String? _avatarUrl;
 
   bool _isLoading = true;
 
@@ -19,6 +20,7 @@ class UserProvider extends ChangeNotifier {
   String? get email => _email;
   String? get fullName => _fullName;
   String? get storeLogoUrl => _storeLogoUrl;
+  String? get avatarUrl => _avatarUrl;
   bool get isLoading => _isLoading;
 
   bool get isSuperAdmin => _role == 'super_admin';
@@ -35,6 +37,10 @@ class UserProvider extends ChangeNotifier {
   Future<void> _init() async {
     final session = Supabase.instance.client.auth.currentSession;
     if (session != null) {
+      // Get avatar from Google OAuth metadata
+      final user = session.user;
+      _avatarUrl = user.userMetadata?['avatar_url'] as String?;
+      _email = user.email; // Fallback email from auth
       await loadProfile(session.user.id);
     } else {
       _isLoading = false;
