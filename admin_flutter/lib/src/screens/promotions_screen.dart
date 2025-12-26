@@ -152,9 +152,27 @@ class _PromotionsScreenState extends State<PromotionsScreen> with SingleTickerPr
   }
 
   Future<void> _openCreateDialog([Promotion? promotion]) async {
-    await showDialog(
+    await showGeneralDialog(
       context: context,
-      builder: (context) => CreatePromotionDialog(promotion: promotion),
+      barrierDismissible: true,
+      barrierLabel: 'Dismiss',
+      barrierColor: Colors.black54,
+      transitionDuration: const Duration(milliseconds: 300),
+      pageBuilder: (context, animation, secondaryAnimation) {
+        return Align(
+          alignment: Alignment.centerRight,
+          child: CreatePromotionDrawer(promotion: promotion),
+        );
+      },
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(1, 0),
+            end: Offset.zero,
+          ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+          child: child,
+        );
+      },
     );
     _loadPromotions();
   }
@@ -439,15 +457,15 @@ class _PromotionsScreenState extends State<PromotionsScreen> with SingleTickerPr
   }
 }
 
-class CreatePromotionDialog extends StatefulWidget {
+class CreatePromotionDrawer extends StatefulWidget {
   final Promotion? promotion;
-  const CreatePromotionDialog({super.key, this.promotion});
+  const CreatePromotionDrawer({super.key, this.promotion});
 
   @override
-  State<CreatePromotionDialog> createState() => _CreatePromotionDialogState();
+  State<CreatePromotionDrawer> createState() => _CreatePromotionDrawerState();
 }
 
-class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
+class _CreatePromotionDrawerState extends State<CreatePromotionDrawer> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _nameCtrl;
   late TextEditingController _descCtrl;
@@ -460,6 +478,13 @@ class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
   late TextEditingController _discountCtrl;
   late TextEditingController _spendingAmountCtrl;
   late TextEditingController _spendingDiscountCtrl;
+  
+  // NEW: Enhanced campaign fields
+  late TextEditingController _minCartCtrl;
+  late TextEditingController _couponCodeCtrl;
+  late TextEditingController _usageLimitCtrl;
+  DateTime? _startDate;
+  DateTime? _endDate;
 
   String? _selectedStoreId;
   List<Map<String, dynamic>> _stores = [];
@@ -483,6 +508,19 @@ class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
     _discountCtrl = TextEditingController(text: config['discount_percent']?.toString() ?? '10');
     _spendingAmountCtrl = TextEditingController(text: config['amount']?.toString() ?? '1000');
     _spendingDiscountCtrl = TextEditingController(text: config['discount_amount']?.toString() ?? '100');
+    
+    // NEW fields
+    _minCartCtrl = TextEditingController(text: config['min_cart']?.toString() ?? '0');
+    _couponCodeCtrl = TextEditingController(text: config['coupon_code']?.toString() ?? '');
+    _usageLimitCtrl = TextEditingController(text: config['usage_limit']?.toString() ?? '');
+    
+    // Parse dates if exists
+    if (config['start_date'] != null) {
+      _startDate = DateTime.tryParse(config['start_date']);
+    }
+    if (config['end_date'] != null) {
+      _endDate = DateTime.tryParse(config['end_date']);
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
        final userProvider = Provider.of<UserProvider>(context, listen: false);
@@ -507,6 +545,24 @@ class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
     }
   }
 
+  Future<void> _pickDate(bool isStart) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: (isStart ? _startDate : _endDate) ?? DateTime.now(),
+      firstDate: DateTime.now().subtract(const Duration(days: 30)),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (picked != null) {
+      setState(() {
+        if (isStart) {
+          _startDate = picked;
+        } else {
+          _endDate = picked;
+        }
+      });
+    }
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     
@@ -515,25 +571,37 @@ class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
     try {
       Map<String, dynamic> config = {};
       
+      // Base config for all types
+      if (_minCartCtrl.text.isNotEmpty && double.tryParse(_minCartCtrl.text) != null) {
+        config['min_cart'] = double.parse(_minCartCtrl.text);
+      }
+      if (_couponCodeCtrl.text.isNotEmpty) {
+        config['coupon_code'] = _couponCodeCtrl.text.toUpperCase();
+      }
+      if (_usageLimitCtrl.text.isNotEmpty && int.tryParse(_usageLimitCtrl.text) != null) {
+        config['usage_limit'] = int.parse(_usageLimitCtrl.text);
+      }
+      if (_startDate != null) {
+        config['start_date'] = _startDate!.toIso8601String();
+      }
+      if (_endDate != null) {
+        config['end_date'] = _endDate!.toIso8601String();
+      }
+      
+      // Type-specific config
       if (_selectedType == 'buy_x_get_y') {
-        config = {
-          'buy_qty': int.parse(_buyQtyCtrl.text),
-          'get_qty': int.parse(_getQtyCtrl.text),
-        };
+        config['buy_qty'] = int.parse(_buyQtyCtrl.text);
+        config['get_qty'] = int.parse(_getQtyCtrl.text);
       } else if (_selectedType == 'app_download_bonus') {
-        config = {
-          'coupon_code': _appCodeCtrl.text,
-          'discount_percent': double.parse(_discountCtrl.text),
-        };
+        config['coupon_code'] = _appCodeCtrl.text;
+        config['discount_percent'] = double.parse(_discountCtrl.text);
       } else if (_selectedType == 'spending_goal') {
-         config = {
-          'amount': double.parse(_spendingAmountCtrl.text),
-          'discount_amount': double.parse(_spendingDiscountCtrl.text),
-        };
+        config['amount'] = double.parse(_spendingAmountCtrl.text);
+        config['discount_amount'] = double.parse(_spendingDiscountCtrl.text);
       } else if (_selectedType == 'percentage_discount') {
-        config = {
-          'discount_percent': double.parse(_discountCtrl.text),
-        };
+        config['discount_percent'] = double.parse(_discountCtrl.text);
+      } else if (_selectedType == 'free_shipping') {
+        // No additional config needed
       }
 
       final userProvider = Provider.of<UserProvider>(context, listen: false);
@@ -571,107 +639,344 @@ class _CreatePromotionDialogState extends State<CreatePromotionDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.promotion == null ? 'Yeni Kampanya' : 'Kampanyayı Düzenle'),
-      content: SizedBox(
-        width: 500,
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: _nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Kampanya Adı', hintText: 'Örn: Bayram İndirimi'),
-                  validator: (v) => v!.isEmpty ? 'Zorunlu' : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _descCtrl,
-                  decoration: const InputDecoration(labelText: 'Açıklama (Opsiyonel)'),
-                ),
-                const SizedBox(height: 20),
-                
-                Consumer<UserProvider>(
-                  builder: (context, user, child) {
-                    if (!user.isSuperAdmin) return const SizedBox.shrink();
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 20),
-                      child: DropdownButtonFormField<String?>(
-                        value: _selectedStoreId,
-                        decoration: const InputDecoration(
-                          labelText: 'Geçerli Mağaza', 
-                          helperText: 'Seçilmezse tüm mağazalarda geçerli olur (Global Kampanya)',
-                        ),
-                        items: [
-                          const DropdownMenuItem(value: null, child: Text('Tüm Mağazalar (Global)')),
-                          ..._stores.map((s) => DropdownMenuItem(value: s['id'] as String, child: Text(s['name']))),
-                        ],
-                        onChanged: (v) => setState(() => _selectedStoreId = v),
-                      ),
-                    );
-                  },
-                ),
-
-                DropdownButtonFormField<String>(
-                  value: _selectedType,
-                  decoration: const InputDecoration(labelText: 'Kampanya Tipi'),
-                  items: const [
-                    DropdownMenuItem(value: 'percentage_discount', child: Text('Genel İndirim (Bayram/Özel Gün)')),
-                    DropdownMenuItem(value: 'buy_x_get_y', child: Text('X Al Y Öde (Bedava)')),
-                    DropdownMenuItem(value: 'spending_goal', child: Text('Harcama Hedefi (Sepette İndirim)')),
-                    DropdownMenuItem(value: 'app_download_bonus', child: Text('Uygulama İndirme Primi')),
-                  ],
-                  onChanged: (v) => setState(() => _selectedType = v!),
-                ),
-                const SizedBox(height: 20),
-                
-                if (_selectedType == 'buy_x_get_y') ...[
-                   Row(
-                     children: [
-                       Expanded(child: TextFormField(controller: _buyQtyCtrl, decoration: const InputDecoration(labelText: 'Alınan Adet (X)'), keyboardType: TextInputType.number)),
-                       const SizedBox(width: 16),
-                       Expanded(child: TextFormField(controller: _getQtyCtrl, decoration: const InputDecoration(labelText: 'Bedava Adet (Y)'), keyboardType: TextInputType.number)),
-                     ],
-                   ),
-                   const Padding(padding: EdgeInsets.only(top: 8), child: Text('Sepette X adet varsa Y adedi en ucuz olandan düşülür.', style: TextStyle(fontSize: 12, color: Colors.grey))),
-                ],
-                
-                if (_selectedType == 'app_download_bonus') ...[
-                   TextFormField(controller: _appCodeCtrl, decoration: const InputDecoration(labelText: 'Kupon Kodu')),
-                   const SizedBox(height: 12),
-                   TextFormField(controller: _discountCtrl, decoration: const InputDecoration(labelText: 'İndirim Oranı (%)'), keyboardType: TextInputType.number),
-                   const Padding(padding: EdgeInsets.only(top: 8), child: Text('Mobil uygulamadan ilk girişte bu kupon otomatik tanımlanır.', style: TextStyle(fontSize: 12, color: Colors.grey))),
-                ],
-
-                if (_selectedType == 'spending_goal') ...[
-                   Row(
-                     children: [
-                       Expanded(child: TextFormField(controller: _spendingAmountCtrl, decoration: const InputDecoration(labelText: 'Hedef Tutar (TL)'), keyboardType: TextInputType.number)),
-                       const SizedBox(width: 16),
-                       Expanded(child: TextFormField(controller: _spendingDiscountCtrl, decoration: const InputDecoration(labelText: 'İndirim (TL)'), keyboardType: TextInputType.number)),
-                     ],
-                   ),
-                   const Padding(padding: EdgeInsets.only(top: 8), child: Text('Belirtilen tutarın üzerindeki sepetlerde otomatik indirim düşer.', style: TextStyle(fontSize: 12, color: Colors.grey))),
-                ],
-
-                if (_selectedType == 'percentage_discount') ...[
-                   TextFormField(controller: _discountCtrl, decoration: const InputDecoration(labelText: 'İndirim Oranı (%)'), keyboardType: TextInputType.number),
-                   const Padding(padding: EdgeInsets.only(top: 8), child: Text('Tüm sepet tutarına bu oranda indirim uygulanır.', style: TextStyle(fontSize: 12, color: Colors.grey))),
-                ],
-              ],
-            ),
+    return Material(
+      elevation: 16,
+      child: Container(
+        width: 450,
+        height: double.infinity,
+        decoration: BoxDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(16),
+            bottomLeft: Radius.circular(16),
           ),
         ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('İptal')),
-        ElevatedButton(
-          onPressed: _isSaving ? null : _save,
-          child: Text(_isSaving ? 'Kaydediliyor...' : (widget.promotion == null ? 'Oluştur' : 'Güncelle')),
+        child: Column(
+          children: [
+            // Header
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Colors.purple.shade600, Colors.purple.shade400],
+                ),
+                borderRadius: const BorderRadius.only(topLeft: Radius.circular(16)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(LucideIcons.ticket, color: Colors.white, size: 24),
+                  const SizedBox(width: 12),
+                  Text(
+                    widget.promotion == null ? 'Yeni Kampanya' : 'Kampanyayı Düzenle',
+                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.close, color: Colors.white),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+            ),
+            
+            // Form
+            Expanded(
+              child: Form(
+                key: _formKey,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Basic Info Section
+                      _buildSectionTitle('📋 Temel Bilgiler'),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _nameCtrl,
+                        decoration: _inputDecoration('Kampanya Adı', hint: 'Örn: Bayram İndirimi'),
+                        validator: (v) => v!.isEmpty ? 'Zorunlu' : null,
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _descCtrl,
+                        decoration: _inputDecoration('Açıklama (Opsiyonel)'),
+                        maxLines: 2,
+                      ),
+                      
+                      const SizedBox(height: 24),
+                      Consumer<UserProvider>(
+                        builder: (context, user, child) {
+                          if (!user.isSuperAdmin) return const SizedBox.shrink();
+                          return Column(
+                            children: [
+                              DropdownButtonFormField<String?>(
+                                value: _selectedStoreId,
+                                decoration: _inputDecoration('Geçerli Mağaza'),
+                                items: [
+                                  const DropdownMenuItem(value: null, child: Text('Tüm Mağazalar (Global)')),
+                                  ..._stores.map((s) => DropdownMenuItem(value: s['id'] as String, child: Text(s['name']))),
+                                ],
+                                onChanged: (v) => setState(() => _selectedStoreId = v),
+                              ),
+                              const SizedBox(height: 20),
+                            ],
+                          );
+                        },
+                      ),
+
+                      // Campaign Type
+                      _buildSectionTitle('🎯 Kampanya Tipi'),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        value: _selectedType,
+                        decoration: _inputDecoration('Tip Seçin'),
+                        items: const [
+                          DropdownMenuItem(value: 'percentage_discount', child: Text('💰 Genel İndirim (%)')),
+                          DropdownMenuItem(value: 'buy_x_get_y', child: Text('🎁 X Al Y Öde (Bedava)')),
+                          DropdownMenuItem(value: 'spending_goal', child: Text('🏆 Harcama Hedefi (₺)')),
+                          DropdownMenuItem(value: 'free_shipping', child: Text('🚚 Ücretsiz Kargo')),
+                          DropdownMenuItem(value: 'app_download_bonus', child: Text('📱 Uygulama Primi')),
+                        ],
+                        onChanged: (v) => setState(() => _selectedType = v!),
+                      ),
+                      const SizedBox(height: 20),
+                      
+                      // Type-specific fields
+                      _buildTypeSpecificFields(),
+                      
+                      const SizedBox(height: 24),
+                      _buildSectionTitle('📅 Geçerlilik Tarihi'),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildDateField('Başlangıç', _startDate, () => _pickDate(true)),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _buildDateField('Bitiş', _endDate, () => _pickDate(false)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text('Boş bırakırsan süresiz geçerli', style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                      
+                      const SizedBox(height: 24),
+                      _buildSectionTitle('⚙️ Ek Ayarlar'),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: _minCartCtrl,
+                              decoration: _inputDecoration('Min. Sepet (₺)', hint: '0 = Limitsiz'),
+                              keyboardType: TextInputType.number,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: TextFormField(
+                              controller: _usageLimitCtrl,
+                              decoration: _inputDecoration('Kullanım Limiti', hint: 'Boş = Sınırsız'),
+                              keyboardType: TextInputType.number,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _couponCodeCtrl,
+                        decoration: _inputDecoration('Kupon Kodu (Opsiyonel)', hint: 'INDIRIM10'),
+                        textCapitalization: TextCapitalization.characters,
+                      ),
+                      const SizedBox(height: 8),
+                      Text('Kupon girilirse sadece kod ile aktif olur', style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            
+            // Footer Actions
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                border: Border(top: BorderSide(color: Colors.grey.shade200)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      child: const Text('İptal'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: ElevatedButton(
+                      onPressed: _isSaving ? null : _save,
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        backgroundColor: Colors.purple.shade600,
+                        foregroundColor: Colors.white,
+                      ),
+                      child: Text(_isSaving ? 'Kaydediliyor...' : (widget.promotion == null ? '✨ Oluştur' : '💾 Güncelle')),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
+  }
+
+  Widget _buildSectionTitle(String title) {
+    return Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold));
+  }
+
+  InputDecoration _inputDecoration(String label, {String? hint}) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    );
+  }
+
+  Widget _buildDateField(String label, DateTime? date, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          border: Border.all(color: Colors.grey.shade300),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          children: [
+            Icon(LucideIcons.calendar, size: 18, color: Colors.grey.shade600),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                date != null ? '${date.day}/${date.month}/${date.year}' : label,
+                style: TextStyle(color: date != null ? Colors.black : Colors.grey.shade500),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTypeSpecificFields() {
+    if (_selectedType == 'buy_x_get_y') {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.orange.shade50,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.orange.shade200),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: TextFormField(controller: _buyQtyCtrl, decoration: _inputDecoration('Al (X adet)'), keyboardType: TextInputType.number)),
+                const SizedBox(width: 12),
+                Expanded(child: TextFormField(controller: _getQtyCtrl, decoration: _inputDecoration('Öde (Y adet)'), keyboardType: TextInputType.number)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text('X adet alana Y adet fiyatı uygulanır', style: TextStyle(color: Colors.orange.shade700, fontSize: 12)),
+          ],
+        ),
+      );
+    } else if (_selectedType == 'percentage_discount') {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.green.shade50,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.green.shade200),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextFormField(controller: _discountCtrl, decoration: _inputDecoration('İndirim Oranı (%)'), keyboardType: TextInputType.number),
+            const SizedBox(height: 8),
+            Text('Tüm sepete bu oranda indirim uygulanır', style: TextStyle(color: Colors.green.shade700, fontSize: 12)),
+          ],
+        ),
+      );
+    } else if (_selectedType == 'spending_goal') {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.blue.shade50,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.blue.shade200),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: TextFormField(controller: _spendingAmountCtrl, decoration: _inputDecoration('Hedef (₺)'), keyboardType: TextInputType.number)),
+                const SizedBox(width: 12),
+                Expanded(child: TextFormField(controller: _spendingDiscountCtrl, decoration: _inputDecoration('İndirim (₺)'), keyboardType: TextInputType.number)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text('Hedef tutarı geçen sepetlere indirim düşer', style: TextStyle(color: Colors.blue.shade700, fontSize: 12)),
+          ],
+        ),
+      );
+    } else if (_selectedType == 'free_shipping') {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.purple.shade50,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.purple.shade200),
+        ),
+        child: Row(
+          children: [
+            Icon(LucideIcons.truck, color: Colors.purple.shade600),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text('Kargo ücreti otomatik sıfırlanır', style: TextStyle(color: Colors.purple.shade700)),
+            ),
+          ],
+        ),
+      );
+    } else if (_selectedType == 'app_download_bonus') {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.teal.shade50,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.teal.shade200),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextFormField(controller: _appCodeCtrl, decoration: _inputDecoration('Kupon Kodu')),
+            const SizedBox(height: 12),
+            TextFormField(controller: _discountCtrl, decoration: _inputDecoration('İndirim (%)'), keyboardType: TextInputType.number),
+            const SizedBox(height: 8),
+            Text('Uygulama indirenlere otomatik tanımlanır', style: TextStyle(color: Colors.teal.shade700, fontSize: 12)),
+          ],
+        ),
+      );
+    }
+    return const SizedBox.shrink();
   }
 }
