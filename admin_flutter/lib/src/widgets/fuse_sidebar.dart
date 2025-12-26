@@ -339,26 +339,27 @@ class FuseSidebar extends StatelessWidget {
     final iconColor = isSelected ? AppColors.slate900 : AppColors.slate400;
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
       child: Material(
         color: bgColor,
-        borderRadius: BorderRadius.circular(6), 
+        borderRadius: BorderRadius.circular(8), 
         child: InkWell(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(8),
           onTap: () => onItemSelected(item.index),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), // More compact
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), // More spacious
             child: Row(
               children: [
-                Icon(item.icon, size: 18, color: iconColor),
-                const SizedBox(width: 12),
+                Icon(item.icon, size: 20, color: iconColor), // Bigger icon
+                const SizedBox(width: 14),
                 Expanded(
                   child: Text(
                     item.label,
                     style: TextStyle(
                       color: textColor,
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                      fontSize: 15, // Larger for better readability
+                      fontWeight: FontWeight.w500, // Consistent weight
+                      fontSize: 14, // Clean readable size
+                      letterSpacing: 0.1,
                     ),
                   ),
                 ),
