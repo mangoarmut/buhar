@@ -7,6 +7,8 @@ import '../models/models.dart';
 import '../repositories/repositories.dart';
 import '../services/promotion_engine.dart';
 import '../theme/theme_provider.dart';
+import 'package:provider/provider.dart';
+import '../providers/user_provider.dart';
 
 class CreateOrderScreen extends StatefulWidget {
   const CreateOrderScreen({super.key});
@@ -44,7 +46,8 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
   void _searchProducts(String query) async {
     setState(() => _isSearching = true);
     try {
-      final products = await _productRepo.getProducts(search: query.isEmpty ? null : query, limit: 10);
+      final storeId = Provider.of<UserProvider>(context, listen: false).assignedStoreId;
+      final products = await _productRepo.getProducts(search: query.isEmpty ? null : query, limit: 10, storeId: storeId);
       setState(() => _searchResults = products);
     } catch (e) {
       print(e);

@@ -244,7 +244,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
          productsToExport = _products.where((p) => _selectedIds.contains(p.id)).toList();
       } else {
         setState(() => _isLoading = true);
-        productsToExport = await _productRepo.getProducts(limit: 1000); 
+        final storeId = Provider.of<UserProvider>(context, listen: false).assignedStoreId;
+        productsToExport = await _productRepo.getProducts(limit: 1000, storeId: storeId); 
         setState(() => _isLoading = false);
       }
       

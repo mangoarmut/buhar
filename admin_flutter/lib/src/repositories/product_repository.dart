@@ -32,6 +32,10 @@ class ProductRepository {
     if (stockStatus != null) {
       query = query.eq('stock_status', stockStatus);
     }
+    // CRITICAL: Filter by store_id for multi-tenant isolation
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
+    }
 
     // Apply pagination and ordering
     final offset = (page - 1) * limit;
