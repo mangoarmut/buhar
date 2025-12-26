@@ -113,16 +113,31 @@ class _LoginScreenState extends State<LoginScreen> {
                 children: [
                   // Logo/Title
                   Container(
-                    padding: const EdgeInsets.all(16),
+                    width: 80,
+                    height: 80,
                     decoration: BoxDecoration(
-                      color: Colors.blue.withOpacity(0.1),
+                      color: Colors.white,
                       borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.blue.withOpacity(0.3),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
                     ),
-                    child: const Icon(LucideIcons.shield, size: 40, color: Colors.blue),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Image.network(
+                        'https://admin-59b98.web.app/icons/super_store_logo.png',
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const Icon(LucideIcons.shoppingCart, size: 40, color: Colors.blue),
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 24),
                   Text(
-                    'HLW Admin',
+                    'Süper Mağaza',
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
