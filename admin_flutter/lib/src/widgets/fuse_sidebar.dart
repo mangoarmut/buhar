@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../providers/badge_provider.dart';
 import '../theme/theme_provider.dart';
 import '../providers/user_provider.dart';
@@ -96,25 +98,79 @@ class FuseSidebar extends StatelessWidget {
             padding: const EdgeInsets.all(20),
             child: Row(
               children: [
-                // Avatar - Google Photo or Initials
-                Container(
-                  width: 48, 
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: AppColors.slate100,
-                    borderRadius: BorderRadius.circular(24), // Circular
-                    border: Border.all(color: AppColors.slate200, width: 2),
-                  ),
-                  child: avatarUrl != null && avatarUrl.isNotEmpty
-                      ? ClipRRect(
+                // Avatar - Google Photo or Initials (Clickable)
+                PopupMenuButton<String>(
+                  tooltip: 'Profil Ayarları',
+                  offset: const Offset(0, 50),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  onSelected: (value) async {
+                    if (value == 'upload') {
+                      await _uploadProfilePhoto(context, userProvider);
+                    } else if (value == 'settings') {
+                      // Navigate to profile settings
+                      Navigator.of(context).pushNamed('/profile-settings');
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'upload',
+                      child: Row(
+                        children: [
+                          Icon(LucideIcons.camera, size: 18, color: Colors.grey.shade600),
+                          const SizedBox(width: 12),
+                          const Text('Fotoğraf Yükle'),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'remove',
+                      child: Row(
+                        children: [
+                          Icon(LucideIcons.trash2, size: 18, color: Colors.red.shade400),
+                          const SizedBox(width: 12),
+                          Text('Fotoğrafı Kaldır', style: TextStyle(color: Colors.red.shade400)),
+                        ],
+                      ),
+                    ),
+                  ],
+                  child: Stack(
+                    children: [
+                      Container(
+                        width: 48, 
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: AppColors.slate100,
                           borderRadius: BorderRadius.circular(24),
-                          child: Image.network(
-                            avatarUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => _buildInitials(name),
+                          border: Border.all(color: AppColors.slate200, width: 2),
+                        ),
+                        child: avatarUrl != null && avatarUrl.isNotEmpty
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(24),
+                                child: Image.network(
+                                  avatarUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => _buildInitials(name),
+                                ),
+                              )
+                            : _buildInitials(name),
+                      ),
+                      // Edit Badge
+                      Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: Container(
+                          width: 18,
+                          height: 18,
+                          decoration: BoxDecoration(
+                            color: Colors.blue,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
                           ),
-                        )
-                      : _buildInitials(name),
+                          child: const Icon(LucideIcons.pencil, size: 10, color: Colors.white),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -125,7 +181,7 @@ class FuseSidebar extends StatelessWidget {
                         name,
                         style: const TextStyle(
                           color: textColor,
-                          fontSize: 16, // Larger
+                          fontSize: 16,
                           fontWeight: FontWeight.w600,
                         ),
                         maxLines: 1,
@@ -136,7 +192,7 @@ class FuseSidebar extends StatelessWidget {
                         email,
                         style: const TextStyle(
                           color: subTextColor,
-                          fontSize: 13, // Larger
+                          fontSize: 13,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -350,4 +406,64 @@ Widget _buildInitials(String name) {
       ),
     ),
   );
+}
+
+Future<void> _uploadProfilePhoto(BuildContext context, UserProvider userProvider) async {
+  try {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      allowMultiple: false,
+      withData: true,
+    );
+
+    if (result == null || result.files.isEmpty) return;
+    
+    final file = result.files.first;
+    if (file.bytes == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Dosya okunamadı'), backgroundColor: Colors.red),
+      );
+      return;
+    }
+
+    // Show loading
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Fotoğraf yükleniyor...'), duration: Duration(seconds: 1)),
+    );
+
+    final userId = userProvider.userId;
+    if (userId == null) return;
+
+    // Upload to Supabase Storage
+    final fileName = 'avatars/$userId/profile_${DateTime.now().millisecondsSinceEpoch}.png';
+    
+    await Supabase.instance.client.storage.from('branding').uploadBinary(
+      fileName,
+      file.bytes!,
+      fileOptions: const FileOptions(contentType: 'image/png', upsert: true),
+    );
+
+    // Get public URL
+    final publicUrl = Supabase.instance.client.storage.from('branding').getPublicUrl(fileName);
+
+    // Update profile in database
+    await Supabase.instance.client.from('profiles').update({
+      'avatar_url': publicUrl,
+    }).eq('id', userId);
+
+    // Refresh user provider
+    await userProvider.loadProfile(userId);
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('✅ Profil fotoğrafı güncellendi!'), backgroundColor: Colors.green),
+      );
+    }
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red),
+      );
+    }
+  }
 }

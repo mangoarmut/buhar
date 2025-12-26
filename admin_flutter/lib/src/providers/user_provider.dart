@@ -64,7 +64,7 @@ class UserProvider extends ChangeNotifier {
 
       final response = await Supabase.instance.client
           .from('profiles')
-          .select('id, email, full_name, role, assigned_store_id')
+          .select('id, email, full_name, role, assigned_store_id, avatar_url')
           .eq('id', uid)
           .maybeSingle();
 
@@ -74,6 +74,12 @@ class UserProvider extends ChangeNotifier {
         _fullName = response['full_name'];
         _role = response['role'] ?? 'editor'; // Default to editor if null
         _assignedStoreId = response['assigned_store_id'];
+        
+        // Avatar: Prefer uploaded, fallback to Google OAuth
+        final uploadedAvatar = response['avatar_url'] as String?;
+        if (uploadedAvatar != null && uploadedAvatar.isNotEmpty) {
+          _avatarUrl = uploadedAvatar;
+        }
 
         // Usage: Load Store Logo if assigned
         if (_assignedStoreId != null) {
