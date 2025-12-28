@@ -298,7 +298,7 @@ export function Header() {
       {/* Search Suggestions Dropdown */}
       {showSearch && searchResults.length > 0 && (
         <div className="absolute top-full left-0 right-0 mt-2 bg-card border border-border rounded-lg shadow-lg overflow-hidden z-50">
-          {searchResults.map((product) => (
+          {searchResults.map((product: any) => (
             <Link
               key={product.id}
               href={`/urun/${product.slug || product.id}`}
@@ -306,13 +306,13 @@ export function Header() {
               onClick={() => { setShowSearch(false); setSearchQuery("") }}
             >
               <div className="h-10 w-10 rounded bg-secondary overflow-hidden shrink-0">
-                <img src={product.image || "/placeholder.svg"} alt={product.name} className="h-full w-full object-cover" />
+                <img src={(product as any).image_url || product.image || "/placeholder.svg"} alt={product.name} className="h-full w-full object-cover" />
               </div>
-              <div className="flex flex-col">
-                <span className="font-medium text-foreground">{product.name}</span>
-                <span className="text-xs text-muted-foreground">{typeof product.category === 'object' ? (product.category as any)?.name : product.category}</span>
+              <div className="flex flex-col flex-1 min-w-0">
+                <span className="font-medium text-foreground truncate">{product.name}</span>
+                <span className="text-xs text-muted-foreground">{typeof product.category === 'object' ? product.category?.name : (product.category || '')}</span>
               </div>
-              <span className="text-sm font-bold text-primary">₺{product.price}</span>
+              <span className="text-sm font-bold text-primary shrink-0">₺{product.price}</span>
             </Link>
           ))}
         </div>
