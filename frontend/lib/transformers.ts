@@ -119,7 +119,7 @@ export function transformCategory(wcCategory: WCCategory): Category {
         name: wcCategory.name,
         slug: wcCategory.slug,
         description: wcCategory.description,
-        image: wcCategory.image?.src || '/placeholder-category.jpg',
+        image: wcCategory.image?.src || '/placeholder.jpg',
         productCount: wcCategory.count,
     }
 }

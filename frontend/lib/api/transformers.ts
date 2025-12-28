@@ -61,7 +61,7 @@ export function transformCategory(dbCategory: DbCategory, productCount?: number)
         name: dbCategory.name,
         slug: dbCategory.slug,
         description: dbCategory.description || "",
-        image: dbCategory.image_url || "/placeholder-category.jpg",
+        image: dbCategory.image_url || "/placeholder.jpg",
         productCount: productCount || 0,
         parentId: dbCategory.parent_id,
     }

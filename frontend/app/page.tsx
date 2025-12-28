@@ -33,8 +33,8 @@ export default async function HomePage() {
     if (!store && domain === 'localhost') {
       const { data: hlwStore } = await supabase.from('stores').select('*').eq('domain', 'hlwlikit.com').maybeSingle()
       if (hlwStore) {
-        // We can't reassign const 'store', so let's use a var or just hack it by assigning to a new variable or check if we change line 26 to let
-        // actually better to change line 26 to let
+        store = hlwStore
+        console.log('[Dev] Using HLW Likit store for localhost')
       }
     }
 
