@@ -250,20 +250,21 @@ export async function fetchCategories(options: { hide_empty?: boolean, per_page?
     }))
 }
 
-// Re-export specific helpers if they were there
-// The original file had getSearchIndex
-export async function getSearchIndex(storeSlug: string = siteConfig.storeSlug): Promise<Partial<Product>[]> {
+// Server-side search function
+export async function searchProducts(query: string, limit: number = 5): Promise<Partial<Product>[]> {
     const supabase = await createClient()
 
     const { data, error } = await supabase
         .from("products")
         .select("id, name, slug, image_url, price, category:categories!products_category_id_fkey(name, slug)")
-        .eq("is_active", true) // Filter out deleted products
+        .eq("is_active", true)
+        .is("deleted_at", null) // Exclude soft-deleted products
+        .ilike("name", `%${query}%`)
         .order("created_at", { ascending: false })
-        .limit(500) // Limit to prevent huge index
+        .limit(limit)
 
     if (error) {
-        console.error("Error fetching search index:", error)
+        console.error("Error searching products:", error)
         return []
     }
 
@@ -273,7 +274,12 @@ export async function getSearchIndex(storeSlug: string = siteConfig.storeSlug): 
         slug: p.slug,
         image_url: p.image_url,
         price: p.price,
-        category: p.category, // Already JSON object
-        brand: p.brand        // Already JSON object
+        category: p.category,
+        brand: p.brand
     }))
+}
+
+// Deprecated: getSearchIndex (Keep for backward compatibility if needed, but we essentially replace usage)
+export async function getSearchIndex(storeSlug: string = siteConfig.storeSlug): Promise<Partial<Product>[]> {
+    return [] // Return empty to disable client-side index usage
 }

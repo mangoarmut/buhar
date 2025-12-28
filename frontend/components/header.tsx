@@ -35,7 +35,8 @@ export function Header() {
   const [searchResults, setSearchResults] = useState<Partial<Product>[]>([])
   const [showSearch, setShowSearch] = useState(false)
   const [categories, setCategories] = useState<Category[]>([])
-  const [searchIndex, setSearchIndex] = useState<Partial<Product>[]>([])
+  // Removed searchIndex state as we now use server-side search
+  // const [searchIndex, setSearchIndex] = useState<Partial<Product>[]>([])
 
   const [user, setUser] = useState<User | null>(null)
   const searchRef = useRef<HTMLDivElement>(null)
@@ -46,30 +47,17 @@ export function Header() {
   const { unreadCount } = useNotifications()
   const siteConfig = useSiteConfig()
 
-  // Initialize Fuse instance
-  const fuse = useMemo(() => new Fuse(searchIndex, {
-    keys: ['name', 'category', 'category.name', 'brand.name'],
-    threshold: 0.3, // 0.0 = exact match, 1.0 = match anything
-    includeScore: true
-  }), [searchIndex])
+  // Removed Fuse instance memo
 
-  // Fetch categories and search index
+  // Fetch only categories
   useEffect(() => {
     async function loadData() {
       try {
-        const [categoriesRes, searchIndexRes] = await Promise.all([
-          fetch('/api/categories'),
-          fetch('/api/search-index')
-        ])
+        const categoriesRes = await fetch('/api/categories')
 
         if (categoriesRes.ok) {
           const categoriesData = await categoriesRes.json()
           setCategories(categoriesData)
-        }
-
-        if (searchIndexRes.ok) {
-          const indexData = await searchIndexRes.json()
-          setSearchIndex(indexData)
         }
       } catch (error) {
         console.error('Error fetching header data:', error)
@@ -78,17 +66,14 @@ export function Header() {
     loadData()
   }, [])
 
-  // Simple Debounced Search - Direct API call
+  // Server-Side Search
   useEffect(() => {
     if (searchQuery.length > 1) {
       const timeoutId = setTimeout(async () => {
         try {
-          // Simple client-side filter on cached index
-          if (searchIndex.length > 0) {
-            const query = searchQuery.toLowerCase()
-            const results = searchIndex
-              .filter((p: any) => p.name?.toLowerCase().includes(query))
-              .slice(0, 5)
+          const res = await fetch(`/api/search?q=${encodeURIComponent(searchQuery)}`)
+          if (res.ok) {
+            const results = await res.json()
             setSearchResults(results)
             setShowSearch(true)
           }
@@ -101,7 +86,7 @@ export function Header() {
       setSearchResults([])
       setShowSearch(false)
     }
-  }, [searchQuery, searchIndex])
+  }, [searchQuery])
 
   // Close search on click outside
   useEffect(() => {
