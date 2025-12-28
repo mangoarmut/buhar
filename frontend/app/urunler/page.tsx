@@ -2,10 +2,11 @@ import { Metadata, ResolvingMetadata } from 'next'
 import { createClient } from "@/lib/supabase/server"
 import ProductListClient from "@/components/product-list-client"
 import { headers } from 'next/headers'
+import { fetchProducts, fetchCategories } from "@/lib/api"
 
 export const revalidate = 300 // Cache for 5 minutes (ISR)
 
-// Helper to fetch Category for SEO
+// Helper to fetch Category for SEO and Initial State
 async function getCategory(slug: string) {
   const supabase = await createClient()
   const { data } = await supabase.from('categories').select('*').eq('slug', slug).single()
@@ -55,148 +56,61 @@ export async function generateMetadata(
   }
 }
 
-// Safe Direct DB Query for Products - FETCH ALL active products for Client Side Filtering
-async function getAllProductsFromDB() {
-  try {
-    const supabase = await createClient()
-
-    // Fetch with V2 Multi-Category Support
-    // We fetch BOTH legacy category (for fallback) and new pivot table (if exists)
-    // Note: If product_categories table doesn't exist yet, this query might fail.
-    // Ideally user runs migration first. 
-    // To be safe, we might strictly rely on legacy if migration not done?
-    // But implementation plan says we switch. I assume migration WILL run.
-
-    const { data, error } = await supabase.from('products')
-      .select(`
-        id, name, slug, price, compare_price, image_url, stock_status, is_new, is_featured, created_at,
-        category:categories!products_category_id_fkey(id, name, slug), 
-        categories:product_categories(
-          category:categories(id, name, slug)
-        ),
-        brand:brands(name, slug),
-        product_attributes (
-          attribute_values (
-            value,
-            attributes (
-              name,
-              code
-            )
-          )
-        )
-      `)
-      .eq('is_active', true)
-      .order('created_at', { ascending: false })
-      .limit(300)
-
-    console.log('🔍 PRODUCTS QUERY DEBUG:')
-    console.log('  - Error:', error)
-    console.log('  - Data count:', data?.length || 0)
-    console.log('  - First product:', data?.[0]?.name || 'NONE')
-
-    if (error) {
-      console.error('Product Fetch Error:', error)
-      // Fallback request if pivot table unrelated error (e.g. table missing)
-      // But for now return empty or simple log.
-      return []
-    }
-
-    // Transform to Client Model
-    return data?.map(p => {
-      // Legacy Fallback
-      const legacyCat = Array.isArray(p.category) ? p.category[0] : p.category
-
-      // V2 Multi-Categories
-      // p.categories is array of { category: { ... } }
-      const multiCats = p.categories?.map((pc: any) => pc.category).filter(Boolean) || []
-
-      // Determine Primary Category (for display/slug)
-      const primaryCat = multiCats.length > 0 ? multiCats[0] : legacyCat
-
-      // Collect all slugs for filtering
-      const allCategorySlugs = multiCats.map((c: any) => c.slug)
-      if (legacyCat?.slug && !allCategorySlugs.includes(legacyCat.slug)) {
-        allCategorySlugs.push(legacyCat.slug)
-      }
-
-      const br = Array.isArray(p.brand) ? p.brand[0] : p.brand
-
-      return {
-        id: p.id,
-        name: p.name,
-        slug: p.slug,
-        price: p.price,
-        originalPrice: p.compare_price,
-        image: p.image_url,
-        description: '',
-        category: primaryCat?.slug || 'genel', // Display Slug
-        categoryList: allCategorySlugs, // For Multi-Filtering
-        brand: br?.slug,
-        brandName: br?.name,
-        inStock: p.stock_status === 'in_stock',
-        rating: 0,
-        reviewCount: 0,
-        isNew: p.is_new,
-        isBestSeller: p.is_featured,
-        createdAt: p.created_at,
-        specifications: p.product_attributes?.map((pa: any) => ({
-          name: pa.attribute_values?.attributes?.name,
-          value: pa.attribute_values?.value,
-          code: pa.attribute_values?.attributes?.code
-        })).filter((s: any) => s.name && s.value) || []
-      }
-    }) || []
-
-  } catch (e) {
-    console.error('Critical Fetch Error:', e)
-    return []
-  }
-}
-
-async function getCategoriesFromDB() {
-  try {
-    const supabase = await createClient()
-    const { data } = await supabase.from('categories').select('*').order('name')
-    return data?.map(c => ({
-      id: c.id,
-      name: c.name,
-      slug: c.slug,
-      image: c.image_url,
-      description: c.description || '',
-      parent_id: c.parent_id, // New Field
-      productCount: 0
-    })) || []
-  } catch (e) { return [] }
-}
-
-async function getBrandsFromDB() {
-  try {
-    const supabase = await createClient()
-    const { data } = await supabase.from('brands').select('*').order('name')
-    return data?.map(b => ({
-      id: b.id,
-      name: b.name,
-      slug: b.slug,
-      image: b.image_url,
-      logo_url: b.image_url || '',
-      description: ''
-    })) || []
-  } catch (e) { return [] }
+// New unified fetch using lib/api/products
+// This uses URL params to filter ON SERVER efficiently,
+// but returns a large enough set (limit 1000) for client-side Fuse.js / detailed filtering to work smoothly.
+async function getFilteredProducts(params: { kategori?: string; marka?: string; q?: string; min?: string; max?: string; stok?: string; sirala?: string }) {
+  // Note: fetchProducts handles pivot table logic for categories automatically!
+  const { data } = await fetchProducts({
+    categorySlug: params.kategori,
+    brandSlug: params.marka,
+    search: params.q,
+    minPrice: params.min ? Number(params.min) : undefined,
+    maxPrice: params.max ? Number(params.max) : undefined,
+    inStock: params.stok === '1',
+    sort: params.sirala as any,
+    limit: 1000 // High limit to allow client side refining
+  })
+  return data
 }
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
-  // Parallel Fetch - Get ALL data
+  const resolvedParams = await searchParams
+
+  // Extract simple string params
+  const params = {
+    kategori: resolvedParams.kategori as string,
+    marka: resolvedParams.marka as string,
+    q: resolvedParams.q as string,
+    min: resolvedParams.min as string,
+    max: resolvedParams.max as string,
+    stok: resolvedParams.stok as string,
+    sirala: resolvedParams.sirala as string,
+  }
+
+  // Parallel Fetch
   const [products, categories, brands] = await Promise.all([
-    getAllProductsFromDB(),
-    getCategoriesFromDB(),
-    getBrandsFromDB()
+    getFilteredProducts(params),
+    fetchCategories({ hide_empty: true }), // Reuse API
+    fetchBrandsFromAPI() // Reuse API or local
   ])
 
   return (
     <ProductListClient
-      allProducts={products as any[]}
+      allProducts={products}
       initialCategories={categories}
       initialBrands={brands}
     />
   )
+}
+
+// Helpers for initial props
+async function fetchBrandsFromAPI() {
+  // Server-side direct DB fetch is better than API route import if possible, 
+  // but sticking to pattern. Let's use direct DB for speed in RSC.
+  const supabase = await createClient()
+  const { data } = await supabase.from('brands').select('*').order('name')
+  return (data || []).map((b: any) => ({
+    id: b.id, name: b.name, slug: b.slug, image: b.image_url, logo_url: b.image_url || '', description: ''
+  }))
 }

@@ -36,8 +36,9 @@ class BrandRepository {
 
     return (response as List).map((e) => Brand.fromJson(e)).toList();
   }
-  Future<void> create(Map<String, dynamic> data) async {
-    await _client.from('brands').insert(data);
+  Future<Brand> create(Map<String, dynamic> data) async {
+    final response = await _client.from('brands').insert(data).select().single();
+    return Brand.fromJson(response);
   }
 
   Future<void> update(String id, Map<String, dynamic> data) async {
@@ -47,5 +48,13 @@ class BrandRepository {
 
   Future<void> delete(String id) async {
     await _client.from('brands').update({'is_active': false}).eq('id', id);
+  }
+  Future<Map<String, String>> getAllBrandsMap() async {
+    final response = await _client.from('brands').select('id, name').eq('is_active', true);
+    // Return Map: Name (lowercase) -> ID
+    return { 
+      for (var item in response as List) 
+        (item['name'] as String).trim().toLowerCase() : item['id'] as String 
+    };
   }
 }

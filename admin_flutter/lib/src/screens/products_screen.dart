@@ -6,15 +6,18 @@ import '../providers/user_provider.dart';
 import '../theme/theme_provider.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
-import 'product_detail_screen.dart';
+import 'product_detail_screen.dart'; // Original drawer-based editor
 import '../widgets/widgets.dart';
 import '../widgets/bulk_price_update_dialog.dart';
 import '../widgets/bulk_category_update_dialog.dart';
 import '../widgets/bulk_stock_status_dialog.dart';
 import '../widgets/bulk_duplicate_dialog.dart';
+import '../widgets/universal_import_dialog.dart';
 
+import '../services/excel_service.dart';
 import '../widgets/bulk_add_variants_dialog.dart';
 import '../services/services.dart';
+import '../services/image_upload_service.dart';
 import '../widgets/data_grid.dart';
 import '../widgets/modern_card.dart';
 
@@ -29,11 +32,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
   final _productRepo = ProductRepository();
   final _categoryRepo = CategoryRepository();
   final _brandRepo = BrandRepository();
+  final _excelService = ExcelService();
   
   List<Product> _products = [];
   List<Category> _categories = [];
   List<Brand> _brands = [];
-  bool _isLoading = true;
+  bool _isLoading = false; // Fixed deadlock: Must start false so _loadProducts can run
   bool _isLoadingMore = false;
   bool _hasMore = true;
   int _currentPage = 1;
@@ -56,6 +60,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
   
   // Bulk Selection State
   final Set<String> _selectedIds = {};
+  
+  // Trash Mode State
+  bool _isTrashMode = false;
 
   @override
   void initState() {
@@ -214,6 +221,128 @@ class _ProductsScreenState extends State<ProductsScreen> {
     );
   }
 
+  Future<void> _performBulkDelete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${_selectedIds.length} Ürünü Sil'),
+        content: const Text('Seçili ürünleri silmek istediğinize emin misiniz? Bu işlem geri alınamaz.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('İptal')),
+          TextButton(
+             onPressed: () => Navigator.pop(context, true), 
+             style: TextButton.styleFrom(foregroundColor: Colors.red),
+             child: const Text('SİL'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      // Show Progress Dialog
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const AlertDialog(
+           title: Text('İşlem Yapılıyor...'),
+           content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                 LinearProgressIndicator(),
+                 SizedBox(height: 16),
+                 Text('Lütfen bekleyin, ürünler siliniyor...'),
+              ],
+           ),
+        ),
+      );
+
+      try {
+         if (_isTrashMode) {
+            await _performBulkForceDeleteLogic();
+         } else {
+            await _productRepo.bulkDelete(_selectedIds.toList(), onProgress: (p) {
+               // Future improvement: Update progress bar value
+            });
+            if (mounted) {
+               Navigator.of(context).pop(); // Close Progress Dialog
+               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ürünler çöp kutusuna taşındı 🗑️'), backgroundColor: Colors.orange));
+            }
+         }
+         
+         if (mounted) {
+            setState(() => _selectedIds.clear());
+            _loadProducts();
+         }
+       } catch (e) {
+         if (mounted) {
+            Navigator.of(context).pop(); // Close Progress Dialog on error
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red));
+         }
+       }
+    }
+  }
+
+  Future<void> _performBulkForceDeleteLogic() async {
+      await _productRepo.bulkForceDelete(_selectedIds.toList(), onProgress: (p) {
+        // Update progress if using ValueNotifier
+      });
+      if (mounted) {
+          Navigator.of(context).pop(); // Close Dialog
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ürünler KALICI olarak silindi 💥'), backgroundColor: Colors.red));
+      }
+  }
+
+  Future<void> _performBulkRestore() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${_selectedIds.length} Ürünü Geri Al'),
+        content: const Text('Bu ürünler tekrar aktif listeye eklenecek. İsim çakışması varsa otomatik yeniden adlandırılacak.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('İptal')),
+          ElevatedButton(
+             onPressed: () => Navigator.pop(context, true), 
+             child: const Text('Geri Al'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const AlertDialog(
+           title: Text('Geri Yükleniyor...'),
+           content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                 LinearProgressIndicator(),
+                 SizedBox(height: 16),
+                 Text('Lütfen bekleyin...'),
+              ],
+           ),
+        ),
+      );
+
+       try {
+         await _productRepo.bulkRestore(_selectedIds.toList(), onProgress: (p) {});
+         
+         if (mounted) {
+            Navigator.of(context).pop(); // Close Dialog
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${_selectedIds.length} ürün geri alındı ♻️'), backgroundColor: Colors.green));
+            setState(() => _selectedIds.clear());
+            _loadProducts();
+         }
+       } catch (e) {
+         if (mounted) {
+            Navigator.of(context).pop();
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red));
+         }
+       }
+    }
+  }
+
   Future<void> _selectAllFiltered() async {
     setState(() => _isLoading = true);
     try {
@@ -235,63 +364,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
     }
   }
   
-  final _excelService = ExcelService();
+
   
-  Future<void> _exportProducts() async {
-    try {
-      List<Product> productsToExport;
-      if (_selectedIds.isNotEmpty) {
-         productsToExport = _products.where((p) => _selectedIds.contains(p.id)).toList();
-      } else {
-        setState(() => _isLoading = true);
-        final storeId = Provider.of<UserProvider>(context, listen: false).assignedStoreId;
-        productsToExport = await _productRepo.getProducts(limit: 1000, storeId: storeId); 
-        setState(() => _isLoading = false);
-      }
-      
-      await _excelService.exportProducts(productsToExport);
-      
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-           SnackBar(content: Text('${productsToExport.length} ürün Excel olarak indirildi'), backgroundColor: Colors.green),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-           SnackBar(content: Text('Export Hatası: $e'), backgroundColor: Colors.red),
-        );
-      }
-    }
-  }
 
-  Future<void> _importProducts() async {
-    try {
-      final data = await _excelService.importProducts();
-      if (data.isEmpty) return; // Cancelled
-
-      setState(() => _isLoading = true);
-      
-      await _productRepo.bulkUpsert(data);
-      
-      await _loadProducts(); // Reload to show changes
-      
-      if (mounted) {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-           SnackBar(content: Text('${data.length} ürün başarıyla yüklendi/güncellendi.'), backgroundColor: Colors.green),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-           SnackBar(content: Text('Import Hatası: $e'), backgroundColor: Colors.red),
-        );
-      }
-    }
-  }
 
   Future<void> _loadMetadata() async {
     try {
@@ -315,79 +390,87 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   Future<void> _loadProducts({bool loadMore = false}) async {
-    if (loadMore) {
-      setState(() => _isLoadingMore = true);
-    } else {
-      setState(() {
-        _isLoading = true;
-        _currentPage = 1;
-        _hasMore = true;
-      });
-      final currentStoreId = Provider.of<UserProvider>(context, listen: false).assignedStoreId;
-    }
-    
+    if (loadMore && !_hasMore) return;
+    if (_isLoading || (_isLoadingMore && loadMore)) return;
+
     try {
-      final products = await _productRepo.getProducts(
-        page: loadMore ? _currentPage + 1 : 1,
-        limit: _pageSize,
-        search: _searchQuery.isNotEmpty ? _searchQuery : null,
-        stockStatus: _selectedStockStatus,
-        categoryId: _filterCategoryId,
-        brandId: _filterBrandId,
-        storeId: Provider.of<UserProvider>(context, listen: false).assignedStoreId,
-      );
+      if (loadMore) {
+        setState(() => _isLoadingMore = true);
+      } else {
+        setState(() {
+          _isLoading = true;
+          _currentPage = 1;
+          _hasMore = true;
+          // Trash mode doesn't support pagination yet in this implementation
+          if (_isTrashMode) _hasMore = false; 
+        });
+      }
       
-      setState(() {
-        if (loadMore) {
-          _products.addAll(products);
-          _currentPage++;
-        } else {
-          _products = products;
-        }
-        _hasMore = products.length >= _pageSize;
-        _isLoading = false;
-        _isLoadingMore = false;
-      });
-    } catch (e) {
-      setState(() {
-        _isLoading = false;
-        _isLoadingMore = false;
-      });
+      final storeId = Provider.of<UserProvider>(context, listen: false).assignedStoreId;
+      
+      List<Product> fetchedProducts;
+      
+      if (_isTrashMode) {
+        fetchedProducts = await _productRepo.getDeletedProducts(storeId: storeId);
+      } else {
+        fetchedProducts = await _productRepo.getProducts(
+          page: loadMore ? _currentPage + 1 : 1,
+          limit: _pageSize,
+          search: _searchQuery.isNotEmpty ? _searchQuery : null,
+          stockStatus: _selectedStockStatus,
+          categoryId: _filterCategoryId,
+          brandId: _filterBrandId,
+          storeId: storeId,
+          orderBy: 'created_at',
+          ascending: false,
+        );
+      }
+      
       if (mounted) {
+        setState(() {
+          if (loadMore) {
+            _products.addAll(fetchedProducts);
+            if (fetchedProducts.isNotEmpty) _currentPage++;
+          } else {
+            _products = fetchedProducts;
+          }
+          
+          if (!_isTrashMode) {
+             _hasMore = fetchedProducts.length >= _pageSize;
+          }
+          
+          _isLoading = false;
+          _isLoadingMore = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _isLoadingMore = false;
+        });
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: ${e.toString()}')),
+          SnackBar(content: Text('Hata: $e')),
         );
       }
     }
   }
 
-  void _openProductDetail([Product? product]) {
-    setState(() {
-      _selectedProduct = product;
-      _isCreating = product == null;
-    });
-  }
-
-  void _closeDetail({bool refresh = false}) {
-    setState(() {
-      _selectedProduct = null;
-      _isCreating = false;
-    });
-    if (refresh) {
-      _loadProducts();
-    }
+  Future<void> _openProductDetail([Product? product]) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProductDetailScreen(
+          product: product,
+          onBack: () => Navigator.pop(context),
+        ),
+      ),
+    );
+    _loadProducts(); // Refresh list on return
   }
 
   @override
   Widget build(BuildContext context) {
-    // SPA Switching
-    if (_isCreating || _selectedProduct != null) {
-      return ProductDetailScreen(
-        product: _selectedProduct,
-        onBack: () => _closeDetail(refresh: true),
-      );
-    }
-
     final isDesktop = MediaQuery.of(context).size.width >= 1000;
 
     return Scaffold(
@@ -420,7 +503,51 @@ class _ProductsScreenState extends State<ProductsScreen> {
                               onPressed: () => setState(() => _isCreating = true),
                               icon: const Icon(LucideIcons.plus, size: 18),
                               label: const Text('Yeni Ürün'),
-                              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                               style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                            ),
+                            const SizedBox(width: 8),
+                            PopupMenuButton<String>(
+                              tooltip: 'Excel & SKU İşlemleri',
+                              icon: Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: Colors.grey.shade300),
+                                ),
+                                child: const Icon(LucideIcons.fileSpreadsheet, size: 20, color: Colors.green),
+                              ),
+                              onSelected: (value) async {
+                                if (value == 'template') await _handleDownloadTemplate();
+                                if (value == 'import') await _handleImport();
+                                if (value == 'regenerate_sku') await _handleRegenerateSkus();
+                                if (value == 'migrate_images') await _handleMigrateImages();
+                                if (value == 'import_json') await _handleImportJson();
+                              },
+                              itemBuilder: (context) => [
+                                const PopupMenuItem(
+                                  value: 'template',
+                                  child: Row(children: [Icon(LucideIcons.download, size: 16, color: Colors.blue), SizedBox(width: 8), Text('Şablon İndir')]),
+                                ),
+                                const PopupMenuItem(
+                                  value: 'import',
+                                  child: Row(children: [Icon(LucideIcons.upload, size: 16, color: Colors.orange), SizedBox(width: 8), Text('Excel İle Yükle')]),
+                                ),
+                                const PopupMenuDivider(),
+                                const PopupMenuItem(
+                                  value: 'regenerate_sku',
+                                  child: Row(children: [Icon(LucideIcons.hash, size: 16, color: Colors.purple), SizedBox(width: 8), Text('Tüm SKU\'ları Yenile')]),
+                                ),
+                                const PopupMenuItem(
+                                  value: 'migrate_images',
+                                  child: Row(children: [Icon(LucideIcons.cloud, size: 16, color: Colors.teal), SizedBox(width: 8), Text('Görselleri R2\'ye Taşı')]),
+                                ),
+                                const PopupMenuDivider(),
+                                const PopupMenuItem(
+                                  value: 'import_json',
+                                  child: Row(children: [Icon(LucideIcons.fileJson, size: 16, color: Colors.amber), SizedBox(width: 8), Text('JSON ile İçe Aktar')]),
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -463,19 +590,28 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: AppColors.primary.withOpacity(0.2)),
               ),
-              child: isDesktop 
+                child: isDesktop 
                   ? Row(
                       children: [
                         Text('${_selectedIds.length} ürün seçildi', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
                         const Spacer(),
-                        _buildBulkActionButton(LucideIcons.trash2, 'Sil', AppColors.rose, _performBulkDelete),
-                        const SizedBox(width: 8),
-                        _buildBulkActionButton(LucideIcons.power, 'Durum', Colors.blueGrey, _performBulkStatusUpdate),
-                        const SizedBox(width: 8),
-                        _buildBulkActionButton(LucideIcons.tag, 'Fiyat', AppColors.primary, _performBulkPriceUpdate),
-                        const SizedBox(width: 8),
-                        _buildBulkActionButton(LucideIcons.folderInput, 'Kategori', Colors.orange, _performBulkCategoryUpdate),
-                        const SizedBox(width: 8),
+                        if (_isTrashMode) ...[
+                          _buildBulkActionButton(LucideIcons.rotateCcw, 'Geri Al', Colors.green, _performBulkRestore),
+                          const SizedBox(width: 8),
+                          _buildBulkActionButton(LucideIcons.trash2, 'Kalıcı Sil', Colors.red, _performBulkDelete),
+                        ] else ...[
+                          _buildBulkActionButton(LucideIcons.trash2, 'Sil', AppColors.rose, _performBulkDelete),
+                          const SizedBox(width: 8),
+                          _buildBulkActionButton(LucideIcons.power, 'Durum', Colors.blueGrey, _performBulkStatusUpdate),
+                          const SizedBox(width: 8),
+                          _buildBulkActionButton(LucideIcons.tag, 'Fiyat', AppColors.primary, _performBulkPriceUpdate),
+                          const SizedBox(width: 8),
+                          _buildBulkActionButton(LucideIcons.folderInput, 'Kategori', Colors.orange, _performBulkCategoryUpdate),
+                          const SizedBox(width: 8),
+                          _buildBulkActionButton(LucideIcons.packageCheck, 'Stok Durumu', Colors.teal, _performBulkStockStatusUpdate),
+                          const SizedBox(width: 8),
+                          _buildBulkActionButton(LucideIcons.copy, 'Çoğalt', Colors.purple, _performBulkDuplicate),
+                        ],
                          _buildBulkActionButton(LucideIcons.box, 'Stok', Colors.teal, _performBulkStockStatusUpdate),
                         const SizedBox(width: 8),
                          _buildBulkActionButton(LucideIcons.copy, 'Çoğalt', Colors.indigo, _performBulkDuplicate),
@@ -532,7 +668,32 @@ class _ProductsScreenState extends State<ProductsScreen> {
                       const SizedBox(width: 16),
                       Expanded(flex: 1, child: SizedBox(height: 48, child: _buildBrandDropdown())),
                       const SizedBox(width: 16),
+                      const SizedBox(width: 16),
                       Expanded(flex: 1, child: SizedBox(height: 48, child: _buildStockDropdown())),
+                      const SizedBox(width: 16),
+                      // Trash Toggle
+                      SizedBox(
+                        height: 48,
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            setState(() {
+                              _isTrashMode = !_isTrashMode;
+                              _currentPage = 1;
+                              _products.clear();
+                              _selectedIds.clear();
+                            });
+                            _loadProducts();
+                          },
+                          icon: Icon(_isTrashMode ? LucideIcons.arrowLeft : LucideIcons.trash2, 
+                                     color: _isTrashMode ? AppColors.primary : Colors.red),
+                          label: Text(_isTrashMode ? 'Listeye Dön' : 'Çöp Kutusu', 
+                                      style: TextStyle(color: _isTrashMode ? AppColors.primary : Colors.red)),
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(color: _isTrashMode ? AppColors.primary : Colors.red.shade200),
+                            backgroundColor: _isTrashMode ? AppColors.primary.withOpacity(0.05) : Colors.red.withOpacity(0.05),
+                          ),
+                        ),
+                      ),
                       const SizedBox(width: 16),
                       SizedBox(width: 100, height: 48, child: _buildPageSizeDropdown()),
                     ],
@@ -557,6 +718,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
           const SizedBox(height: 16),
 
           // Content
+          // Content
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
@@ -565,9 +727,47 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(LucideIcons.package, size: 64, color: AppColors.slate300),
-                            const SizedBox(height: 16),
-                            const Text('Ürün bulunamadı', style: TextStyle(color: AppColors.slate500)),
+                            Icon(_isTrashMode ? LucideIcons.trash2 : LucideIcons.package, 
+                                 size: 80, color: AppColors.slate300),
+                            const SizedBox(height: 24),
+                            Text(
+                              _isTrashMode ? 'Çöp Kutusu Boş' : 'Henüz Ürün Yok',
+                              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.slate600),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              _isTrashMode 
+                                  ? 'Silinen ürünler burada görünecek' 
+                                  : 'Yeni ürün ekleyerek başlayın',
+                              style: const TextStyle(color: AppColors.slate500),
+                            ),
+                            if (!_isTrashMode) ...[
+                              const SizedBox(height: 24),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  ElevatedButton.icon(
+                                    onPressed: () => _openProductDetail(),
+                                    icon: const Icon(LucideIcons.plus),
+                                    label: const Text('Yeni Ürün Ekle'),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppColors.primary,
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  OutlinedButton.icon(
+                                    onPressed: () async {
+                                      // Trigger Excel import
+                                      await _handleImport();
+                                    },
+                                    icon: const Icon(LucideIcons.fileSpreadsheet, color: Colors.green),
+                                    label: const Text('Excel ile İçe Aktar'),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
                       )
@@ -593,37 +793,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
     );
   }
 
-  Future<void> _performBulkDelete() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('${_selectedIds.length} Ürünü Sil'),
-        content: const Text('Seçili ürünleri silmek istediğinize emin misiniz? Bu işlem geri alınamaz.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('İptal')),
-          TextButton(
-             onPressed: () => Navigator.pop(context, true), 
-             style: TextButton.styleFrom(foregroundColor: Colors.red),
-             child: const Text('SİL'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      try {
-        await _productRepo.bulkDelete(_selectedIds.toList());
-        
-        if (mounted) {
-           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ürünler silindi'), backgroundColor: Colors.green));
-           setState(() => _selectedIds.clear());
-           _loadProducts();
-        }
-      } catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red));
-      }
-    }
-  }
 
   
   Widget _buildBulkActionButton(IconData icon, String label, Color color, VoidCallback onPressed) {
@@ -859,16 +1028,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       ),
       const SizedBox(width: 12),
       
-      IconButton(
-        onPressed: _importProducts,
-        icon: const Icon(LucideIcons.upload),
-        tooltip: 'Excel Yükle (Import)',
-      ),
-      IconButton(
-        onPressed: _exportProducts,
-        icon: const Icon(LucideIcons.download),
-        tooltip: 'Excel İndir',
-      ),
+
       IconButton(
         icon: const Icon(LucideIcons.refreshCw),
         onPressed: () => _loadProducts(),
@@ -983,6 +1143,342 @@ class _ProductsScreenState extends State<ProductsScreen> {
   String _formatCurrency(double value) {
     return '₺${value.toStringAsFixed(2)}';
   }
+
+  Future<void> _handleDownloadTemplate() async {
+    // Show dialog to choose format
+    await showDialog(
+      context: context, 
+      builder: (context) => AlertDialog(
+        title: const Text('Şablon Formatı Seçin'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(LucideIcons.fileSpreadsheet, color: Colors.green),
+              title: const Text('CSV Şablonu (Önerilen)'),
+              subtitle: const Text('WooCommerce/Genel uyumlu'),
+              onTap: () {
+                Navigator.pop(context);
+                try {
+                  _excelService.downloadTemplateCsv();
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('CSV Şablonu indirildi 📥'), backgroundColor: Colors.green));
+                } catch (e) {
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red));
+                }
+              },
+            ),
+            ListTile(
+              leading: const Icon(LucideIcons.sheet, color: Colors.green),
+              title: const Text('Excel Şablonu'),
+              subtitle: const Text('Klasik Excel formatı'),
+              onTap: () {
+                Navigator.pop(context);
+                try {
+                  _excelService.downloadTemplate();
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Excel Şablonu indirildi 📥'), backgroundColor: Colors.green));
+                } catch (e) {
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red));
+                }
+              },
+            ),
+          ],
+        ),
+      )
+    );
+  }
+
+  Future<void> _handleImport() async {
+    final storeId = Provider.of<UserProvider>(context, listen: false).assignedStoreId;
+    if (storeId == null) {
+       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Hata: Mağaza bilgisi bulunamadı'), backgroundColor: Colors.red));
+       return;
+    }
+
+    // Let user pick file type
+    await showDialog(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('İçe Aktarma Yöntemi'),
+        children: [
+          // 1. Wizard (BEST)
+          SimpleDialogOption(
+            onPressed: () async {
+              Navigator.pop(context);
+              final result = await showDialog<bool>(
+                context: context,
+                barrierDismissible: false,
+                builder: (context) => UniversalImportDialog(
+                  storeId: storeId, 
+                  excelService: _excelService
+                ),
+              );
+              
+              if (result == true) {
+                 _loadProducts();
+                 if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('İçe aktarma tamamlandı 🚀'), backgroundColor: Colors.green));
+              }
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+              decoration: BoxDecoration(color: Colors.purple.shade50, borderRadius: BorderRadius.circular(8)),
+              child: const Row(children: [
+                Icon(LucideIcons.wand2, color: Colors.purple), 
+                SizedBox(width: 12), 
+                Expanded(child: Text('Evrensel Sihirbaz (WooCommerce, Shopify...)', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.purple)))
+              ]),
+            ), 
+          ),
+          const Divider(),
+          // 2. CSV (Fast)
+          SimpleDialogOption(
+            onPressed: () async {
+              Navigator.pop(context);
+              setState(() => _isLoading = true);
+              try {
+                final count = await _excelService.importFromCsv(storeId);
+                _showImportResult(count);
+              } catch (e) {
+                _showImportError(e);
+              }
+            },
+            child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8), 
+              child: Row(children: [Icon(LucideIcons.fileText, color: Colors.blue), SizedBox(width: 12), Text('Hızlı CSV (Formatımızda)')]),
+            ), 
+          ),
+          // 3. Excel (Fast)
+          SimpleDialogOption(
+            onPressed: () async {
+                Navigator.pop(context);
+                setState(() => _isLoading = true);
+                try {
+                  final count = await _excelService.importProducts(storeId: storeId);
+                  _showImportResult(count);
+                } catch (e) {
+                  _showImportError(e);
+                }
+            },
+            child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Row(children: [Icon(LucideIcons.sheet, color: Colors.green), SizedBox(width: 12), Text('Hızlı Excel (Formatımızda)')]),
+            ),
+          ),
+        ],
+      )
+    );
+  }
+  
+  void _showImportResult(int count) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        if (count > 0) {
+           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$count ürün başarıyla yüklendi 🎉'), backgroundColor: Colors.green));
+           _loadProducts();
+        } else {
+           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Dosya seçilmedi veya veri bulunamadı.'), backgroundColor: Colors.orange));
+        }
+      }
+  }
+  
+  void _showImportError(Object e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('İçe aktarma hatası: $e'), backgroundColor: Colors.red));
+      }
+  }
+
+  Future<void> _handleRegenerateSkus() async {
+    // Show confirmation dialog
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(LucideIcons.alertTriangle, color: Colors.orange),
+            SizedBox(width: 12),
+            Text('Tüm SKU\'ları Yenile'),
+          ],
+        ),
+        content: const Text(
+          'Bu işlem TÜM ürünlerin ve varyasyonların SKU kodlarını yeniden oluşturacak.\n\n'
+          'Format: KATEGORİ-XXXX (örn: TSH-A5B2)\n'
+          'Varyasyon: ANA_SKU-RENK-BEDEN (örn: TSH-A5B2-KR-M)\n\n'
+          'Bu işlem geri alınamaz. Devam etmek istiyor musunuz?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('İptal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.purple),
+            child: const Text('Evet, Yenile', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      final storeId = Provider.of<UserProvider>(context, listen: false).assignedStoreId;
+      if (storeId == null) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Hata: Mağaza bilgisi bulunamadı'), backgroundColor: Colors.red));
+        return;
+      }
+
+      setState(() => _isLoading = true);
+
+      final count = await _productRepo.regenerateAllSkus(storeId);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$count ürünün SKU kodu yenilendi ✨'), backgroundColor: Colors.purple),
+        );
+        _loadProducts(); // Refresh to show new SKUs
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('SKU yenileme hatası: $e'), backgroundColor: Colors.red));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _handleImportJson() async {
+    try {
+      setState(() => _isLoading = true);
+      
+      final storeId = Provider.of<UserProvider>(context, listen: false).assignedStoreId;
+      if (storeId == null) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Hata: Mağaza bilgisi bulunamadı'), backgroundColor: Colors.red));
+        return;
+      }
+
+      final count = await _excelService.importFromJson(storeId);
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('$count ürün başarıyla içe aktarıldı! 🎉'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        _loadProducts();
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('JSON İçe Aktarma Hatası: $e'), backgroundColor: Colors.red));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _handleMigrateImages() async {
+    // Show confirmation dialog
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(LucideIcons.cloud, color: Colors.teal),
+            SizedBox(width: 12),
+            Text('Görselleri R2\'ye Taşı'),
+          ],
+        ),
+        content: const Text(
+          'Bu işlem harici URL\'lerdeki tüm ürün görsellerini Cloudflare R2\'ye yükleyecek.\n\n'
+          '• Zaten R2\'de olan görseller atlanır\n'
+          '• Her görsel için indirme + yükleme yapılır\n'
+          '• İşlem birkaç dakika sürebilir\n\n'
+          'Devam etmek istiyor musunuz?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('İptal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.teal),
+            child: const Text('Başlat', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      final storeId = Provider.of<UserProvider>(context, listen: false).assignedStoreId;
+      if (storeId == null) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Hata: Mağaza bilgisi bulunamadı'), backgroundColor: Colors.red));
+        return;
+      }
+
+      // Show progress dialog
+      String currentProduct = '';
+      int current = 0;
+      int total = 0;
+
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => StatefulBuilder(
+          builder: (context, setDialogState) {
+            // Store callback for updates
+            _migrationProgressCallback = (c, t, name) {
+              setDialogState(() {
+                current = c;
+                total = t;
+                currentProduct = name;
+              });
+            };
+
+            return AlertDialog(
+              title: const Text('Görseller Taşınıyor...'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 16),
+                  Text('$current / $total'),
+                  const SizedBox(height: 8),
+                  Text(currentProduct, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+
+      // Create upload service
+      final uploadService = ImageUploadService(apiBaseUrl: '');
+
+      final result = await _excelService.migrateImagesToR2(
+        storeId: storeId,
+        uploadService: uploadService,
+        onProgress: _migrationProgressCallback,
+      );
+
+      // Close progress dialog
+      if (mounted) Navigator.of(context).pop();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${result['success']} görsel taşındı, ${result['failed']} hata ☁️'),
+            backgroundColor: result['failed'] == 0 ? Colors.teal : Colors.orange,
+          ),
+        );
+        _loadProducts();
+      }
+    } catch (e) {
+      if (mounted) Navigator.of(context).pop(); // Close progress dialog
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Görsel taşıma hatası: $e'), backgroundColor: Colors.red));
+    }
+  }
+
+  void Function(int, int, String)? _migrationProgressCallback;
 
 }
 
@@ -1287,4 +1783,6 @@ class _ProductListItemState extends State<ProductListItem> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
     );
   }
+
+
 }

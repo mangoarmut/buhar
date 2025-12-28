@@ -3,6 +3,7 @@ import '../models/category.dart';
 
 class CategoryRepository {
   final SupabaseClient _client = Supabase.instance.client;
+  SupabaseClient get client => _client;
 
   Future<List<Category>> getCategories({
     String? searchQuery,
@@ -37,5 +38,13 @@ class CategoryRepository {
 
   Future<void> delete(String id) async {
     await _client.from('categories').update({'is_active': false}).eq('id', id);
+  }
+  Future<Map<String, String>> getAllCategoriesMap() async {
+    final response = await _client.from('categories').select('id, name').eq('is_active', true);
+    // Return Map: Name (lowercase) -> ID
+    return { 
+      for (var item in response as List) 
+        (item['name'] as String).trim().toLowerCase() : item['id'] as String 
+    };
   }
 }

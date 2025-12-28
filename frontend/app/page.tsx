@@ -6,7 +6,7 @@ import { FeaturedProducts } from "@/components/featured-products"
 import { RecentlyViewed } from "@/components/recently-viewed"
 import { CompareBar } from "@/components/compare-bar"
 import { HomePageClient } from "@/components/home-page-client"
-import { fetchFeaturedProducts, fetchCategories, fetchProductsByCategory } from "@/lib/api"
+import { fetchFeaturedProducts, fetchCategories, fetchProductsByCategory, fetchProducts } from "@/lib/api"
 
 import { headers } from "next/headers"
 import { createClient } from "@/lib/supabase/server"
@@ -38,15 +38,65 @@ export default async function HomePage() {
     const categoryConfig = homepageConfig.category_section || {}
     const categoryLimit = categoryConfig.limit || 8
 
-    // Fetch data from DB
-    const [featuredProducts, podProducts, liquidProducts, categories] = await Promise.all([
-      fetchFeaturedProducts(8).catch(e => { console.error('Featured Error:', e); return [] }),
-      fetchProductsByCategory('pod-sistemler', { limit: 4 }).catch(e => { console.error('Pod Error:', e); return [] }),
-      fetchProductsByCategory('likitler', { limit: 4 }).catch(e => { console.error('Liquid Error:', e); return [] }),
-      fetchCategories({ hide_empty: true, per_page: categoryLimit }).catch(e => { console.error('Cat Error:', e); return [] }),
-    ])
+    // Parse Sections from Admin Config
+    const sectionsConfig = (homepageConfig.sections || []) as any[]
 
-    // Apply category limit (in case DB returns more)
+    // Dynamic Data Fetching
+    const sectionsData: any[] = []
+
+    // If no sections defined, fallback to legacy hardcoded fetch (to avoid empty page on first switch)
+    if (sectionsConfig.length === 0) {
+      // Legacy Fallback
+      const [featured, pod, liquid] = await Promise.all([
+        fetchFeaturedProducts(8).catch(() => []),
+        fetchProductsByCategory('pod-sistemler', { limit: 4 }).catch(() => []),
+        fetchProductsByCategory('likitler', { limit: 4 }).catch(() => [])
+      ])
+
+      if (featured.length > 0) sectionsData.push({ id: 'featured', title: 'Öne Çıkan Ürünler', products: featured, viewAllLink: '/urunler' })
+      if (pod.length > 0) sectionsData.push({ id: 'pod', title: 'Pod Sistemler', products: pod, viewAllLink: '/urunler?kategori=pod-sistemler' })
+      if (liquid.length > 0) sectionsData.push({ id: 'liquid', title: 'Premium Likitler', products: liquid, viewAllLink: '/urunler?kategori=likitler' })
+    } else {
+      // Dynamic Fetch
+      const promises = sectionsConfig.map(async (section, index) => {
+        try {
+          let products: any[] = []
+          let link = '/urunler'
+
+          if (section.type === 'featured') {
+            products = await fetchFeaturedProducts(8)
+          } else if (section.type === 'category' && section.data) {
+            products = await fetchProductsByCategory(section.data, { limit: 8 })
+            link = `/urunler?kategori=${section.data}`
+          } else if (section.type === 'newest') {
+            const { data } = await fetchProducts({ sort: 'newest', limit: 8 })
+            products = data
+            link = '/urunler?sirala=yeni'
+          } else if (section.type === 'bestseller') {
+            const { data } = await fetchProducts({ bestSeller: true, limit: 8 })
+            products = data
+            link = '/urunler?sirala=cok-satan'
+          }
+
+          return {
+            id: section.id || `section-${index}`,
+            title: section.title,
+            subtitle: section.subtitle, // admin hasn't implemented subtitle editor yet, but prepared
+            products,
+            viewAllLink: link
+          }
+        } catch (e) {
+          console.error(`Error fetching section ${section.title}:`, e)
+          return null
+        }
+      })
+
+      const results = await Promise.all(promises)
+      sectionsData.push(...results.filter(s => s && s.products.length > 0))
+    }
+
+    // Fetch Categories (kept separate as it's a different component)
+    const categories = await fetchCategories({ hide_empty: true, per_page: categoryLimit }).catch(e => { console.error('Cat Error:', e); return [] })
     const limitedCategories = categories.slice(0, categoryLimit)
 
     return (
@@ -61,11 +111,8 @@ export default async function HomePage() {
             categories={limitedCategories}
           />
 
-
           <HomePageClient
-            featuredProducts={featuredProducts}
-            podProducts={podProducts}
-            liquidProducts={liquidProducts}
+            sections={sectionsData}
           />
           <RecentlyViewed />
         </main>

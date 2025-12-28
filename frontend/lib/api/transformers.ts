@@ -26,12 +26,20 @@ export function transformProduct(dbProduct: DbProduct): Product {
         originalPrice: dbProduct.compare_price || undefined,
         category: dbProduct.category?.slug || "uncategorized",
         image: dbProduct.image_url || "/placeholder.jpg",
-        brand: undefined, // Supabase'de brand field yok, boş bırakıyoruz
+        brand: dbProduct.brand ? {
+            name: dbProduct.brand.name || '',
+            slug: dbProduct.brand.slug || ''
+        } : undefined,
         inStock: (dbProduct.stock_quantity || 0) > 0,
-        rating: 0, // Review sistemi sonra eklenebilir
+        rating: 0,
         reviewCount: 0,
         isNew: isNewProduct(dbProduct.created_at),
         isBestSeller: dbProduct.is_featured,
+        specifications: dbProduct.product_attributes?.map((pa: any) => ({
+            name: pa.attribute_values?.attributes?.name,
+            value: pa.attribute_values?.value,
+            code: pa.attribute_values?.attributes?.code
+        })).filter((s: any) => s.name && s.value) || [],
         variants: dbProduct.variants?.map(v => ({
             id: v.id,
             name: v.name,

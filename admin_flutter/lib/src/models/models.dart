@@ -10,6 +10,7 @@ export 'brand.dart';
 export 'category.dart';
 export 'payment_method.dart';
 export 'store_settings.dart';
+export 'store.dart';
 export 'shipping_company.dart';
 export 'coupon.dart';
 export 'product_attribute.dart';

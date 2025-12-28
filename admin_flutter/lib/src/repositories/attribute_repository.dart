@@ -24,6 +24,11 @@ class AttributeRepository {
         .single();
     return ProductAttribute.fromJson(res);
   }
+  
+  /// Update Attribute
+  Future<void> updateAttribute(String id, String name, String code) async {
+    await _client.from('attributes').update({'name': name, 'code': code}).eq('id', id);
+  }
 
   /// Create a new Value for an Attribute (e.g. "70/30" for "vg_pg")
   Future<AttributeValue> createAttributeValue(String attributeId, String value, {String? colorHex}) async {

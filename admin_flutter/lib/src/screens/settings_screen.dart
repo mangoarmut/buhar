@@ -7,6 +7,8 @@ import '../repositories/repositories.dart';
 import '../models/models.dart';
 import '../models/store.dart';
 import '../widgets/markdown_editor.dart';
+import '../widgets/common_image_picker.dart'; // NEW
+import '../services/image_upload_service.dart'; // NEW
 import 'package:supabase_flutter/supabase_flutter.dart'; // Direct DB access for FAQs
 
 class SettingsScreen extends StatefulWidget {
@@ -18,6 +20,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   final _settingsRepo = StoreSettingsRepository();
+  final _imageUploadService = ImageUploadService(apiBaseUrl: 'https://hlwlikit.com'); // Fix: Add required param
   bool _isLoading = true;
   Store? _store;
 
@@ -131,6 +134,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
     }); 
     _loadSettings();
+    _loadCategories();
   }
   
   IconData _getIcon(String name) {
@@ -143,6 +147,141 @@ class _SettingsScreenState extends State<SettingsScreen> {
       case 'gift': return LucideIcons.gift;
       default: return LucideIcons.star;
     }
+  }
+
+  // ============== HOMEPAGE SECTIONS EDITOR (NEW) =================
+  final _categoryRepo = CategoryRepository();
+  List<Category> _availableCategories = [];
+  List<Map<String, dynamic>> _homepageSections = [];
+
+  Future<void> _loadCategories() async {
+     try {
+       final cats = await _categoryRepo.getCategories(pageSize: 100);
+       if (mounted) setState(() => _availableCategories = cats);
+     } catch (e) {
+       print('Error loading categories: $e');
+     }
+  }
+
+  void _addHomepageSection() {
+    String type = 'featured';
+    final titleController = TextEditingController(text: 'Başlık');
+    String? selectedCategoryId;
+    
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setStateDialog) => AlertDialog(
+          title: const Text('Yeni Bölüm Ekle'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+               DropdownButtonFormField<String>(
+                 value: type,
+                 decoration: const InputDecoration(labelText: 'Bölüm Tipi'),
+                 items: const [
+                   DropdownMenuItem(value: 'featured', child: Text('Öne Çıkan Ürünler')),
+                   DropdownMenuItem(value: 'newest', child: Text('Yeni Gelenler')),
+                   DropdownMenuItem(value: 'bestseller', child: Text('En Çok Satanlar')),
+                   DropdownMenuItem(value: 'category', child: Text('Kategori Bazlı')),
+                 ],
+                 onChanged: (val) => setStateDialog(() => type = val!),
+               ),
+               const SizedBox(height: 16),
+               TextField(
+                 controller: titleController,
+                 decoration: const InputDecoration(labelText: 'Bölüm Başlığı'),
+               ),
+               if (type == 'category') ...[
+                 const SizedBox(height: 16),
+                 DropdownButtonFormField<String>(
+                   value: selectedCategoryId,
+                   decoration: const InputDecoration(labelText: 'Kategori Seçin'),
+                   items: _availableCategories.map((c) => DropdownMenuItem(
+                     value: c.slug, // Use slug for frontend linking
+                     child: Text(c.name),
+                   )).toList(),
+                   onChanged: (val) => setStateDialog(() => selectedCategoryId = val),
+                 ),
+               ]
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('İptal'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                setState(() {
+                  _homepageSections.add({
+                    'id': DateTime.now().millisecondsSinceEpoch.toString(), // Unique ID
+                    'type': type,
+                    'title': titleController.text,
+                    'data': type == 'category' ? selectedCategoryId : null,
+                  });
+                });
+                Navigator.pop(ctx);
+              },
+              child: const Text('Ekle'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHomepageSectionsEditor() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text('Ana Sayfa Bölümleri', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            ElevatedButton.icon(
+              onPressed: _addHomepageSection, 
+              icon: const Icon(LucideIcons.plus, size: 16),
+              label: const Text('Bölüm Ekle'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        const Text('Sıralamayı değiştirmek için sürükleyip bırakın.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+        const SizedBox(height: 16),
+        ReorderableListView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          onReorder: (oldIndex, newIndex) {
+            setState(() {
+              if (oldIndex < newIndex) {
+                newIndex -= 1;
+              }
+              final item = _homepageSections.removeAt(oldIndex);
+              _homepageSections.insert(newIndex, item);
+            });
+          },
+          children: [
+            for (int i = 0; i < _homepageSections.length; i++)
+               Card(
+                 key: ValueKey(_homepageSections[i]['id'] ?? i), // Ensure key
+                 margin: const EdgeInsets.only(bottom: 8),
+                 child: ListTile(
+                   leading: Icon(LucideIcons.layout, color: Colors.grey),
+                   title: Text(_homepageSections[i]['title'] ?? 'İsimsiz'),
+                   subtitle: Text('Tip: ${_homepageSections[i]['type']} ${_homepageSections[i]['data'] != null ? '(${_homepageSections[i]['data']})' : ''}'),
+                   trailing: IconButton(
+                     icon: const Icon(LucideIcons.trash2, color: Colors.red),
+                     onPressed: () {
+                        setState(() => _homepageSections.removeAt(i));
+                     },
+                   ),
+                 ),
+               )
+          ],
+        ),
+      ],
+    );
   }
   
   Color _parseColor(String hex) {
@@ -340,6 +479,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
              _themeCategoryTitleController.text = catSection['title'] ?? 'Popüler Kategoriler';
 
              _baseTheme = store.themeConfig['base_theme'] ?? 'halloween';
+             
+             // Load Sections
+             if (homepage['sections'] != null) {
+               _homepageSections = List<Map<String, dynamic>>.from(homepage['sections']);
+             }
+
 
           }
 
@@ -449,6 +594,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             'title': _themeCategoryTitleController.text,
           },
           'features': _heroFeatures,
+          'sections': _homepageSections, // SAVE SECTIONS
 
         },
         // Checkout Settings (NEW)
@@ -591,7 +737,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                    _buildSection(context, 'Temel Bilgiler', LucideIcons.store, [
                       _buildInput('Mağaza Adı (Site Başlığı)', _nameController),
                       _buildInput('Domain (Salt Okunur)', _domainController, readOnly: true),
-                      _buildInput('Logo URL', _logoController, hint: 'https://...'),
+                      
+                      // LOGO UPLOAD
+                      const SizedBox(height: 16),
+                      const Text('Mağaza Logosu', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                      const SizedBox(height: 8),
+                      CommonImagePicker(
+                        initialImageUrl: _logoController.text.isNotEmpty ? _logoController.text : null,
+                        uploadPath: 'store_content/logo',
+                        width: 180, // Smaller Fixed Size
+                        height: 180, // Square
+                        fit: BoxFit.contain, // Don't crop logo
+                        label: 'Logo Seç',
+                        onImagePicked: (file) async {},
+                        onUploadComplete: (url) {
+                          setState(() {
+                             _logoController.text = url;
+                          });
+                        },
+                      ),
+                       // Helper text for URL (optional, maybe hidden or tiny)
+                      if (_logoController.text.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(_logoController.text, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                        ),
                    ]),
                    const SizedBox(height: 24),
                    _buildSection(context, 'İletişim', LucideIcons.phone, [
@@ -959,59 +1129,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               _buildInput('Başlık', _heroTitleController, hint: 'Kaliteli Vape Ürünleri...'),
                               _buildInput('Alt Başlık', _heroSubtitleController, hint: 'En popüler markalar...', maxLines: 2),
                               _buildInput('Badge Yazısı', _heroBadgeController, hint: 'Premium Vaping Deneyimi'),
-                              _buildInput('Görsel URL (isteğe bağlı)', _heroImageController, hint: 'https://cdn.hlwlikit.com/hero.jpg'),
-                              const Text('Boş bırakılırsa varsayılan görsel kullanılır.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                              _buildInput('Badge Yazısı', _heroBadgeController, hint: 'Premium Vaping Deneyimi'),
+                              // HERO IMAGE UPLOAD
+                              const SizedBox(height: 16),
+                              const Text('Hero Görseli', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                              const SizedBox(height: 8),
+                              CommonImagePicker(
+                                initialImageUrl: _heroImageController.text.isNotEmpty ? _heroImageController.text : null,
+                                uploadPath: 'store_content/hero',
+                                height: 250, // Banner height
+                                fit: BoxFit.cover, // Fill the banner
+                                label: 'Banner Görseli Seç',
+                                onImagePicked: (file) async {},
+                                onUploadComplete: (url) {
+                                  setState(() {
+                                     _heroImageController.text = url;
+                                  });
+                                },
+                              ),
+                              if (_heroImageController.text.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(_heroImageController.text, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                                ),
+                              const SizedBox(height: 8),
                             ],
                           ),
                         ),
                       ],
                       const Divider(),
 
-                      const Text('Kategori Vitrini', style: TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 8),
-                      DropdownButtonFormField<String>(
-                        value: _themeCategoryMode,
-                        decoration: const InputDecoration(labelText: 'Görünüm Modu', border: OutlineInputBorder()),
-                        items: const [
-                          DropdownMenuItem(value: 'grid', child: Text('Izgara (Grid)')),
-                          DropdownMenuItem(value: 'carousel', child: Text('Kaydırmalı (Carousel)')),
-                        ],
-                        onChanged: (val) => setState(() => _themeCategoryMode = val ?? 'grid'),
-                      ),
-                      const SizedBox(height: 8),
-                      _buildInput('Bölüm Başlığı', _themeCategoryTitleController, hint: 'Popüler Kategoriler'),
-                      const SizedBox(height: 16),
-                      // Category Limit Slider
-                      Row(
-                        children: [
-                          const Text('Kategori Sayısı: ', style: TextStyle(fontWeight: FontWeight.w500)),
-                          Expanded(
-                            child: Slider(
-                              value: _themeCategoryLimit.toDouble(),
-                              min: 4,
-                              max: 12,
-                              divisions: 8,
-                              label: '$_themeCategoryLimit',
-                              activeColor: AppColors.primary,
-                              onChanged: (val) => setState(() => _themeCategoryLimit = val.round()),
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text('$_themeCategoryLimit', style: const TextStyle(fontWeight: FontWeight.bold)),
-                          ),
-                        ],
-                      ),
-                      Text(
-                        _themeCategoryLimit > 6 
-                          ? '💡 6\'dan fazla kategori için carousel modu önerilir!' 
-                          : 'Grid görünümü için ideal sayı',
-                        style: TextStyle(fontSize: 11, color: _themeCategoryLimit > 6 ? Colors.orange : Colors.grey),
-                      ),
+                      const Divider(),
+                      _buildHomepageSectionsEditor(),
                       const Divider(),
 
                       const Text('Gelişmiş Görseller', style: TextStyle(fontWeight: FontWeight.bold)),

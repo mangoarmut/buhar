@@ -64,11 +64,21 @@ async function getProduct(idOrSlug: string): Promise<Product | null> {
     // SEO Fields
     // seoTitle: productData.seo_title,
     // seoDescription: productData.seo_description
-    specifications: productData.product_attributes?.map((pa: any) => ({
-      name: pa.attribute_values?.attributes?.name,
-      value: pa.attribute_values?.value,
-      code: pa.attribute_values?.attributes?.code
-    })).filter((s: any) => s.name && s.value) || [],
+    specifications: [
+      // 1. Relational Attributes (Existing)
+      ...(productData.product_attributes?.map((pa: any) => ({
+        name: pa.attribute_values?.attributes?.name,
+        value: pa.attribute_values?.value,
+        code: pa.attribute_values?.attributes?.code
+      })).filter((s: any) => s.name && s.value) || []),
+
+      // 2. JSONB Specifications (Universal Import)
+      ...(productData.specifications ? Object.entries(productData.specifications).map(([key, val]) => ({
+        name: key,
+        value: String(val), // Ensure string
+        code: key.toLowerCase().replace(/\s+/g, '_') // Generate code from key
+      })) : [])
+    ],
     variants: productData.variants?.map((v: any) => ({
       id: v.id,
       name: v.name,

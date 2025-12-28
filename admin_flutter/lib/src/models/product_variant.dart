@@ -27,17 +27,17 @@ class ProductVariant {
 
   factory ProductVariant.fromJson(Map<String, dynamic> json) {
     return ProductVariant(
-      id: json['id'] as String,
-      productId: json['product_id'] as String,
-      name: json['name'] as String,
-      sku: json['sku'] as String,
+      id: json['id']?.toString() ?? '',
+      productId: json['product_id']?.toString() ?? '',
+      name: json['name']?.toString() ?? 'Variant',
+      sku: json['sku']?.toString() ?? '',
       price: json['price'] != null ? (json['price'] as num).toDouble() : null,
-      stockQuantity: json['stock_quantity'] as int? ?? 0,
-      stockStatus: json['stock_status'] as String? ?? 'in_stock',
-      options: json['options'] as Map<String, dynamic>?,
-      imageUrl: json['image_url'] as String?,
-      isActive: json['is_active'] as bool? ?? true,
-      sortOrder: json['sort_order'] as int? ?? 0,
+      stockQuantity: int.tryParse(json['stock_quantity']?.toString() ?? '0') ?? 0,
+      stockStatus: json['stock_status']?.toString() ?? 'in_stock',
+      options: json['options'] is Map ? json['options'] as Map<String, dynamic> : null,
+      imageUrl: json['image_url']?.toString(),
+      isActive: json['is_active'] == true,
+      sortOrder: int.tryParse(json['sort_order']?.toString() ?? '0') ?? 0,
     );
   }
 
@@ -55,5 +55,34 @@ class ProductVariant {
       'is_active': isActive,
       'sort_order': sortOrder,
     };
+  }
+
+  // NEW: copyWith for inline editing
+  ProductVariant copyWith({
+    String? id,
+    String? productId,
+    String? name,
+    String? sku,
+    double? price,
+    int? stockQuantity,
+    String? stockStatus,
+    Map<String, dynamic>? options,
+    String? imageUrl,
+    bool? isActive,
+    int? sortOrder,
+  }) {
+    return ProductVariant(
+      id: id ?? this.id,
+      productId: productId ?? this.productId,
+      name: name ?? this.name,
+      sku: sku ?? this.sku,
+      price: price ?? this.price,
+      stockQuantity: stockQuantity ?? this.stockQuantity,
+      stockStatus: stockStatus ?? this.stockStatus,
+      options: options ?? this.options,
+      imageUrl: imageUrl ?? this.imageUrl,
+      isActive: isActive ?? this.isActive,
+      sortOrder: sortOrder ?? this.sortOrder,
+    );
   }
 }

@@ -51,6 +51,7 @@ export interface DbProduct {
     category?: DbCategory
     brand?: DbBrand
     variants?: DbProductVariant[]
+    product_attributes?: any[]
     product_type?: 'standard' | 'salt' | 'disposable'
 }
 

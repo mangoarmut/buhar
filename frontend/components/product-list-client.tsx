@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback, useMemo } from "react"
+import { useState, useEffect, useCallback, useMemo, useTransition } from "react"
 import { useSearchParams, useRouter, usePathname } from "next/navigation"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
@@ -194,23 +194,28 @@ export default function ProductListClient({
     const hasMore = visibleProducts.length < filteredProducts.length
 
 
+    // Performance Optimization
+    const [isPending, startTransition] = useTransition()
+
     // Update URL with new params
     const updateURL = useCallback((updates: Record<string, string | null>) => {
-        const params = new URLSearchParams(searchParams.toString())
+        startTransition(() => {
+            const params = new URLSearchParams(searchParams.toString())
 
-        Object.entries(updates).forEach(([key, value]) => {
-            if (value && value !== 'all' && value !== '0' && value !== '10000' && value !== 'default') {
-                params.set(key, value)
-            } else {
-                params.delete(key)
+            Object.entries(updates).forEach(([key, value]) => {
+                if (value && value !== 'all' && value !== '0' && value !== '10000' && value !== 'default') {
+                    params.set(key, value)
+                } else {
+                    params.delete(key)
+                }
+            })
+
+            if (!updates.page) {
+                params.delete('page')
             }
+
+            router.push(`${pathname}?${params.toString()}`, { scroll: false })
         })
-
-        if (!updates.page) {
-            params.delete('page')
-        }
-
-        router.push(`${pathname}?${params.toString()}`, { scroll: false })
     }, [searchParams, pathname, router])
 
 
@@ -469,7 +474,7 @@ export default function ProductListClient({
                             {/* Product Grid */}
                             {visibleProducts.length > 0 ? (
                                 <>
-                                    <div className="grid gap-4 grid-cols-2 xl:grid-cols-3">
+                                    <div className={`grid gap-4 grid-cols-2 xl:grid-cols-3 transition-opacity duration-200 ${isPending ? 'opacity-50 pointer-events-none' : ''}`}>
                                         {visibleProducts.map((product) => (
                                             <ProductCard key={product.id} product={product} onQuickView={setQuickViewProduct} />
                                         ))}

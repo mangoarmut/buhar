@@ -16,6 +16,7 @@ export interface ProductQueryOptions {
     maxPrice?: number
     inStock?: boolean
     sort?: 'price-asc' | 'price-desc' | 'name' | 'newest' | 'default'
+    bestSeller?: boolean
 }
 
 import { siteConfig } from "../config"
@@ -25,11 +26,21 @@ import { siteConfig } from "../config"
 const CARD_FIELDS = `
   id, name, slug, price, compare_price, 
   image_url, is_featured, stock_quantity, short_description,
-  created_at, category:categories!products_category_id_fkey(name, slug)
+  created_at, category:categories!products_category_id_fkey(name, slug),
+  brand:brands(name, slug),
+  product_attributes (
+      attribute_values (
+        value,
+        attributes (
+          name,
+          code
+        )
+      )
+  )
 `
 
 // Detay sayfası için tüm alanlar
-const DETAIL_FIELDS = `*, category:categories!products_category_id_fkey(name, slug), variants:product_variants(*)`
+const DETAIL_FIELDS = `*, category:categories!products_category_id_fkey(name, slug), variants:product_variants(*), product_attributes(attribute_values(value, attributes(name, code))), brand:brands(*)`
 
 export async function fetchProducts(options: ProductQueryOptions = {}): Promise<{ data: Product[], count: number }> {
     const supabase = await createClient()
@@ -54,6 +65,7 @@ export async function fetchProducts(options: ProductQueryOptions = {}): Promise<
     let query = supabase
         .from("products") // Reverted to raw table for Single Tenant
         .select(CARD_FIELDS, { count: "exact" })
+        .eq('is_active', true) // Only show active products
     // .eq("store_slug", storeSlug) // Removed multi-tenant filter
 
     // Kategori filtresi - Multi-Category Support via Pivot Table
@@ -110,6 +122,11 @@ export async function fetchProducts(options: ProductQueryOptions = {}): Promise<
     // Öne çıkan filtresi
     if (featured) {
         query = query.eq("is_featured", true)
+    }
+
+    // Çok satan filtresi (Legacy bestSeller option)
+    if (options.bestSeller) {
+        query = query.eq("is_bestseller", true)
     }
 
     // Sıralama

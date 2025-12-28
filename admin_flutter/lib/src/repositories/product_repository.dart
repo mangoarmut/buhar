@@ -1,9 +1,13 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:math';
 import '../models/product.dart';
+import '../models/product_variant.dart';
 
 class ProductRepository {
   final SupabaseClient _client = Supabase.instance.client;
+  
+  /// Expose client for batch operations from services
+  SupabaseClient get client => _client;
 
   /// Get paginated products
   Future<List<Product>> getProducts({
@@ -37,12 +41,21 @@ class ProductRepository {
       query = query.eq('store_id', storeId);
     }
 
+    // TODO: Uncomment after running migration_soft_delete.sql
+    // Filter out deleted items by default
+    query = query.filter('deleted_at', 'is', null);
+
     // Apply pagination and ordering
     final offset = (page - 1) * limit;
+    print('DEBUG: ProductRepository.getProducts Query: offset=$offset, limit=$limit');
+    
     final response = await query
         .order(orderBy, ascending: ascending)
-        .range(offset, offset + limit - 1);
+        .range(offset, offset + limit - 1)
+        .timeout(const Duration(seconds: 10));
 
+    print('DEBUG: ProductRepository.getProducts Response Size: ${(response as List).length}');
+    
     return (response as List).map((e) => Product.fromJson(e)).toList();
   }
 
@@ -58,6 +71,44 @@ class ProductRepository {
     }
 
     return response != null ? Product.fromJson(response) : null;
+  }
+
+  /// Get single product by SKU (for Import checks)
+  Future<Product?> findBySku(String sku, String storeId) async {
+    final response = await _client
+        .from('products')
+        .select('*, variants:product_variants(*)')
+        .eq('sku', sku)
+        .eq('store_id', storeId) // SKU is unique per store/tenant usually, but here globally unique per migration. Safe to filter.
+        .maybeSingle();
+
+    return response != null ? Product.fromJson(response) : null;
+  }
+
+  /// Bulk SKU lookup (for Import optimization)
+  /// Returns Map<SKU, ProductId> for existing products
+  Future<Map<String, String>> findBySkus(List<String> skus, String storeId) async {
+    if (skus.isEmpty) return {};
+    
+    // Supabase filter limitation: We chunk to avoid URL length issues
+    const chunkSize = 100;
+    Map<String, String> result = {};
+    
+    for (var i = 0; i < skus.length; i += chunkSize) {
+      var chunk = skus.sublist(i, (i + chunkSize > skus.length) ? skus.length : i + chunkSize);
+      
+      final response = await _client
+          .from('products')
+          .select('id, sku')
+          .eq('store_id', storeId)
+          .filter('sku', 'in', chunk);
+      
+      for (var row in (response as List)) {
+        result[row['sku'] as String] = row['id'] as String;
+      }
+    }
+    
+    return result;
   }
 
   /// Get product count (for pagination)
@@ -76,6 +127,9 @@ class ProductRepository {
     if (storeId != null) {
       query = query.eq('store_id', storeId);
     }
+
+    // Filter out deleted items
+    query = query.filter('deleted_at', 'is', null);
 
     final response = await query;
 
@@ -108,6 +162,9 @@ class ProductRepository {
     if (storeId != null) {
       query = query.eq('store_id', storeId);
     }
+    
+    // Filter out deleted items
+    query = query.filter('deleted_at', 'is', null);
 
     final response = await query;
     return (response as List).map((e) => e['id'] as String).toList();
@@ -614,17 +671,254 @@ class ProductRepository {
       await _client.from('products').upsert(cleanBatch);
     }
   }
-  Future<void> delete(String id) async {
-    await _client.from('products').delete().eq('id', id);
+  /* 
+   * SOFT DELETE & RESTORE & FORCE DELETE
+   */
+
+  // --- Bulk Deletion Handling (Batched) ---
+  
+  // Helper for batching huge selections
+  Future<void> _chunkedOperation(List<String> ids, Future<void> Function(List<String>) operation, {void Function(double)? onProgress}) async {
+    const batchSize = 500; 
+    int processed = 0;
+    for (var i = 0; i < ids.length; i += batchSize) {
+      final end = (i + batchSize < ids.length) ? i + batchSize : ids.length;
+      final chunk = ids.sublist(i, end);
+      try {
+        await operation(chunk);
+        processed += chunk.length;
+        if (onProgress != null) {
+           onProgress(processed / ids.length);
+        }
+      } catch (e) {
+        print('Batch operation error (chunk $i-$end): $e');
+        // Continue to next batch even if one fails
+      }
+    }
   }
 
-  Future<void> bulkDelete(List<String> ids) async {
-    // Manually Cascade Delete dependencies to avoid 409 Conflict
+  /// Soft Delete (Archive)
+  Future<void> delete(String id) async {
+    await _client.from('products').update({
+      'deleted_at': DateTime.now().toIso8601String(),
+    }).eq('id', id);
+  }
+
+  /// Bulk Soft Delete
+  Future<void> bulkDelete(List<String> ids, {void Function(double)? onProgress}) async {
+    await _chunkedOperation(ids, (chunk) async {
+       await _client.from('products')
+          .update({'deleted_at': DateTime.now().toIso8601String()})
+          .filter('id', 'in', chunk);
+    }, onProgress: onProgress);
+  }
+
+  /// Force Delete (Permanent)
+  Future<void> forceDelete(String id) async {
     // 1. Delete Dependencies
-    await _client.from('product_variants').delete().filter('product_id', 'in', ids);
-    await _client.from('product_categories').delete().filter('product_id', 'in', ids);
-    await _client.from('product_reviews').delete().filter('product_id', 'in', ids);
-    // 2. Delete Products
-    await _client.from('products').delete().filter('id', 'in', ids);
+    await _client.from('product_variants').delete().eq('product_id', id);
+    await _client.from('product_categories').delete().eq('product_id', id);
+    await _client.from('product_reviews').delete().eq('product_id', id);
+    // 2. Delete Product
+    await _client.from('products').delete().eq('id', id);
+  }
+  
+  /// Bulk Force Delete (Permanent)
+  Future<void> bulkForceDelete(List<String> ids, {void Function(double)? onProgress}) async {
+     await _chunkedOperation(ids, (chunk) async {
+        await _client.from('product_variants').delete().filter('product_id', 'in', chunk);
+        await _client.from('product_categories').delete().filter('product_id', 'in', chunk);
+        await _client.from('product_reviews').delete().filter('product_id', 'in', chunk);
+        await _client.from('products').delete().filter('id', 'in', chunk);
+     }, onProgress: onProgress);
+  }
+
+  /// Get Deleted Products (Trash Bin)
+  Future<List<Product>> getDeletedProducts({String? storeId}) async {
+    var query = _client.from('products').select().not('deleted_at', 'is', null);
+    
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
+    }
+    
+    final response = await query.order('deleted_at', ascending: false);
+    return (response as List).map((e) => Product.fromJson(e)).toList();
+  }
+
+  /// Restore Product (Auto-Rename on Conflict)
+  Future<void> restore(String id) async {
+    // 1. Fetch the deleted product to get its Slug and StoreId
+    final productRes = await _client.from('products').select('slug, store_id').eq('id', id).single();
+    final String originalSlug = productRes['slug'];
+    final String storeId = productRes['store_id'];
+
+    // 2. Check if slug conflicts with an ACTIVE product
+    final conflictRes = await _client.from('products')
+        .select('id')
+        .eq('store_id', storeId)
+        .eq('slug', originalSlug)
+        .filter('deleted_at', 'is', null) // Only check active products
+        .maybeSingle();
+
+    String targetSlug = originalSlug;
+
+    // 3. Rename if conflict
+    if (conflictRes != null) {
+      // Conflict found! Rename: slug-restored-TIMESTAMP
+      final timestamp = DateTime.now().millisecondsSinceEpoch.toString().substring(8);
+      targetSlug = '$originalSlug-restored-$timestamp';
+    }
+
+    // 4. Restore (Set deleted_at = NULL and update Slug if changed)
+    await _client.from('products').update({
+      'deleted_at': null,
+      'slug': targetSlug,
+    }).eq('id', id);
+  }
+
+  /// Bulk Restore
+  Future<void> bulkRestore(List<String> ids, {void Function(double)? onProgress}) async {
+    await _chunkedOperation(ids, (chunk) async {
+       await _client.from('products').update({
+          'deleted_at': null,
+          'is_active': false, // Restore as passive
+       }).filter('id', 'in', chunk);
+    }, onProgress: onProgress);
+  }
+
+  Future<List<ProductVariant>> getVariants(String productId) async {
+    final response = await _client
+        .from('product_variants')
+        .select()
+        .eq('product_id', productId)
+        // Also filter deleted variants if we implement soft delete for variants individually
+        // For now, variants are active if product is active.
+        .filter('deleted_at', 'is', null)
+        .order('created_at');
+        
+    return (response as List).map((e) => ProductVariant.fromJson(e)).toList();
+  }
+
+  /// Regenerate SKUs for all products (Batch Mode)
+  /// Returns count of updated products
+  Future<int> regenerateAllSkus(String storeId) async {
+    // 1. Fetch all products with category names (need category for SKU prefix)
+    final response = await _client
+        .from('products')
+        .select('id, sku, category_id, categories!products_category_id_fkey(name)')
+        .eq('store_id', storeId)
+        .filter('deleted_at', 'is', null);
+
+    final products = response as List;
+    if (products.isEmpty) return 0;
+
+    // 2. Import SkuService (dynamic import not possible in Dart, assume it's available)
+    // We'll generate SKUs directly here using same logic
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final random = Random.secure();
+    String generateCode([int length = 4]) {
+      return List.generate(length, (_) => chars[random.nextInt(chars.length)]).join();
+    }
+
+    // Category mapping (same as SkuService)
+    const categoryCodeMap = {
+      'tişört': 'TSH', 't-shirt': 'TSH', 'pantolon': 'PNT', 'elbise': 'ELB',
+      'gömlek': 'GMK', 'ceket': 'CKT', 'mont': 'MNT', 'ayakkabı': 'AYK',
+      'çanta': 'CNT', 'aksesuar': 'AKS', 'elektronik': 'ELK', 'spor': 'SPR',
+    };
+
+    String getCatCode(String? catName) {
+      if (catName == null) return 'PRD';
+      final norm = catName.toLowerCase().trim();
+      for (var key in categoryCodeMap.keys) {
+        if (norm.contains(key)) return categoryCodeMap[key]!;
+      }
+      return catName.length >= 3 ? catName.substring(0, 3).toUpperCase() : 'PRD';
+    }
+
+    // 3. Generate updates
+    List<Map<String, dynamic>> updates = [];
+    Map<String, String> oldToNewSku = {}; // For variant SKU updates
+
+    for (var p in products) {
+      final String id = p['id'];
+      final String oldSku = p['sku'] ?? '';
+      final catData = p['categories'];
+      final String? catName = catData is Map ? catData['name'] : null;
+
+      final catCode = getCatCode(catName);
+      final String randomPart = generateCode(4); // Generate random part once
+      final String newSku = '${getCatCode(catName)}-$randomPart'; // e.g. TSH-ABCD
+      
+      updates.add({
+        'id': id,
+        'sku': newSku,
+        'updated_at': DateTime.now().toIso8601String(),
+      });
+      oldToNewSku[oldSku] = newSku;
+    }
+
+    // 4. Update Products (Sequential Update instead of Upsert to avoid partial insert errors)
+    // Upsert with partial data fails if it attempts to insert (missing not-null fields like name)
+    // Since we know these IDs exist, UPDATE is the correct operation.
+    int successCount = 0;
+    Map<String, String> productIdToNewSku = {};
+    for (var updateData in updates) {
+      try {
+        await _client.from('products').update({
+           'sku': updateData['sku'],
+           'updated_at': updateData['updated_at']
+        }).eq('id', updateData['id']);
+        successCount++;
+        productIdToNewSku[updateData['id']] = updateData['sku']; 
+      } catch (e) {
+        print('Error updating SKU for product ${updateData['id']}: $e');
+      }
+    }
+
+    // 5. Update Variant SKUs sequentially as well
+    // Fetch all variants for these products
+    final variantRes = await _client
+        .from('product_variants')
+        .select('id, sku, product_id, options')
+        .filter('product_id', 'in', products.map((p) => p['id']).toList());
+
+    final variants = variantRes as List;
+    
+    for (var v in variants) {
+      final productId = v['product_id'];
+      final parentSku = productIdToNewSku[productId];
+      if (parentSku == null) continue;
+
+      // Extract options for suffix
+      final options = v['options'] as Map<String, dynamic>? ?? {};
+      List<String> suffixParts = [];
+      
+      // Try to get color and size from options
+      for (var entry in options.entries) {
+        final key = entry.key.toLowerCase();
+        final val = entry.value?.toString() ?? '';
+        if (key.contains('renk') || key.contains('color')) {
+          suffixParts.insert(0, val.length >= 2 ? val.substring(0, 2).toUpperCase() : val.toUpperCase());
+        } else if (key.contains('beden') || key.contains('size')) {
+          suffixParts.add(val.toUpperCase());
+        }
+      }
+
+      String newVariantSku = suffixParts.isEmpty 
+          ? '$parentSku-${_generateRandomString(3)}' // Random suffix if no options
+          : '$parentSku-${suffixParts.join("-")}';
+
+      try {
+        // Use UPDATE explicitly
+        await _client.from('product_variants').update({
+          'sku': newVariantSku
+        }).eq('id', v['id']);
+      } catch (e) {
+         print('Error updating variant SKU ${v['id']}: $e');
+      }
+    }
+
+    return successCount;
   }
 }

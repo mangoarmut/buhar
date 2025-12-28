@@ -30,6 +30,7 @@ class Product {
   final String? seoTitle;
   final String? seoDescription;
   final String productType; // 'standard', 'salt', 'disposable'
+  final Map<String, String>? specifications; // NEW: Product specs key-value pairs
 
   Product({
     required this.id,
@@ -61,55 +62,64 @@ class Product {
     this.seoTitle,
     this.seoDescription,
     this.productType = 'standard',
+    this.specifications,
   });
 
   factory Product.fromJson(Map<String, dynamic> json) {
     // Handle category_ids if returned by DB view or joined query
-    // If not present, fallback to empty list or single category_id
-    // Handle nested product_categories (Many-to-Many via pivot)
     List<String> validCategoryIds = [];
-    if (json['product_categories'] != null) {
-      final list = json['product_categories'] as List;
-      validCategoryIds = list.map((e) => (e['category_id'] ?? '').toString()).where((s) => s.isNotEmpty).toList();
-    } else if (json['category_ids'] != null) {
-       // Fallback for View or other sources
+    if (json['product_categories'] != null && json['product_categories'] is List) {
+      validCategoryIds = (json['product_categories'] as List)
+          .map((e) => (e['category_id'] ?? '').toString())
+          .where((s) => s.isNotEmpty)
+          .toList();
+    } else if (json['category_ids'] != null && json['category_ids'] is List) {
       validCategoryIds = List<String>.from(json['category_ids']);
     }
 
+    double toDouble(dynamic val) {
+      if (val == null) return 0.0;
+      if (val is num) return val.toDouble();
+      return double.tryParse(val.toString()) ?? 0.0;
+    }
+
     return Product(
-      id: json['id'] as String,
-      name: json['name'] as String,
-      slug: json['slug'] as String,
-      sku: json['sku'] as String,
-      description: json['description'] as String?,
-      shortDescription: json['short_description'] as String?,
-      price: (json['price'] as num).toDouble(),
-      comparePrice: json['compare_price'] != null ? (json['compare_price'] as num).toDouble() : null,
-      costPrice: json['cost_price'] != null ? (json['cost_price'] as num).toDouble() : null,
-      stockQuantity: json['stock_quantity'] as int? ?? 0,
-      stockStatus: json['stock_status'] as String? ?? 'in_stock',
-      lowStockThreshold: json['low_stock_threshold'] as int? ?? 5,
-      categoryId: json['category_id'] as String?,
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? 'Unknown Product',
+      slug: json['slug']?.toString() ?? '',
+      sku: json['sku']?.toString() ?? '',
+      description: json['description']?.toString(),
+      shortDescription: json['short_description']?.toString(),
+      price: toDouble(json['price']),
+      comparePrice: json['compare_price'] != null ? toDouble(json['compare_price']) : null,
+      costPrice: json['cost_price'] != null ? toDouble(json['cost_price']) : null,
+      stockQuantity: int.tryParse(json['stock_quantity']?.toString() ?? '0') ?? 0,
+      stockStatus: json['stock_status']?.toString() ?? 'in_stock',
+      lowStockThreshold: int.tryParse(json['low_stock_threshold']?.toString() ?? '5') ?? 5,
+      categoryId: json['category_id']?.toString(),
       categoryIds: validCategoryIds,
-      brandId: json['brand_id'] as String?,
-      imageUrl: json['image_url'] as String?,
-      galleryUrls: json['gallery_urls'] != null 
-          ? List<String>.from(json['gallery_urls']) 
+      brandId: json['brand_id']?.toString(),
+      imageUrl: (json['image_url']?.toString() ?? '').split(',').first.trim(),
+      galleryUrls: json['gallery_urls'] != null && json['gallery_urls'] is List
+          ? (json['gallery_urls'] as List).map((e) => e.toString()).toList() 
           : null,
-      variants: json['variants'] != null
+      variants: json['variants'] != null && json['variants'] is List
           ? (json['variants'] as List).map((e) => ProductVariant.fromJson(e)).toList()
           : null,
-      weight: json['weight'] != null ? (json['weight'] as num).toDouble() : null,
-      dimensions: json['dimensions'] as Map<String, dynamic>?,
-      isActive: json['is_active'] as bool? ?? true,
-      isFeatured: json['is_featured'] as bool? ?? false,
-      isNew: json['is_new'] as bool? ?? false,
-      isBestSeller: json['is_bestseller'] as bool? ?? false,
-      createdAt: json['created_at'] != null ? DateTime.parse(json['created_at']) : null,
-      updatedAt: json['updated_at'] != null ? DateTime.parse(json['updated_at']) : null,
-      seoTitle: json['seo_title'] as String?,
-      seoDescription: json['seo_description'] as String?,
-      productType: json['product_type'] as String? ?? 'standard',
+      weight: json['weight'] != null ? toDouble(json['weight']) : null,
+      dimensions: json['dimensions'] is Map ? json['dimensions'] as Map<String, dynamic> : null,
+      isActive: json['is_active'] == true,
+      isFeatured: json['is_featured'] == true,
+      isNew: json['is_new'] == true,
+      isBestSeller: json['is_bestseller'] == true,
+      createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'].toString()) : null,
+      updatedAt: json['updated_at'] != null ? DateTime.tryParse(json['updated_at'].toString()) : null,
+      seoTitle: json['seo_title']?.toString(),
+      seoDescription: json['seo_description']?.toString(),
+      productType: json['product_type']?.toString() ?? 'standard',
+      specifications: json['specifications'] is Map 
+          ? Map<String, String>.from(json['specifications'])
+          : null,
     );
   }
 
@@ -144,6 +154,7 @@ class Product {
       'seo_title': seoTitle,
       'seo_description': seoDescription,
       'product_type': productType,
+      'specifications': specifications,
     };
   }
 

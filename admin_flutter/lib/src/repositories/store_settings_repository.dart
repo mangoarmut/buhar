@@ -47,4 +47,14 @@ class StoreSettingsRepository {
   Future<void> updateStoreSettings(String storeId, Map<String, dynamic> updates) async {
     await _client.from('stores').update(updates).eq('id', storeId);
   }
+  
+  /// Get all stores (Super Admin only)
+  Future<List<Store>> getAllStores() async {
+    final response = await _client
+        .from('stores')
+        .select()
+        .order('name', ascending: true);
+    
+    return (response as List).map((json) => Store.fromJson(json)).toList();
+  }
 }

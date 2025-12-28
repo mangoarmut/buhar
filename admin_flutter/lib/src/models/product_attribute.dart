@@ -40,6 +40,7 @@ class AttributeValue {
   final String attributeId;
   final String value;
   final String? colorHex;
+  String? get hex => colorHex; // Alias for backward compatibility
   final int sortOrder;
 
   AttributeValue({

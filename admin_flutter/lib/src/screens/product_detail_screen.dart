@@ -67,6 +67,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   
   // Bulk variant price update
   final _bulkVariantPriceController = TextEditingController();
+  
+  // NEW: Inline variant form (popup-free)
+  bool _showInlineVariantForm = false;
+  final _inlineVariantNameController = TextEditingController();
+  final _inlineVariantSkuController = TextEditingController();
+  final _inlineVariantPriceController = TextEditingController();
+  final _inlineVariantStockController = TextEditingController(text: '0');
+  final _inlineVariantColorController = TextEditingController(); // NEW: Color hex
 
   @override
   void didChangeDependencies() {
@@ -677,111 +685,213 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         ),
         const SizedBox(height: 24),
         _buildSectionCard(
-          title: 'Medya',
+          title: 'Görseller (${1 + _galleryUrls.length})',
           children: [
-            GestureDetector(
-              onTap: _isUploading ? null : _pickAndUploadImage,
-              child: Container(
-                height: 200,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.lightBorder, style: BorderStyle.solid),
-                ),
-                child: _imageUrl != null
-                    ? Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: NetworkImageWrapper(imageUrl: _imageUrl, fit: BoxFit.cover, borderRadius: 8),
-                          ),
-                          Positioned(
-                            top: 8,
-                            right: 8,
-                            child: IconButton(
-                              onPressed: () => setState(() => _imageUrl = null),
-                              icon: const Icon(LucideIcons.trash2, color: Colors.red),
-                              style: IconButton.styleFrom(backgroundColor: Colors.white),
-                            ),
-                          ),
-                        ],
-                      )
-                    : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          _isUploading
-                              ? const CircularProgressIndicator()
-                              : const Icon(LucideIcons.imagePlus, size: 48, color: Colors.grey),
-                          const SizedBox(height: 12),
-                          const Text('Resim Yüklemek İçin Tıklayın', style: TextStyle(color: Colors.grey)),
-                        ],
-                      ),
+            // Info banner
+            Container(
+              padding: const EdgeInsets.all(10),
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(
+                color: Colors.blue.shade50,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.blue.shade200),
+              ),
+              child: Row(
+                children: [
+                  Icon(LucideIcons.info, size: 16, color: Colors.blue.shade600),
+                  const SizedBox(width: 8),
+                  Text('İlk görsel ana görsel olarak kullanılır. Sıralamak için sürükle-bırak yapın.',
+                    style: TextStyle(fontSize: 12, color: Colors.blue.shade700)),
+                ],
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: 24),
-        _buildSectionCard(
-          title: 'Galeri (${_galleryUrls.length})',
-          children: [
-            if (_galleryUrls.isEmpty)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(16.0),
-                  child: Text('Galeriye henüz resim eklenmemiş.', style: TextStyle(color: Colors.grey)),
-                ),
-              )
-            else
-              Container(
-                height: 120,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _galleryUrls.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 12),
-                  itemBuilder: (context, index) {
-                    return Stack(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: Container(
-                            width: 120,
-                            height: 120,
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.grey.shade300),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: NetworkImageWrapper(imageUrl: _galleryUrls[index], fit: BoxFit.cover, borderRadius: 8),
-                          ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Main Image (Left Side)
+                Column(
+                  children: [
+                    const Text('Ana Görsel', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                    const SizedBox(height: 8),
+                    GestureDetector(
+                      onTap: _isUploading ? null : _pickAndUploadImage,
+                      child: Container(
+                        width: 160,
+                        height: 160,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).cardColor,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.primary, width: 2),
                         ),
-                        Positioned(
-                          top: 4,
-                          right: 4,
-                          child: InkWell(
-                            onTap: () => setState(() => _galleryUrls.removeAt(index)),
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                              child: const Icon(LucideIcons.trash2, size: 14, color: Colors.red),
+                        child: _imageUrl != null
+                            ? Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: NetworkImageWrapper(imageUrl: _imageUrl, fit: BoxFit.cover, borderRadius: 8),
+                                  ),
+                                  Positioned(
+                                    top: 4,
+                                    right: 4,
+                                    child: InkWell(
+                                      onTap: () => setState(() => _imageUrl = null),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(4),
+                                        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                                        child: const Icon(LucideIcons.trash2, size: 14, color: Colors.red),
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    bottom: 4,
+                                    left: 4,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primary,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: const Text('ANA', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  _isUploading
+                                      ? const CircularProgressIndicator()
+                                      : Icon(LucideIcons.imagePlus, size: 36, color: AppColors.primary),
+                                  const SizedBox(height: 8),
+                                  const Text('Tıkla & Yükle', style: TextStyle(color: Colors.grey, fontSize: 11)),
+                                ],
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 16),
+                // Gallery (Right Side) - Drag-Drop Grid
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Galeri', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                          OutlinedButton.icon(
+                            onPressed: _isUploadingGallery ? null : _pickAndUploadGalleryImage,
+                            icon: _isUploadingGallery 
+                                ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                                : const Icon(LucideIcons.plus, size: 14),
+                            label: Text(_isUploadingGallery ? 'Yükleniyor' : 'Ekle', style: const TextStyle(fontSize: 12)),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              visualDensity: VisualDensity.compact,
                             ),
                           ),
-                        ),
-                      ],
-                    );
-                  },
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (_galleryUrls.isEmpty)
+                        Container(
+                          height: 100,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.grey.shade200),
+                          ),
+                          child: const Center(
+                            child: Text('Galeri boş. "Ekle" ile görsel yükleyin.', style: TextStyle(color: Colors.grey, fontSize: 11)),
+                          ),
+                        )
+                      else
+                        Container(
+                          color: Colors.white,
+                          child: SizedBox(
+                          height: 120,
+                          child: Material(
+                            color: Colors.white, // White background explicitly
+                            child: ReorderableListView.builder(
+                            scrollDirection: Axis.horizontal,
+                            buildDefaultDragHandles: false,
+                            proxyDecorator: (child, index, animation) {
+                              return Material(
+                                color: Colors.white,
+                                elevation: 4,
+                                shadowColor: Colors.black26,
+                                child: child,
+                              );
+                            },
+                            itemCount: _galleryUrls.length,
+                            onReorder: (oldIndex, newIndex) {
+                              setState(() {
+                                if (newIndex > oldIndex) newIndex--;
+                                final item = _galleryUrls.removeAt(oldIndex);
+                                _galleryUrls.insert(newIndex, item);
+                              });
+                            },
+                            itemBuilder: (context, index) {
+                              return ReorderableDragStartListener(
+                                key: ValueKey(_galleryUrls[index]),
+                                index: index,
+                                child: Container(
+                                  width: 100,
+                                  height: 100,
+                                  margin: const EdgeInsets.only(right: 8),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: Colors.grey.shade300),
+                                  ),
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: NetworkImageWrapper(imageUrl: _galleryUrls[index], fit: BoxFit.cover, borderRadius: 8),
+                                      ),
+                                      Positioned(
+                                        top: 2,
+                                        right: 2,
+                                        child: InkWell(
+                                          onTap: () => setState(() => _galleryUrls.removeAt(index)),
+                                          child: Container(
+                                            padding: const EdgeInsets.all(3),
+                                            decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                                            child: const Icon(LucideIcons.x, size: 12, color: Colors.red),
+                                          ),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        bottom: 2,
+                                        left: 2,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                          decoration: BoxDecoration(
+                                            color: Colors.black54,
+                                            borderRadius: BorderRadius.circular(3),
+                                          ),
+                                          child: Text('${index + 1}', style: const TextStyle(color: Colors.white, fontSize: 9)),
+                                        ),
+                                      ),
+                                      const Positioned(
+                                        top: 2,
+                                        left: 2,
+                                        child: Icon(LucideIcons.gripVertical, size: 14, color: Colors.white70),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ))),
+                    ],
+                  ),
                 ),
-              ),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: _isUploadingGallery ? null : _pickAndUploadGalleryImage,
-              icon: _isUploadingGallery 
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(LucideIcons.plus, size: 16),
-              label: Text(_isUploadingGallery ? 'Yükleniyor...' : 'Galeriye Ekle'),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              ),
+              ],
             ),
           ],
         ),
@@ -803,7 +913,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 Expanded(
                   child: _buildTextField(
                     controller: _comparePriceController,
-                    label: 'Karşılaştırma Fiyatı (₺)',
+                    label: 'Kş. Fiyat (₺)',
                     isNumber: true,
                   ),
                 ),
@@ -841,40 +951,49 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: Colors.blue.shade200),
                 ),
-                child: Row(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Icon(LucideIcons.calculator, size: 16, color: Colors.blue),
-                    const SizedBox(width: 8),
-                    const Text('Toplu Fiyat:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
-                    const SizedBox(width: 8),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(LucideIcons.calculator, size: 14, color: Colors.blue),
+                        const SizedBox(width: 4),
+                        const Text('Fiyat:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
+                      ],
+                    ),
                     SizedBox(
-                      width: 80,
+                      width: 70,
                       child: TextField(
                         controller: _bulkVariantPriceController,
                         decoration: const InputDecoration(
-                          hintText: '+50 / %10',
+                          hintText: '+50',
                           isDense: true,
-                          contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                          contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                           border: OutlineInputBorder(),
                         ),
-                        style: const TextStyle(fontSize: 12),
+                        style: const TextStyle(fontSize: 11),
                         keyboardType: TextInputType.number,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    ElevatedButton.icon(
-                      onPressed: _applyBulkVariantPriceUpdate,
-                      icon: const Icon(LucideIcons.check, size: 14),
-                      label: const Text('Uygula', style: TextStyle(fontSize: 12)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blue,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    SizedBox(
+                      height: 30,
+                      child: ElevatedButton(
+                        onPressed: _applyBulkVariantPriceUpdate,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.blue,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        ),
+                        child: const Text('Uygula', style: TextStyle(fontSize: 10)),
                       ),
                     ),
-                    const Spacer(),
-                    Text('Örn: +50 (₺ ekle), -20 (₺ çıkar), %10 (yüzde ekle)', 
-                         style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
+                    Tooltip(
+                      message: 'Örn: +50 (₺ ekle), -20 (₺ çıkar), %10 (yüzde)',
+                      child: Icon(LucideIcons.helpCircle, size: 14, color: Colors.grey.shade500),
+                    ),
                   ],
                 ),
               ),
@@ -898,6 +1017,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       ),
                       child: const Row(
                         children: [
+                          SizedBox(width: 32), // Color swatch column
                           Expanded(flex: 2, child: Text('Ad', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
                           Expanded(flex: 2, child: Text('SKU', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
                           Expanded(flex: 1, child: Text('Fiyat', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
@@ -909,6 +1029,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     // Variant Rows
                     ...List.generate(_variants.length, (index) {
                       final variant = _variants[index];
+                      final colorHex = variant.options?['colorHex'] as String?;
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
@@ -916,6 +1037,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         ),
                         child: Row(
                           children: [
+                            // Color swatch
+                            SizedBox(
+                              width: 32,
+                              child: colorHex != null && colorHex.isNotEmpty
+                                ? Container(
+                                    width: 20, height: 20,
+                                    decoration: BoxDecoration(
+                                      color: Color(int.parse('0xFF${colorHex.replaceAll('#', '')}')),
+                                      borderRadius: BorderRadius.circular(4),
+                                      border: Border.all(color: Colors.grey.shade300),
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                            ),
                             Expanded(flex: 2, child: Text(variant.name, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13))),
                             Expanded(flex: 2, child: Text(variant.sku, style: TextStyle(fontSize: 11, color: Colors.grey.shade600))),
                             Expanded(
@@ -986,17 +1121,132 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _showVariantDialog(),
-                      icon: const Icon(LucideIcons.plus, size: 16),
-                      label: const Text('Manuel Tek Ekle'),
-                    ),
+              // INLINE VARIANT FORM (replaces popup)
+              if (!_showInlineVariantForm)
+                OutlinedButton.icon(
+                  onPressed: () => setState(() => _showInlineVariantForm = true),
+                  icon: const Icon(LucideIcons.plus, size: 16),
+                  label: const Text('Yeni Varyant Ekle'),
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.green.shade50,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.green.shade300),
                   ),
-                ],
-              ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(LucideIcons.plus, size: 16, color: Colors.green),
+                          const SizedBox(width: 8),
+                          const Text('Yeni Varyant', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
+                          const Spacer(),
+                          IconButton(
+                            icon: const Icon(LucideIcons.x, size: 16),
+                            onPressed: () => setState(() {
+                              _showInlineVariantForm = false;
+                              _inlineVariantNameController.clear();
+                              _inlineVariantSkuController.clear();
+                              _inlineVariantPriceController.clear();
+                              _inlineVariantStockController.text = '0';
+                              _inlineVariantColorController.clear(); // Clear color
+                            }),
+                            tooltip: 'İptal',
+                            constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                            padding: EdgeInsets.zero,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          // Color preview box
+                          Container(
+                            width: 32, height: 32,
+                            margin: const EdgeInsets.only(right: 8),
+                            decoration: BoxDecoration(
+                              color: _parseColorHex(_inlineVariantColorController.text),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: Colors.grey.shade400),
+                            ),
+                            child: _inlineVariantColorController.text.isEmpty
+                              ? const Icon(LucideIcons.palette, size: 14, color: Colors.grey)
+                              : null,
+                          ),
+                          Expanded(
+                            flex: 2,
+                            child: TextField(
+                              controller: _inlineVariantNameController,
+                              decoration: const InputDecoration(
+                                labelText: 'Varyant Adı',
+                                hintText: 'Örn: Kırmızı - XL',
+                                isDense: true,
+                                border: OutlineInputBorder(),
+                              ),
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          SizedBox(
+                            width: 90,
+                            child: TextField(
+                              controller: _inlineVariantColorController,
+                              decoration: const InputDecoration(
+                                labelText: 'Renk',
+                                hintText: '#FF0000',
+                                isDense: true,
+                                border: OutlineInputBorder(),
+                              ),
+                              style: const TextStyle(fontSize: 12),
+                              onChanged: (_) => setState(() {}), // Refresh preview
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: _inlineVariantPriceController,
+                              decoration: const InputDecoration(
+                                labelText: 'Fiyat (₺)',
+                                isDense: true,
+                                border: OutlineInputBorder(),
+                              ),
+                              style: const TextStyle(fontSize: 13),
+                              keyboardType: TextInputType.number,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: _inlineVariantStockController,
+                              decoration: const InputDecoration(
+                                labelText: 'Stok',
+                                isDense: true,
+                                border: OutlineInputBorder(),
+                              ),
+                              style: const TextStyle(fontSize: 13),
+                              keyboardType: TextInputType.number,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          ElevatedButton.icon(
+                            onPressed: _addInlineVariant,
+                            icon: const Icon(LucideIcons.check, size: 14),
+                            label: const Text('Ekle'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.green,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ),
         
@@ -1386,7 +1636,67 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
   }
 
-
+  // NEW: Add variant via inline form (popup-free)
+  Future<void> _addInlineVariant() async {
+    if (_inlineVariantNameController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Varyant adı boş olamaz'), backgroundColor: Colors.orange),
+      );
+      return;
+    }
+    
+    final productId = widget.product?.id;
+    if (productId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Önce ürünü kaydedin'), backgroundColor: Colors.orange),
+      );
+      return;
+    }
+    
+    setState(() => _isSaving = true);
+    
+    try {
+      final name = _inlineVariantNameController.text;
+      final randomSuffix = DateTime.now().microsecondsSinceEpoch.toString().substring(10);
+      final sku = _inlineVariantSkuController.text.isNotEmpty 
+          ? _inlineVariantSkuController.text 
+          : '${_skuController.text}-${_slugify(name)}-$randomSuffix';
+      final price = double.tryParse(_inlineVariantPriceController.text) ?? (double.tryParse(_priceController.text) ?? 0);
+      final stock = int.tryParse(_inlineVariantStockController.text) ?? 0;
+      final colorHex = _inlineVariantColorController.text.trim();
+      
+      await _productRepo.createVariant({
+        'product_id': productId,
+        'name': name,
+        'sku': sku,
+        'price': price,
+        'stock_quantity': stock,
+        'stock_status': stock > 0 ? 'in_stock' : 'out_of_stock',
+        'is_active': true,
+        'options': colorHex.isNotEmpty ? {'colorHex': colorHex} : null, // NEW: Save color in options
+      });
+      
+      // Clear form and hide
+      _inlineVariantNameController.clear();
+      _inlineVariantSkuController.clear();
+      _inlineVariantPriceController.clear();
+      _inlineVariantStockController.text = '0';
+      _inlineVariantColorController.clear(); // Clear color
+      setState(() => _showInlineVariantForm = false);
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$name varyantı eklendi ✓'), backgroundColor: Colors.green, duration: const Duration(seconds: 1)),
+      );
+      
+      _refreshProduct();
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red),
+      );
+    } finally {
+      setState(() => _isSaving = false);
+    }
+  }
 
   Future<void> _createVariantAsync(Map<String, dynamic> data) async {
     try {
@@ -1418,6 +1728,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
            _stockController.text = _calculateTotalStock().toString();
          }
       });
+    }
+  }
+
+  // Parse hex color string to Color for inline preview
+  Color _parseColorHex(String hex) {
+    if (hex.isEmpty) return Colors.grey.shade200;
+    try {
+      final cleanHex = hex.replaceAll('#', '').trim();
+      if (cleanHex.length == 6) {
+        return Color(int.parse('0xFF$cleanHex'));
+      }
+      return Colors.grey.shade200;
+    } catch (_) {
+      return Colors.grey.shade200;
     }
   }
 
@@ -1516,65 +1840,64 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         _buildSectionCard(
           title: 'Organizasyon',
           children: [
-            // Multi-Category Selector
-            const Text('Kategoriler', style: TextStyle(fontSize: 14, color: Colors.grey)),
+            // Multi-Category Selector - INLINE CHECKBOXES
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Kategoriler (${_selectedCategoryIds.length})', 
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                if (_selectedCategoryIds.isNotEmpty)
+                  TextButton(
+                    onPressed: () => setState(() => _selectedCategoryIds.clear()),
+                    child: const Text('Temizle', style: TextStyle(fontSize: 12)),
+                  ),
+              ],
+            ),
             const SizedBox(height: 8),
             Container(
                width: double.infinity,
-               padding: const EdgeInsets.all(12),
+               constraints: const BoxConstraints(maxHeight: 200),
                decoration: BoxDecoration(
                  border: Border.all(color: Colors.grey.shade300),
                  borderRadius: BorderRadius.circular(8),
                ),
-               child: Column(
-                 crossAxisAlignment: CrossAxisAlignment.start,
-                 children: [
-                   if (_selectedCategoryIds.isEmpty)
-                     const Text('Hiçbir kategori seçilmedi.', style: TextStyle(color: Colors.grey, fontSize: 13, fontStyle: FontStyle.italic)),
-                   
-                   if (_selectedCategoryIds.isNotEmpty)
-                     Wrap(
-                       spacing: 8,
-                       runSpacing: 8,
-                       children: _selectedCategoryIds.map((id) {
-                          final cat = _categories.firstWhere((c) => c.id == id, orElse: () => Category(id: id, name: 'Bilinmeyen', slug: ''));
-                          return Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).primaryColor.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.2)),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(cat.name, style: TextStyle(fontSize: 12, color: Theme.of(context).primaryColor, fontWeight: FontWeight.w500)),
-                                const SizedBox(width: 4),
-                                InkWell(
-                                  onTap: () => setState(() => _selectedCategoryIds.remove(id)),
-                                  child: Icon(LucideIcons.x, size: 14, color: Theme.of(context).primaryColor),
-                                )
-                              ],
-                            ),
-                          );
-                       }).toList(),
-                     ),
-
-                   const SizedBox(height: 12),
-                   SizedBox(
-                     width: double.infinity,
-                     child: OutlinedButton.icon(
-                       onPressed: _showCategorySelectionDialog,
-                       icon: const Icon(LucideIcons.list, size: 16),
-                       label: const Text('Kategorileri Düzenle/Seç'),
-                       style: OutlinedButton.styleFrom(
-                         padding: const EdgeInsets.symmetric(vertical: 12),
-                         side: const BorderSide(color: Colors.grey),
-                       ),
-                     ),
-                   )
-                 ],
-               ),
+               child: _categories.isEmpty
+                 ? const Center(child: Padding(
+                     padding: EdgeInsets.all(16),
+                     child: Text('Yükleniyor...', style: TextStyle(color: Colors.grey)),
+                   ))
+                 : ListView.builder(
+                     shrinkWrap: true,
+                     itemCount: _categories.length,
+                     itemBuilder: (context, index) {
+                       final cat = _categories[index];
+                       final isSelected = _selectedCategoryIds.contains(cat.id);
+                       final level = cat.parentId == null ? 0 : 1; // Simple hierarchy
+                       return CheckboxListTile(
+                         value: isSelected,
+                         onChanged: (val) => setState(() {
+                           if (val == true) {
+                             _selectedCategoryIds.add(cat.id);
+                           } else {
+                             _selectedCategoryIds.remove(cat.id);
+                           }
+                         }),
+                         title: Row(
+                           children: [
+                             if (level > 0) const SizedBox(width: 16),
+                             if (level > 0) Icon(LucideIcons.cornerDownRight, size: 12, color: Colors.grey.shade400),
+                             if (level > 0) const SizedBox(width: 4),
+                             Expanded(child: Text(cat.name, style: TextStyle(fontSize: 13, fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal))),
+                           ],
+                         ),
+                         dense: true,
+                         visualDensity: VisualDensity.compact,
+                         controlAffinity: ListTileControlAffinity.leading,
+                         activeColor: Theme.of(context).primaryColor,
+                         contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                       );
+                     },
+                   ),
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
