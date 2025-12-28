@@ -84,22 +84,24 @@ export function HeroSection({ features, heroConfig }: HeroSectionProps) {
               })}
             </div>
           </div>
+          {/* Hero Image - Proper aspect ratio to show full image */}
           <div className="relative order-1 lg:order-2">
-            <div className="relative aspect-[2/1] w-full overflow-hidden rounded-xl lg:rounded-2xl bg-gradient-to-br from-background to-secondary shadow-lg">
-              <Image
-                src={imageUrl}
-                alt="Premium Vape Koleksiyonu"
-                fill
-                sizes="(max-width: 768px) 100vw, 50vw"
-                className="object-contain"
-                priority
-              />
+            <div className="relative w-full overflow-hidden rounded-xl lg:rounded-2xl bg-secondary shadow-lg">
+              {/* Use natural aspect ratio container - responsive height */}
+              <div className="relative aspect-[16/10]">
+                <Image
+                  src={imageUrl}
+                  alt="Premium Vape Koleksiyonu"
+                  fill
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  className="object-contain"
+                  priority
+                />
+              </div>
             </div>
           </div>
         </div>
       </div>
     </section>
   )
-
 }
-
