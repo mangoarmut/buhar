@@ -86,7 +86,7 @@ export function HeroSection({ features, heroConfig }: HeroSectionProps) {
           </div>
           {/* Hero Image - Proper aspect ratio to show full image */}
           <div className="relative order-1 lg:order-2">
-            <div className="relative w-full overflow-hidden rounded-xl lg:rounded-2xl bg-secondary shadow-lg">
+            <div className="relative w-full overflow-hidden rounded-xl lg:rounded-2xl bg-background">
               {/* Use natural aspect ratio container - responsive height */}
               <div className="relative aspect-[16/10]">
                 <Image
