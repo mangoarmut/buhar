@@ -78,18 +78,18 @@ export function Header() {
     loadData()
   }, [])
 
-  // Instant Search with Fuse.js
+  // Debounced Search with Fuse.js
   useEffect(() => {
     if (searchQuery.length > 1) {
-      if (searchIndex.length > 0) {
-        // Client-side fuzzy search
-        const results = fuse.search(searchQuery)
-        setSearchResults(results.map(r => r.item).slice(0, 5))
-        setShowSearch(true)
-      } else {
-        // Fallback to server search if index not ready (should generally be ready)
-        // Or simply wait.
-      }
+      // Debounce: wait 300ms after user stops typing
+      const timeoutId = setTimeout(() => {
+        if (searchIndex.length > 0) {
+          const results = fuse.search(searchQuery)
+          setSearchResults(results.map(r => r.item).slice(0, 5))
+          setShowSearch(true)
+        }
+      }, 300)
+      return () => clearTimeout(timeoutId)
     } else {
       setSearchResults([])
       setShowSearch(false)

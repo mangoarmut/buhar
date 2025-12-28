@@ -258,8 +258,9 @@ export async function getSearchIndex(storeSlug: string = siteConfig.storeSlug): 
     const { data, error } = await supabase
         .from("products")
         .select("id, name, slug, image_url, price, category:categories!products_category_id_fkey(name, slug)")
-        // .eq("store_slug", storeSlug)
+        .eq("is_active", true) // Filter out deleted products
         .order("created_at", { ascending: false })
+        .limit(500) // Limit to prevent huge index
 
     if (error) {
         console.error("Error fetching search index:", error)
