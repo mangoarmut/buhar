@@ -8,7 +8,18 @@ export default function robots(): MetadataRoute.Robots {
             {
                 userAgent: '*',
                 allow: '/',
-                disallow: ['/api/', '/sepet', '/odeme', '/favoriler', '/karsilastir'],
+                disallow: [
+                    '/api/', 
+                    '/sepet', 
+                    '/odeme', 
+                    '/favoriler', 
+                    '/karsilastir',
+                    '/hesabim/',
+                    '/giris',
+                    '/kayit-ol',
+                    '/admin/',
+                    '/sifremi-unuttum'
+                ],
             },
         ],
         sitemap: `${SITE_URL}/sitemap.xml`,
