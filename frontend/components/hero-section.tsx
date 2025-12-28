@@ -44,7 +44,7 @@ export function HeroSection({ features, heroConfig }: HeroSectionProps) {
 
   return (
     <section className="relative overflow-hidden bg-background">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary/20 via-transparent to-transparent" />
+      <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary/20 via-transparent to-transparent" />
       <div className="container mx-auto px-4 py-8 md:py-16 lg:py-24">
         <div className="grid gap-6 lg:grid-cols-2 lg:gap-12 items-center">
           {/* Text Content - First on mobile */}
