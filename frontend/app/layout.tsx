@@ -214,6 +214,7 @@ export default async function RootLayout({
                   __html: `
                     window.OneSignalDeferred = window.OneSignalDeferred || [];
                     OneSignalDeferred.push(async function(OneSignal) {
+                      if (window.location.hostname === 'localhost') return;
                       await OneSignal.init({
                         appId: "${store.integrations.onesignal_app_id}",
                         notifyButton: {

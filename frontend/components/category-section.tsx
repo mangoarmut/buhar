@@ -81,9 +81,10 @@ function CategoryCard({ category }: { category: Category }) {
     <Link href={`/urunler?kategori=${category.slug}`} className="group block">
       <div className="relative aspect-square overflow-hidden rounded-full border-2 border-border bg-white shadow-sm transition-transform group-hover:scale-105">
         <Image
-          src={category.image || "/placeholder.png"}
+          src={category.image || "/placeholder.jpg"}
           alt={category.name}
           fill
+          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 20vw"
           className="object-cover object-center"
         />
       </div>
