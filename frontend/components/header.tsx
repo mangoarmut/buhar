@@ -1,8 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { useState, useEffect, useRef, useMemo } from "react"
-import { ShoppingCart, Menu, X, Search, ChevronDown, Heart, BarChart3, User as UserIcon, Bell, LogOut, Package, Settings } from "lucide-react"
+import { useState, useEffect, useRef } from "react"
+import { ShoppingCart, Menu, X, Search, Heart, BarChart3, User as UserIcon, Bell, LogOut, Package } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -27,68 +27,26 @@ import { ThemeToggle } from "@/components/theme-toggle"
 import { createClient } from "@/lib/supabase/client"
 import type { User, AuthChangeEvent, Session } from "@supabase/supabase-js"
 
-import Fuse from "fuse.js"
+// --- EXTRACTED COMPONENTS TO FIX FOCUS LOSS ---
 
-export function Header() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [searchQuery, setSearchQuery] = useState("")
-  const [searchResults, setSearchResults] = useState<Partial<Product>[]>([])
-  const [showSearch, setShowSearch] = useState(false)
-  const [categories, setCategories] = useState<Category[]>([])
-  // Removed searchIndex state as we now use server-side search
-  // const [searchIndex, setSearchIndex] = useState<Partial<Product>[]>([])
-
-  const [user, setUser] = useState<User | null>(null)
+const SearchBar = ({
+  className = "",
+  searchQuery,
+  setSearchQuery,
+  showSearch,
+  setShowSearch,
+  searchResults
+}: {
+  className?: string
+  searchQuery: string
+  setSearchQuery: (q: string) => void
+  showSearch: boolean
+  setShowSearch: (s: boolean) => void
+  searchResults: Partial<Product>[]
+}) => {
   const searchRef = useRef<HTMLDivElement>(null)
 
-  const { totalItems } = useCart()
-  const { favorites } = useFavorites()
-  const { compareList } = useCompare()
-  const { unreadCount } = useNotifications()
-  const siteConfig = useSiteConfig()
-
-  // Removed Fuse instance memo
-
-  // Fetch only categories
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const categoriesRes = await fetch('/api/categories')
-
-        if (categoriesRes.ok) {
-          const categoriesData = await categoriesRes.json()
-          setCategories(categoriesData)
-        }
-      } catch (error) {
-        console.error('Error fetching header data:', error)
-      }
-    }
-    loadData()
-  }, [])
-
-  // Server-Side Search
-  useEffect(() => {
-    if (searchQuery.length > 1) {
-      const timeoutId = setTimeout(async () => {
-        try {
-          const res = await fetch(`/api/search?q=${encodeURIComponent(searchQuery)}`)
-          if (res.ok) {
-            const results = await res.json()
-            setSearchResults(results)
-            setShowSearch(true)
-          }
-        } catch (e) {
-          console.error('Search error:', e)
-        }
-      }, 300)
-      return () => clearTimeout(timeoutId)
-    } else {
-      setSearchResults([])
-      setShowSearch(false)
-    }
-  }, [searchQuery])
-
-  // Close search on click outside
+  // Use local click outside listener inside this component
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
@@ -97,185 +55,9 @@ export function Header() {
     }
     document.addEventListener("mousedown", handleClickOutside)
     return () => document.removeEventListener("mousedown", handleClickOutside)
-  }, [])
+  }, [setShowSearch])
 
-  // Auth state listener + notification polling
-  useEffect(() => {
-    const supabase = createClient()
-
-    const fetchUser = async () => {
-      const { data: { user } } = await supabase.auth.getUser()
-      setUser(user)
-    }
-
-    fetchUser()
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
-      setUser(session?.user ?? null)
-    })
-
-    return () => {
-      subscription.unsubscribe()
-    }
-  }, [])
-
-  const handleSignOut = async () => {
-    const supabase = createClient()
-    await supabase.auth.signOut()
-    setUser(null)
-    window.location.href = '/'
-  }
-
-  const headerStyle = siteConfig.themeConfig?.layout?.header_style || 'default'
-
-  const largeLogo = siteConfig.themeConfig?.layout?.large_logo
-
-  const Logo = ({ size = 'normal' }: { size?: 'normal' | 'large' }) => {
-    if (largeLogo) {
-      return (
-        <Link href="/" className="flex items-center">
-          <img
-            src={largeLogo}
-            alt={siteConfig.name}
-            className={`${size === 'large' ? "h-14" : "h-10"} w-auto object-contain`}
-          />
-        </Link>
-      )
-    }
-    return (
-      <Link href="/" className="flex items-center gap-2">
-        <img src={siteConfig.logo || "/android-chrome-192x192.png"} alt={siteConfig.name} className={size === 'large' ? "w-12 h-12" : "w-10 h-10"} />
-        <span className={`${size === 'large' ? 'text-2xl' : 'text-xl'} font-bold text-foreground`}>{siteConfig.name}</span>
-      </Link>
-    )
-  }
-
-  // Common Nav Links
-  const NavLinks = () => {
-    const rootCategories = categories.filter(c => !c.parentId);
-    const getChildren = (id: string) => categories.filter(c => c.parentId === id);
-
-    return (
-      <NavigationMenu>
-        <NavigationMenuList>
-          <NavigationMenuItem>
-            <NavigationMenuLink asChild>
-              <Link href="/" className={navigationMenuTriggerStyle()}>
-                Ana Sayfa
-              </Link>
-            </NavigationMenuLink>
-          </NavigationMenuItem>
-
-          {/* Dynamic Category Tree */}
-          {rootCategories.map(root => {
-            const children = getChildren(root.id);
-            if (children.length > 0) {
-              return (
-                <NavigationMenuItem key={root.id}>
-                  <NavigationMenuTrigger>{root.name}</NavigationMenuTrigger>
-                  <NavigationMenuContent>
-                    <ul className="grid w-[400px] gap-3 p-4 md:w-[500px] md:grid-cols-2 lg:w-[600px]">
-                      {/* Root Category Header/Link */}
-                      <li className="row-span-3 col-span-1">
-                        <NavigationMenuLink asChild>
-                          <Link
-                            className="flex h-full w-full select-none flex-col justify-end rounded-md bg-gradient-to-b from-muted/50 to-muted p-6 no-underline outline-none focus:shadow-md"
-                            href={`/urunler?kategori=${root.slug}`}
-                          >
-                            <div className="mb-2 mt-4 text-lg font-medium">
-                              Tüm {root.name}
-                            </div>
-                            <p className="text-sm leading-tight text-muted-foreground">
-                              {root.description || `${root.name} ürünlerini inceleyin.`}
-                            </p>
-                          </Link>
-                        </NavigationMenuLink>
-                      </li>
-                      {children.map(child => (
-                        <li key={child.id}>
-                          <NavigationMenuLink asChild>
-                            <Link
-                              href={`/urunler?kategori=${child.slug}`}
-                              className="block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground"
-                            >
-                              <div className="text-sm font-medium leading-none">{child.name}</div>
-                            </Link>
-                          </NavigationMenuLink>
-                        </li>
-                      ))}
-                    </ul>
-                  </NavigationMenuContent>
-                </NavigationMenuItem>
-              )
-            }
-            // Logic works but what if too many roots?
-            // Usually we have 1 "Kategoriler" item with Mega Menu OR Top Level Categories.
-            // Requirement was: "Üzerine gelince açılan bir menü (Dropdown) yapısı". 
-            // If I list ALL roots as NavItems, it might clutter.
-            // Better Approach: Single "Kategoriler" Trigger -> Mega Menu with Columns.
-            return null;
-          })}
-
-          {/* Single "Kategoriler" Mega Menu Option (Better for extensive lists) */}
-          <NavigationMenuItem>
-            <NavigationMenuTrigger>Kategoriler</NavigationMenuTrigger>
-            <NavigationMenuContent>
-              <ul className="grid w-[400px] gap-3 p-4 md:w-[600px] md:grid-cols-3 lg:w-[800px]">
-                {rootCategories.map((root) => {
-                  const children = getChildren(root.id);
-                  return (
-                    <li key={root.id} className="row-span-1 group">
-                      <Link href={`/urunler?kategori=${root.slug}`} className="block mb-2 text-sm font-bold text-foreground hover:text-primary">
-                        {root.name}
-                      </Link>
-                      {children.length > 0 && (
-                        <ul className="space-y-1">
-                          {children.slice(0, 5).map(child => (
-                            <li key={child.id}>
-                              <Link href={`/urunler?kategori=${child.slug}`} className="text-sm text-muted-foreground hover:text-foreground">
-                                {child.name}
-                              </Link>
-                            </li>
-                          ))}
-                          {children.length > 5 && (
-                            <li><Link href={`/urunler?kategori=${root.slug}`} className="text-xs text-primary underline">Tümünü Gör</Link></li>
-                          )}
-                        </ul>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
-            </NavigationMenuContent>
-          </NavigationMenuItem>
-
-          <NavigationMenuItem>
-            <NavigationMenuLink asChild>
-              <Link href="/urunler" className={navigationMenuTriggerStyle()}>
-                Tüm Ürünler
-              </Link>
-            </NavigationMenuLink>
-          </NavigationMenuItem>
-          <NavigationMenuItem>
-            <NavigationMenuLink asChild>
-              <Link href="/hakkimizda" className={navigationMenuTriggerStyle()}>
-                Hakkımızda
-              </Link>
-            </NavigationMenuLink>
-          </NavigationMenuItem>
-          <NavigationMenuItem>
-            <NavigationMenuLink asChild>
-              <Link href="/iletisim" className={navigationMenuTriggerStyle()}>
-                İletişim
-              </Link>
-            </NavigationMenuLink>
-          </NavigationMenuItem>
-        </NavigationMenuList>
-      </NavigationMenu>
-    )
-  }
-
-  const SearchBar = ({ className = "" }: { className?: string }) => (
+  return (
     <div className={`hidden items-center gap-2 md:flex relative ${className}`} ref={searchRef}>
       <div className="relative">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -311,8 +93,26 @@ export function Header() {
       )}
     </div>
   )
+}
 
-  const Actions = () => (
+const HeaderActions = ({
+  user,
+  handleSignOut,
+  mobileMenuOpen,
+  setMobileMenuOpen
+}: {
+  user: User | null
+  handleSignOut: () => void
+  mobileMenuOpen: boolean
+  setMobileMenuOpen: (o: boolean) => void
+}) => {
+  // Hooks called internally
+  const { totalItems } = useCart()
+  const { favorites } = useFavorites()
+  const { compareList } = useCompare()
+  const { unreadCount } = useNotifications()
+
+  return (
     <div className="flex items-center gap-2">
       <ThemeToggle />
 
@@ -425,8 +225,232 @@ export function Header() {
       </Button>
     </div>
   )
+}
 
-  // Secondary Nav for Centered Layout (Below main header)
+// --- MAIN HEADER COMPONENT ---
+
+export function Header() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState("")
+  const [searchResults, setSearchResults] = useState<Partial<Product>[]>([])
+  const [showSearch, setShowSearch] = useState(false)
+  const [categories, setCategories] = useState<Category[]>([])
+  const [user, setUser] = useState<User | null>(null)
+
+  const siteConfig = useSiteConfig()
+
+  // Fetch only categories
+  useEffect(() => {
+    async function loadData() {
+      try {
+        const categoriesRes = await fetch('/api/categories')
+
+        if (categoriesRes.ok) {
+          const categoriesData = await categoriesRes.json()
+          setCategories(categoriesData)
+        }
+      } catch (error) {
+        console.error('Error fetching header data:', error)
+      }
+    }
+    loadData()
+  }, [])
+
+  // Server-Side Search
+  useEffect(() => {
+    if (searchQuery.length > 1) {
+      const timeoutId = setTimeout(async () => {
+        try {
+          const res = await fetch(`/api/search?q=${encodeURIComponent(searchQuery)}`)
+          if (res.ok) {
+            const results = await res.json()
+            setSearchResults(results)
+            setShowSearch(true)
+          }
+        } catch (e) {
+          console.error('Search error:', e)
+        }
+      }, 300)
+      return () => clearTimeout(timeoutId)
+    } else {
+      setSearchResults([])
+      setShowSearch(false)
+    }
+  }, [searchQuery])
+
+  // Click outside listener removed from here as SearchBar handles its own
+
+  // Auth state listener + notification polling
+  useEffect(() => {
+    const supabase = createClient()
+
+    const fetchUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      setUser(user)
+    }
+
+    fetchUser()
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
+      setUser(session?.user ?? null)
+    })
+
+    return () => {
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  const handleSignOut = async () => {
+    const supabase = createClient()
+    await supabase.auth.signOut()
+    setUser(null)
+    window.location.href = '/'
+  }
+
+  const headerStyle = siteConfig.themeConfig?.layout?.header_style || 'default'
+  const largeLogo = siteConfig.themeConfig?.layout?.large_logo
+
+  const Logo = ({ size = 'normal' }: { size?: 'normal' | 'large' }) => {
+    if (largeLogo) {
+      return (
+        <Link href="/" className="flex items-center">
+          <img
+            src={largeLogo}
+            alt={siteConfig.name}
+            className={`${size === 'large' ? "h-14" : "h-10"} w-auto object-contain`}
+          />
+        </Link>
+      )
+    }
+    return (
+      <Link href="/" className="flex items-center gap-2">
+        <img src={siteConfig.logo || "/android-chrome-192x192.png"} alt={siteConfig.name} className={size === 'large' ? "w-12 h-12" : "w-10 h-10"} />
+        <span className={`${size === 'large' ? 'text-2xl' : 'text-xl'} font-bold text-foreground`}>{siteConfig.name}</span>
+      </Link>
+    )
+  }
+
+  // Common Nav Links
+  const NavLinks = () => {
+    const rootCategories = categories.filter(c => !c.parentId);
+    const getChildren = (id: string) => categories.filter(c => c.parentId === id);
+
+    return (
+      <NavigationMenu>
+        <NavigationMenuList>
+          <NavigationMenuItem>
+            <NavigationMenuLink asChild>
+              <Link href="/" className={navigationMenuTriggerStyle()}>
+                Ana Sayfa
+              </Link>
+            </NavigationMenuLink>
+          </NavigationMenuItem>
+
+          {/* Dynamic Category Tree */}
+          {rootCategories.map(root => {
+            const children = getChildren(root.id);
+            if (children.length > 0) {
+              return (
+                <NavigationMenuItem key={root.id}>
+                  <NavigationMenuTrigger>{root.name}</NavigationMenuTrigger>
+                  <NavigationMenuContent>
+                    <ul className="grid w-[400px] gap-3 p-4 md:w-[500px] md:grid-cols-2 lg:w-[600px]">
+                      {/* Root Category Header/Link */}
+                      <li className="row-span-3 col-span-1">
+                        <NavigationMenuLink asChild>
+                          <Link
+                            className="flex h-full w-full select-none flex-col justify-end rounded-md bg-gradient-to-b from-muted/50 to-muted p-6 no-underline outline-none focus:shadow-md"
+                            href={`/urunler?kategori=${root.slug}`}
+                          >
+                            <div className="mb-2 mt-4 text-lg font-medium">
+                              Tüm {root.name}
+                            </div>
+                            <p className="text-sm leading-tight text-muted-foreground">
+                              {root.description || `${root.name} ürünlerini inceleyin.`}
+                            </p>
+                          </Link>
+                        </NavigationMenuLink>
+                      </li>
+                      {children.map(child => (
+                        <li key={child.id}>
+                          <NavigationMenuLink asChild>
+                            <Link
+                              href={`/urunler?kategori=${child.slug}`}
+                              className="block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground"
+                            >
+                              <div className="text-sm font-medium leading-none">{child.name}</div>
+                            </Link>
+                          </NavigationMenuLink>
+                        </li>
+                      ))}
+                    </ul>
+                  </NavigationMenuContent>
+                </NavigationMenuItem>
+              )
+            }
+            return null;
+          })}
+
+          {/* Single "Kategoriler" Mega Menu Option */}
+          <NavigationMenuItem>
+            <NavigationMenuTrigger>Kategoriler</NavigationMenuTrigger>
+            <NavigationMenuContent>
+              <ul className="grid w-[400px] gap-3 p-4 md:w-[600px] md:grid-cols-3 lg:w-[800px]">
+                {rootCategories.map((root) => {
+                  const children = getChildren(root.id);
+                  return (
+                    <li key={root.id} className="row-span-1 group">
+                      <Link href={`/urunler?kategori=${root.slug}`} className="block mb-2 text-sm font-bold text-foreground hover:text-primary">
+                        {root.name}
+                      </Link>
+                      {children.length > 0 && (
+                        <ul className="space-y-1">
+                          {children.slice(0, 5).map(child => (
+                            <li key={child.id}>
+                              <Link href={`/urunler?kategori=${child.slug}`} className="text-sm text-muted-foreground hover:text-foreground">
+                                {child.name}
+                              </Link>
+                            </li>
+                          ))}
+                          {children.length > 5 && (
+                            <li><Link href={`/urunler?kategori=${root.slug}`} className="text-xs text-primary underline">Tümünü Gör</Link></li>
+                          )}
+                        </ul>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            </NavigationMenuContent>
+          </NavigationMenuItem>
+
+          <NavigationMenuItem>
+            <NavigationMenuLink asChild>
+              <Link href="/urunler" className={navigationMenuTriggerStyle()}>
+                Tüm Ürünler
+              </Link>
+            </NavigationMenuLink>
+          </NavigationMenuItem>
+          <NavigationMenuItem>
+            <NavigationMenuLink asChild>
+              <Link href="/hakkimizda" className={navigationMenuTriggerStyle()}>
+                Hakkımızda
+              </Link>
+            </NavigationMenuLink>
+          </NavigationMenuItem>
+          <NavigationMenuItem>
+            <NavigationMenuLink asChild>
+              <Link href="/iletisim" className={navigationMenuTriggerStyle()}>
+                İletişim
+              </Link>
+            </NavigationMenuLink>
+          </NavigationMenuItem>
+        </NavigationMenuList>
+      </NavigationMenu>
+    )
+  }
+
+  // Secondary Nav for Centered Layout
   const BottomNav = () => (
     <div className="hidden lg:flex justify-center py-3 border-t border-border">
       <NavLinks />
@@ -440,27 +464,34 @@ export function Header() {
       {headerStyle === 'centered' && (
         <div className="flex flex-col w-full">
           <div className="container mx-auto px-4 h-20 flex items-center justify-between relative">
-            {/* Left: Search (Desktop) / Menu (Mobile) */}
             <div className="flex-1 flex justify-start items-center">
               <Button variant="ghost" size="icon" className="lg:hidden mr-2" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
                 <Menu className="h-6 w-6" />
               </Button>
               <div className="hidden lg:block w-64">
-                <SearchBar />
+                <SearchBar
+                  searchQuery={searchQuery}
+                  setSearchQuery={setSearchQuery}
+                  showSearch={showSearch}
+                  setShowSearch={setShowSearch}
+                  searchResults={searchResults}
+                />
               </div>
             </div>
 
-            {/* Center: Logo */}
             <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
               <Logo size="large" />
             </div>
 
-            {/* Right: Actions */}
             <div className="flex-1 flex justify-end items-center gap-2">
-              <Actions />
+              <HeaderActions
+                user={user}
+                handleSignOut={handleSignOut}
+                mobileMenuOpen={mobileMenuOpen}
+                setMobileMenuOpen={setMobileMenuOpen}
+              />
             </div>
           </div>
-          {/* Navigation Row (Desktop Only) */}
           <BottomNav />
         </div>
       )}
@@ -468,12 +499,10 @@ export function Header() {
       {/* === MINIMAL LAYOUT (Search Focused / Marketplace Style) === */}
       {headerStyle === 'minimal' && (
         <div className="container mx-auto px-4 h-16 flex items-center gap-4 justify-between">
-          {/* Logo Left */}
           <div className="shrink-0">
             <Logo />
           </div>
 
-          {/* Search Center (Max Width) */}
           <div className="flex-1 max-w-2xl hidden md:block px-4">
             <div className="relative group">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -486,12 +515,12 @@ export function Header() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onFocus={() => searchQuery.length > 1 && setShowSearch(true)}
               />
-              {/* Reuse existing search dropdown logic if needed, or keeping minimal w/o dropdown for now */}
+              {/* Reuse existing search dropdown logic if needed */}
               {showSearch && searchResults.length > 0 && (
                 <div className="absolute top-full left-0 right-0 mt-2 bg-card border border-border rounded-lg shadow-xl overflow-hidden z-50">
-                  {searchResults.map((product) => (
+                  {searchResults.map((product: any) => (
                     <Link key={product.id} href={`/urun/${product.slug || product.id}`} onClick={() => { setShowSearch(false); setSearchQuery("") }} className="flex items-center gap-3 p-3 hover:bg-secondary/50">
-                      <img src={product.image || "/placeholder.svg"} className="h-8 w-8 rounded object-cover" alt="" />
+                      <img src={(product as any).image_url || product.image || "/placeholder.svg"} className="h-8 w-8 rounded object-cover" alt="" />
                       <div className="flex-1 min-w-0">
                         <div className="font-medium truncate">{product.name}</div>
                       </div>
@@ -503,12 +532,16 @@ export function Header() {
             </div>
           </div>
 
-          {/* Actions Right */}
           <div className="flex items-center gap-2 shrink-0">
             <div className="md:hidden">
               <Button variant="ghost" size="icon" onClick={() => setShowSearch(!showSearch)}><Search className="h-5 w-5" /></Button>
             </div>
-            <Actions />
+            <HeaderActions
+              user={user}
+              handleSignOut={handleSignOut}
+              mobileMenuOpen={mobileMenuOpen}
+              setMobileMenuOpen={setMobileMenuOpen}
+            />
             <Button variant="ghost" size="icon" className="lg:hidden ml-1" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
               <Menu className="h-5 w-5" />
             </Button>
@@ -529,8 +562,21 @@ export function Header() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden xl:block w-64"><SearchBar /></div>
-            <Actions />
+            <div className="hidden xl:block w-64">
+              <SearchBar
+                searchQuery={searchQuery}
+                setSearchQuery={setSearchQuery}
+                showSearch={showSearch}
+                setShowSearch={setShowSearch}
+                searchResults={searchResults}
+              />
+            </div>
+            <HeaderActions
+              user={user}
+              handleSignOut={handleSignOut}
+              mobileMenuOpen={mobileMenuOpen}
+              setMobileMenuOpen={setMobileMenuOpen}
+            />
           </div>
         </div>
       )}
@@ -544,7 +590,6 @@ export function Header() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
-          {/* Mobile Results... */}
         </div>
       )}
 
