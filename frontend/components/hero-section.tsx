@@ -84,14 +84,13 @@ export function HeroSection({ features, heroConfig }: HeroSectionProps) {
               })}
             </div>
           </div>
-          {/* Image - Small on mobile, large on desktop */}
           <div className="relative order-1 lg:order-2">
-            <div className="relative aspect-[4/3] sm:aspect-square max-h-[200px] sm:max-h-[300px] lg:max-h-none overflow-hidden rounded-xl lg:rounded-2xl bg-secondary mx-auto lg:mx-0 w-full max-w-[300px] sm:max-w-[400px] lg:max-w-none">
+            <div className="relative aspect-video w-full overflow-hidden rounded-xl lg:rounded-2xl bg-secondary shadow-lg">
               <Image
                 src={imageUrl}
                 alt="Premium Vape Koleksiyonu"
                 fill
-                sizes="(max-width: 640px) 300px, (max-width: 1024px) 400px, 50vw"
+                sizes="(max-width: 768px) 100vw, 50vw"
                 className="object-cover"
                 priority
               />
