@@ -85,13 +85,13 @@ export function HeroSection({ features, heroConfig }: HeroSectionProps) {
             </div>
           </div>
           <div className="relative order-1 lg:order-2">
-            <div className="relative aspect-video w-full overflow-hidden rounded-xl lg:rounded-2xl bg-secondary shadow-lg">
+            <div className="relative aspect-[2/1] w-full overflow-hidden rounded-xl lg:rounded-2xl bg-gradient-to-br from-background to-secondary shadow-lg">
               <Image
                 src={imageUrl}
                 alt="Premium Vape Koleksiyonu"
                 fill
                 sizes="(max-width: 768px) 100vw, 50vw"
-                className="object-cover"
+                className="object-contain"
                 priority
               />
             </div>
