@@ -78,15 +78,22 @@ export function Header() {
     loadData()
   }, [])
 
-  // Debounced Search with Fuse.js
+  // Simple Debounced Search - Direct API call
   useEffect(() => {
     if (searchQuery.length > 1) {
-      // Debounce: wait 300ms after user stops typing
-      const timeoutId = setTimeout(() => {
-        if (searchIndex.length > 0) {
-          const results = fuse.search(searchQuery)
-          setSearchResults(results.map(r => r.item).slice(0, 5))
-          setShowSearch(true)
+      const timeoutId = setTimeout(async () => {
+        try {
+          // Simple client-side filter on cached index
+          if (searchIndex.length > 0) {
+            const query = searchQuery.toLowerCase()
+            const results = searchIndex
+              .filter((p: any) => p.name?.toLowerCase().includes(query))
+              .slice(0, 5)
+            setSearchResults(results)
+            setShowSearch(true)
+          }
+        } catch (e) {
+          console.error('Search error:', e)
         }
       }, 300)
       return () => clearTimeout(timeoutId)
@@ -94,7 +101,7 @@ export function Header() {
       setSearchResults([])
       setShowSearch(false)
     }
-  }, [searchQuery, fuse, searchIndex])
+  }, [searchQuery, searchIndex])
 
   // Close search on click outside
   useEffect(() => {
