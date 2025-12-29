@@ -142,14 +142,24 @@ export async function createOrder(orderData: CreateOrderData): Promise<OrderResu
     const customerName = `${orderData.billing.first_name} ${orderData.billing.last_name}`
 
     // Get store_id for multi-tenant support
-    // Default to HLW Likit store for now - could be passed from frontend
+    // Fetch dynamically based on config
+    const { getStoreIdBySlug } = await import('./api/stores')
+    const { siteConfig } = await import('./config')
+    
+    // Note: getStoreIdBySlug uses the client from lib/supabase/client which is fine here 
+    // or we can query directly since we have a supabase instance in this function
     const { data: storeData } = await supabase
         .from('stores')
         .select('id')
-        .eq('domain', 'hlwlikit.com')
+        .eq('slug', siteConfig.storeSlug)
         .single()
     
-    const storeId = storeData?.id || '65f6415b-d952-4a54-9141-382197739038' // Fallback to HLW store
+    const storeId = storeData?.id
+    
+    if (!storeId) {
+        console.error('CRITICAL: Store ID not found for slug:', siteConfig.storeSlug);
+        throw new Error('Mağaza bilgisi bulunamadı.');
+    }
 
     // Create order - using schema columns directly
     const { data: order, error: orderError } = await supabase

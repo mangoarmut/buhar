@@ -3,6 +3,8 @@ import type { DbProduct } from "./db-types"
 import type { Product } from "../data"
 import { transformProduct, transformProducts } from "./transformers"
 
+import { getStoreIdBySlug } from "./stores";
+
 export interface ProductQueryOptions {
     limit?: number
     offset?: number
@@ -62,11 +64,18 @@ export async function fetchProducts(options: ProductQueryOptions = {}): Promise<
     const actualOffset = page && per_page ? (page - 1) * per_page : offset
     const actualLimit = per_page || limit
 
+    // Fetch Store ID dynamically
+    const storeId = await getStoreIdBySlug(siteConfig.storeSlug)
+
     let query = supabase
-        .from("products") // Reverted to raw table for Single Tenant
+        .from("products") 
         .select(CARD_FIELDS, { count: "exact" })
-        .eq('is_active', true) // Only show active products
-    // .eq("store_slug", storeSlug) // Removed multi-tenant filter
+        .eq('is_active', true) 
+        .is('deleted_at', null) // Exclude soft-deleted
+    
+    if (storeId) {
+        query = query.eq('store_id', storeId)
+    }
 
     // Kategori filtresi - Multi-Category Support via Pivot Table
     if (categorySlug && categorySlug !== 'all') {
@@ -168,12 +177,19 @@ async function fetchProductsArray(options: ProductQueryOptions): Promise<Product
 
 export async function getProductBySlug(slug: string): Promise<Product | null> {
     const supabase = await createClient()
-    const { data, error } = await supabase
+    
+    let query = supabase
         .from("products")
         .select(DETAIL_FIELDS)
         .eq("slug", slug)
-        // .eq("store_slug", siteConfig.storeSlug)
-        .single()
+    
+    // Fetch Store ID dynamically
+    const storeId = await getStoreIdBySlug(siteConfig.storeSlug)
+    if (storeId) {
+        query = query.eq("store_id", storeId)
+    }
+
+    const { data, error } = await query.single()
 
     if (error || !data) {
         return null
@@ -254,14 +270,21 @@ export async function fetchCategories(options: { hide_empty?: boolean, per_page?
 export async function searchProducts(query: string, limit: number = 5): Promise<Partial<Product>[]> {
     const supabase = await createClient()
 
-    const { data, error } = await supabase
+    let searchQuery = supabase
         .from("products")
         .select("id, name, slug, image_url, price, category:categories!products_category_id_fkey(name, slug)")
         .eq("is_active", true)
-        .is("deleted_at", null) // Exclude soft-deleted products
+        .is("deleted_at", null)
         .ilike("name", `%${query}%`)
         .order("created_at", { ascending: false })
         .limit(limit)
+
+    const storeId = await getStoreIdBySlug(siteConfig.storeSlug)
+    if (storeId) {
+        searchQuery = searchQuery.eq('store_id', storeId)
+    }
+
+    const { data, error } = await searchQuery
 
     if (error) {
         console.error("Error searching products:", error)

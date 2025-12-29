@@ -44,11 +44,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Dynamic product pages
     let productPages: MetadataRoute.Sitemap = []
     try {
-        const { data: products } = await supabase
+        // Fetch Store ID logic replicated (or we can assume 'hlw-likit' slug if constant, but better dynamic)
+        const storeSlug = process.env.NEXT_PUBLIC_STORE_SLUG || 'hlw'
+        const { data: store } = await supabase.from('stores').select('id').eq('slug', storeSlug).single()
+        const storeId = store?.id
+
+        let query = supabase
             .from('products')
             .select('id, slug, updated_at')
             .eq('is_active', true)
-            .order('created_at', { ascending: false })
+        
+        if (storeId) {
+            query = query.eq('store_id', storeId)
+        }
+
+        const { data: products } = await query.order('created_at', { ascending: false })
 
         if (products) {
             productPages = products.map((product) => ({
