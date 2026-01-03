@@ -53,7 +53,7 @@ class PlatformRepository {
       final customersResponse = await _client
           .from('profiles')
           .select('*')
-          .eq('role', 'customer')
+          .not('role', 'in', '(super_admin,store_owner,store_admin,warehouse_staff)')
           .count(CountOption.exact);
       final customersCount = customersResponse.count;
 
