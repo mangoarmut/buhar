@@ -39,8 +39,8 @@ class _AdminLayoutState extends State<AdminLayout> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final userProvider = Provider.of<UserProvider>(context, listen: false);
-      if (userProvider.assignedStoreId != null) {
-         Provider.of<BadgeProvider>(context, listen: false).loadCounts(storeId: userProvider.assignedStoreId);
+      if (userProvider.currentStoreId != null) {
+         Provider.of<BadgeProvider>(context, listen: false).loadCounts(storeId: userProvider.currentStoreId);
       } else {
          // Should we load global if no store? Yes, for Super Admin.
          Provider.of<BadgeProvider>(context, listen: false).loadCounts();
@@ -181,6 +181,10 @@ class _AdminLayoutState extends State<AdminLayout> {
             onChanged: (storeId) {
               if (storeId != null) {
                 userProvider.switchStore(storeId);
+                // Reload badges for new store
+                Provider.of<BadgeProvider>(context, listen: false).loadCounts(storeId: storeId);
+                // Trigger rebuild
+                setState(() {});
               }
             },
           ),
