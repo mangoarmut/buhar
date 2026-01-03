@@ -49,11 +49,10 @@ class PlatformRepository {
         }
       }
 
-      // Get total customers
+      // Get total users (profiles)
       final customersResponse = await _client
           .from('profiles')
           .select('*')
-          .not('role', 'in', '(super_admin,store_owner,store_admin,warehouse_staff)')
           .count(CountOption.exact);
       final customersCount = customersResponse.count;
 
