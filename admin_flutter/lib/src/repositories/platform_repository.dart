@@ -23,16 +23,18 @@ class PlatformRepository {
   Future<PlatformMetrics> getPlatformMetrics() async {
     try {
       // Get total stores
-      final storesCount = await _client
+      final storesResponse = await _client
           .from('stores')
-          .select('*', const FetchOptions(count: CountOption.exact, head: true))
-          .count();
+          .select('*')
+          .count(CountOption.exact);
+      final storesCount = storesResponse.count;
 
       // Get total orders
-      final ordersCount = await _client
+      final ordersResponse = await _client
           .from('orders')
-          .select('*', const FetchOptions(count: CountOption.exact, head: true))
-          .count();
+          .select('*')
+          .count(CountOption.exact);
+      final ordersCount = ordersResponse.count;
 
       // Get total revenue
       final revenueResult = await _client
@@ -48,24 +50,26 @@ class PlatformRepository {
       }
 
       // Get total customers
-      final customersCount = await _client
+      final customersResponse = await _client
           .from('profiles')
-          .select('*', const FetchOptions(count: CountOption.exact, head: true))
+          .select('*')
           .eq('role', 'customer')
-          .count();
+          .count(CountOption.exact);
+      final customersCount = customersResponse.count;
 
       // Get total products
-      final productsCount = await _client
+      final productsResponse = await _client
           .from('products')
-          .select('*', const FetchOptions(count: CountOption.exact, head: true))
-          .count();
+          .select('*')
+          .count(CountOption.exact);
+      final productsCount = productsResponse.count;
 
       return PlatformMetrics(
-        totalStores: storesCount.count,
-        totalOrders: ordersCount.count,
+        totalStores: storesCount,
+        totalOrders: ordersCount,
         totalRevenue: totalRevenue,
-        totalCustomers: customersCount.count,
-        totalProducts: productsCount.count,
+        totalCustomers: customersCount,
+        totalProducts: productsCount,
       );
     } catch (e) {
       print('Error fetching platform metrics: $e');
