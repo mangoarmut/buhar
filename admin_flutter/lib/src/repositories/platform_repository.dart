@@ -39,13 +39,13 @@ class PlatformRepository {
       // Get total revenue
       final revenueResult = await _client
           .from('orders')
-          .select('total_amount')
+          .select('total')
           .eq('status', 'completed');
       
       double totalRevenue = 0;
       if (revenueResult is List) {
         for (var order in revenueResult) {
-          totalRevenue += (order['total_amount'] as num?)?.toDouble() ?? 0;
+          totalRevenue += (order['total'] as num?)?.toDouble() ?? 0;
         }
       }
 
