@@ -331,10 +331,18 @@ class _AdminLayoutState extends State<AdminLayout> {
                         onItemSelected: widget.onDestinationSelected,
                         actions: _buildActions(isDesktop),
                       ),
-                      Expanded(child: widget.body),
+                      Expanded(
+                        child: KeyedSubtree(
+                          key: ValueKey(Provider.of<UserProvider>(context).currentStoreId),
+                          child: widget.body,
+                        ),
+                      ),
                     ],
                   )
-                : widget.body,
+                : KeyedSubtree(
+                    key: ValueKey(Provider.of<UserProvider>(context).currentStoreId),
+                    child: widget.body,
+                  ),
             ),
           ),
         ],
