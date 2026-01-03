@@ -134,6 +134,7 @@ ALTER TABLE store_owners ENABLE ROW LEVEL SECURITY;
 
 -- Step 8: Create RLS policies
 -- user_store_access policies
+DROP POLICY IF EXISTS "Users can view their own store access" ON user_store_access;
 CREATE POLICY "Users can view their own store access"
   ON user_store_access FOR SELECT
   USING (
@@ -144,6 +145,7 @@ CREATE POLICY "Users can view their own store access"
     )
   );
 
+DROP POLICY IF EXISTS "Super admins can manage all store access" ON user_store_access;
 CREATE POLICY "Super admins can manage all store access"
   ON user_store_access FOR ALL
   USING (
@@ -154,6 +156,7 @@ CREATE POLICY "Super admins can manage all store access"
   );
 
 -- store_owners policies
+DROP POLICY IF EXISTS "Users can view their own store ownership" ON store_owners;
 CREATE POLICY "Users can view their own store ownership"
   ON store_owners FOR SELECT
   USING (
@@ -164,6 +167,7 @@ CREATE POLICY "Users can view their own store ownership"
     )
   );
 
+DROP POLICY IF EXISTS "Super admins can manage all store ownership" ON store_owners;
 CREATE POLICY "Super admins can manage all store ownership"
   ON store_owners FOR ALL
   USING (
