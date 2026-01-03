@@ -84,7 +84,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _loadDashboardData() async {
     try {
       final userProvider = Provider.of<UserProvider>(context, listen: false);
-      final storeId = userProvider.assignedStoreId;
+      final storeId = userProvider.currentStoreId; // Use current store, not assigned
       final isSuperAdmin = userProvider.isSuperAdmin;
       
       final revenue = await _orderRepo.getTotalRevenue(storeId: storeId);
