@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { useStoreSettings } from "@/hooks/use-store-settings"
 import { createClient } from "@/lib/supabase/client"
 
-import Image from "next/image"
+import { OptimizedImage } from "@/components/optimized-image"
 import Link from "next/link"
 import { Header } from "@/components/header"
 import { Footer } from "@/components/footer"
@@ -99,7 +99,7 @@ export default function CartPage() {
                     <div className="flex gap-4 p-4">
                       {/* Product Image */}
                       <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-secondary">
-                        <Image src={item.image || "/placeholder.svg"} alt={item.name} fill className="object-cover" />
+                        <OptimizedImage src={item.image || "/placeholder.svg"} alt={item.name} fill className="object-cover" />
                       </div>
 
                       {/* Product Details */}

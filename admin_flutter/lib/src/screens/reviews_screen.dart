@@ -1,3 +1,4 @@
+import '../widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/review.dart';
@@ -175,102 +176,82 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(LucideIcons.messageSquare, size: 64, color: Colors.grey.shade300),
+            Icon(LucideIcons.messageSquare, size: 64, color: AppColors.slate300),
             const SizedBox(height: 16),
-            Text('Kayıt bulunamadı', style: TextStyle(color: Colors.grey.shade500)),
+            const Text('Kayıt bulunamadı', style: TextStyle(color: AppColors.slate500)),
           ],
         ),
       );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.all(24),
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
       itemCount: reviews.length,
-      separatorBuilder: (c, i) => const SizedBox(height: 16),
       itemBuilder: (context, index) {
         final review = reviews[index];
-        return Card(
-           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-           child: Padding(
-             padding: const EdgeInsets.all(16),
-             child: Column(
-               crossAxisAlignment: CrossAxisAlignment.start,
-               children: [
-                 Row(
-                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                   children: [
-                     Row(
-                       children: [
-                         CircleAvatar(
-                           radius: 16,
-                           backgroundImage: review.user?.avatarUrl != null ? NetworkImage(review.user!.avatarUrl!) : null,
-                           child: review.user?.avatarUrl == null ? Text(review.user?.initials ?? 'U') : null,
-                         ),
-                         const SizedBox(width: 12),
-                         Column(
-                           crossAxisAlignment: CrossAxisAlignment.start,
-                           children: [
-                             Text(review.user?.fullName ?? review.customerName ?? 'Bilinmeyen Kullanıcı', style: const TextStyle(fontWeight: FontWeight.bold)),
-                             Text(review.productName ?? 'Bilinmeyen Ürün', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-                           ],
-                         ),
-                       ],
-                     ),
-                     Row(
-                      children: List.generate(5, (i) => Icon(
-                        i < review.rating ? LucideIcons.star : LucideIcons.star,
-                        size: 16,
-                        color: i < review.rating ? Colors.amber : Colors.grey.shade300,
-                      )),
-                     )
-                   ],
-                 ),
-                 const SizedBox(height: 12),
-                 Text(review.comment ?? '', style: const TextStyle(fontSize: 14)),
-                 const SizedBox(height: 16),
-                 Row(
-                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                   children: [
-                     Text(
-                       review.createdAt?.toString().substring(0, 16) ?? '',
-                       style: TextStyle(color: Colors.grey.shade400, fontSize: 12),
-                     ),
-                     Row(
-                       children: [
-                         if (showActions) ...[
-                           OutlinedButton.icon(
-                             onPressed: () => _updateStatus(review, 'rejected'),
-                             icon: const Icon(LucideIcons.x, size: 16),
-                             label: const Text('Reddet'),
-                             style: OutlinedButton.styleFrom(
-                               foregroundColor: Colors.red,
-                               side: BorderSide(color: Colors.red.withOpacity(0.5)),
-                             ),
-                           ),
-                           const SizedBox(width: 8),
-                           ElevatedButton.icon(
-                             onPressed: () => _updateStatus(review, 'approved'),
-                             icon: const Icon(LucideIcons.check, size: 16),
-                             label: const Text('Onayla'),
-                             style: ElevatedButton.styleFrom(
-                               backgroundColor: Colors.green,
-                               foregroundColor: Colors.white,
-                             ),
-                           ),
-                         ] else ...[
-                            IconButton(
-                              icon: const Icon(LucideIcons.trash2, size: 18, color: Colors.red),
-                              onPressed: () => _deleteReview(review),
-                              tooltip: 'Sil',
-                            ),
-                         ],
-                       ],
-                     ),
-                   ],
-                 ),
-               ],
-             ),
+        return AdminListTile(
+           leading: Container(
+             width: 40, height: 40,
+             decoration: const BoxDecoration(color: AppColors.slate100, shape: BoxShape.circle),
+             child: review.user?.avatarUrl != null 
+                ? ClipOval(child: Image.network(review.user!.avatarUrl!, fit: BoxFit.cover))
+                : Center(child: Text(review.user?.initials ?? 'U', style: const TextStyle(fontWeight: FontWeight.bold))),
            ),
+           
+           title: Text(review.user?.fullName ?? review.customerName ?? 'Bilinmeyen Kullanıcı'),
+           
+           subtitle: Column(
+             crossAxisAlignment: CrossAxisAlignment.start,
+             children: [
+               Text(review.productName ?? 'Bilinmeyen Ürün', style: const TextStyle(fontSize: 12, color: AppColors.slate500)),
+               const SizedBox(height: 4),
+               Row(
+                 children: List.generate(5, (i) => Icon(
+                   LucideIcons.star,
+                   size: 14,
+                   color: i < review.rating ? Colors.amber : Colors.grey.shade300,
+                 )),
+               ),
+               if (review.comment != null && review.comment!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(review.comment!, style: const TextStyle(fontSize: 13, color: AppColors.slate700)),
+               ],
+             ],
+           ),
+           
+           trailing: Text(
+              review.createdAt?.toString().substring(0, 16) ?? '',
+              style: const TextStyle(color: AppColors.slate400, fontSize: 11),
+           ),
+           
+           actions: showActions ? [
+               OutlinedButton.icon(
+                 onPressed: () => _updateStatus(review, 'rejected'),
+                 icon: const Icon(LucideIcons.x, size: 14),
+                 label: const Text('Reddet', style: TextStyle(fontSize: 12)),
+                 style: OutlinedButton.styleFrom(
+                   foregroundColor: Colors.red,
+                   side: BorderSide(color: Colors.red.withOpacity(0.5)),
+                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                 ),
+               ),
+               ElevatedButton.icon(
+                 onPressed: () => _updateStatus(review, 'approved'),
+                 icon: const Icon(LucideIcons.check, size: 14),
+                 label: const Text('Onayla', style: TextStyle(fontSize: 12)),
+                 style: ElevatedButton.styleFrom(
+                   backgroundColor: Colors.green,
+                   foregroundColor: Colors.white,
+                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                 ),
+               ),
+           ] : [
+              IconButton(
+                icon: Icon(LucideIcons.trash2, size: 18, color: Colors.red.shade400),
+                onPressed: () => _deleteReview(review),
+                tooltip: 'Sil',
+              ),
+           ],
         );
       },
     );

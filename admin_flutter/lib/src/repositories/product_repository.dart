@@ -60,16 +60,19 @@ class ProductRepository {
   }
 
   /// Get single product by ID
-  Future<Product?> getById(String id) async {
-    final response = await _client
+  Future<Product?> getById(String id, {String? storeId}) async {
+    var query = _client
         .from('products')
         .select('*, variants:product_variants(*), product_categories(category_id)')
-        .eq('id', id)
-        .maybeSingle();
-
-    if (response != null) {
+        .eq('id', id);
+        
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
     }
 
+    final response = await query.maybeSingle();
+
+    // Debugging logic removed as it was empty in original
     return response != null ? Product.fromJson(response) : null;
   }
 
@@ -557,12 +560,17 @@ class ProductRepository {
   // Stock Approval Workflow
   
   /// Get pending stock requests (for Admins)
-  Future<List<Map<String, dynamic>>> getStockRequests() async {
-    final response = await _client
+  Future<List<Map<String, dynamic>>> getStockRequests({String? storeId}) async {
+    var query = _client
         .from('stock_change_requests')
-        .select('*, products(name, sku), warehouses(name)')
-        .eq('status', 'pending')
-        .order('created_at', ascending: false);
+        .select('*, products!inner(name, sku, store_id), warehouses(name)')
+        .eq('status', 'pending');
+        
+    if (storeId != null) {
+      query = query.eq('products.store_id', storeId);
+    }
+        
+    final response = await query.order('created_at', ascending: false);
     return List<Map<String, dynamic>>.from(response);
   }
 

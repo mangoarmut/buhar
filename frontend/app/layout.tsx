@@ -10,7 +10,8 @@ import { getStoreByDomain } from "@/lib/api/stores"
 import { themes, type Theme } from "@/lib/themes"
 import type { Metadata } from 'next'
 
-export const revalidate = 60 // Cache layout/settings for 1 Minute
+// Force dynamic because we use headers() for multi-tenant domain detection
+export const dynamic = "force-dynamic"
 
 const inter = Inter({ subsets: ["latin"] })
 const geistMono = Geist_Mono({ subsets: ["latin"] })
@@ -205,46 +206,25 @@ export default async function RootLayout({
         className={`font-sans antialiased`}
       >
         <Providers store={store}>
-          {/* OneSignal Vanilla JS SDK - more reliable than react-onesignal */}
-          {store?.integrations?.onesignal_app_id && (
-            <>
-              <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer />
-              <script
-                dangerouslySetInnerHTML={{
-                  __html: `
-                    window.OneSignalDeferred = window.OneSignalDeferred || [];
-                    OneSignalDeferred.push(async function(OneSignal) {
-                      if (window.location.hostname === 'localhost') return;
-                      await OneSignal.init({
-                        appId: "${store.integrations.onesignal_app_id}",
-                        notifyButton: {
-                          enable: true,
-                          size: 'medium',
-                          position: 'bottom-right',
-                          prenotify: true,
-                          showCredit: false,
-                          text: {
-                            'tip.state.unsubscribed': 'Bildirimlere abone ol',
-                            'tip.state.subscribed': 'Bildirim ayarları',
-                            'tip.state.blocked': 'Bildirimler engellendi',
-                            'message.prenotify': 'Anlık bildirimler almak için tıklayın',
-                            'message.action.subscribed': 'Bildirimlere abone oldunuz! 🎉',
-                            'message.action.resubscribed': 'Bildirimlere tekrar abone oldunuz!',
-                            'message.action.unsubscribed': 'Bildirimlerden çıktınız',
-                            'dialog.main.title': 'Site Bildirimlerini Yönet',
-                            'dialog.main.button.subscribe': 'ABONE OL',
-                            'dialog.main.button.unsubscribe': 'Abonelikten Çık',
-                            'dialog.blocked.title': 'Bildirimler Engellendi',
-                            'dialog.blocked.message': 'Bildirimlere izin vermek için tarayıcı ayarlarından izin verin.'
-                          }
-                        },
+          {/* Native Web Push - Service Worker Registration */}
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `
+                if ('serviceWorker' in navigator) {
+                  window.addEventListener('load', function() {
+                    navigator.serviceWorker.register('/sw.js')
+                      .then(function(reg) {
+                        console.log('[App] Service Worker registered');
+                      })
+                      .catch(function(err) {
+                        console.log('[App] Service Worker registration failed:', err);
                       });
-                    });
-                  `,
-                }}
-              />
-            </>
-          )}
+                  });
+                }
+              `,
+            }}
+          />
+
           <div className="relative flex min-h-screen flex-col">
             <InstallPrompt />
             {children}

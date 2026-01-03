@@ -5,23 +5,32 @@ class InventoryRepository {
   final SupabaseClient _client = Supabase.instance.client;
 
   /// Get inventory for a specific product across all warehouses
-  Future<List<InventoryItem>> getByProduct(String productId) async {
-    final response = await _client
+  Future<List<InventoryItem>> getByProduct(String productId, {String? storeId}) async {
+    var query = _client
         .from('inventory')
-        .select('*, warehouse:warehouses(name)')
-        .eq('product_id', productId)
-        .order('warehouse_id'); 
+        .select('*, warehouse:warehouses!inner(name, store_id)')
+        .eq('product_id', productId);
         
+    if (storeId != null) {
+      query = query.eq('warehouse.store_id', storeId);
+    }
+        
+    final response = await query.order('warehouse_id'); 
     return (response as List).map((e) => InventoryItem.fromJson(e)).toList();
   }
 
   /// Get inventory for a specific variant
-  Future<List<InventoryItem>> getByVariant(String variantId) async {
-    final response = await _client
+  Future<List<InventoryItem>> getByVariant(String variantId, {String? storeId}) async {
+    var query = _client
         .from('inventory')
-        .select('*, warehouse:warehouses(name)')
+        .select('*, warehouse:warehouses!inner(name, store_id)')
         .eq('product_variant_id', variantId);
         
+    if (storeId != null) {
+       query = query.eq('warehouse.store_id', storeId);
+    }
+        
+    final response = await query;
     return (response as List).map((e) => InventoryItem.fromJson(e)).toList();
   }
 

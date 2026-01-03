@@ -162,14 +162,45 @@ class _ShippingSettingsScreenState extends State<ShippingSettingsScreen> {
   }
 
 
+  Future<void> _deleteCompany(ShippingCompany company) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Firmayı Sil'),
+        content: Text('${company.name} firmasını silmek istediğinize emin misiniz?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('İptal')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Sil'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        await _shippingRepo.deleteCompany(company.id);
+        _loadCompanies();
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e')));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: Column(
         children: [
-           // Header
-          Padding(
+           // Header - Clean White
+          Container(
             padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
+            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -200,38 +231,71 @@ class _ShippingSettingsScreenState extends State<ShippingSettingsScreen> {
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    padding: const EdgeInsets.all(24),
                     itemCount: _companies.length,
                     separatorBuilder: (c, i) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final company = _companies[index];
                       return Container(
+                        padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).cardColor,
+                          color: Colors.white,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Theme.of(context).dividerColor),
+                          border: Border.all(color: Colors.grey.shade200),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.02),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                         ),
-                        child: SwitchListTile(
-                          value: company.isActive,
-                          onChanged: (_) => _toggleActive(company),
-                          title: Text(company.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                          subtitle: Text(
-                            company.trackingUrlPattern ?? 'Takip URL tanımlı değil', 
-                            style: TextStyle(
-                              color: company.trackingUrlPattern == null ? Colors.grey : Colors.blue,
-                              fontSize: 12,
-                            )
-                          ),
-                          secondary: Container(
-                             padding: const EdgeInsets.all(8),
-                             decoration: BoxDecoration(
-                               color: AppColors.primary.withOpacity(0.1),
-                               borderRadius: BorderRadius.circular(8),
-                             ),
-                             child: Icon(LucideIcons.truck, color: AppColors.primary, size: 20),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          activeColor: AppColors.primary,
+                        child: Row(
+                          children: [
+                            Container(
+                               padding: const EdgeInsets.all(10),
+                               decoration: BoxDecoration(
+                                 color: AppColors.primary.withOpacity(0.1),
+                                 borderRadius: BorderRadius.circular(8),
+                               ),
+                               child: Icon(LucideIcons.truck, color: AppColors.primary, size: 24),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(company.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                                  if (company.trackingUrlPattern != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Text(
+                                        company.trackingUrlPattern!,
+                                        style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(LucideIcons.edit2, size: 18, color: Colors.grey),
+                              onPressed: () => _editCompany(company),
+                              tooltip: 'Düzenle',
+                            ),
+                            IconButton(
+                               icon: const Icon(LucideIcons.trash2, size: 18, color: Colors.red),
+                               onPressed: () => _deleteCompany(company),
+                               tooltip: 'Sil',
+                            ),
+                            const SizedBox(width: 8),
+                            Switch(
+                              value: company.isActive,
+                              onChanged: (_) => _toggleActive(company),
+                              activeColor: AppColors.primary,
+                            ),
+                          ],
                         ),
                       );
                     },

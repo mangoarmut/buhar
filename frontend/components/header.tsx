@@ -239,15 +239,35 @@ export function Header() {
 
   const siteConfig = useSiteConfig()
 
-  // Fetch only categories
+  // Fetch categories with sessionStorage caching (5 min TTL)
   useEffect(() => {
     async function loadData() {
+      const CACHE_KEY = 'hlw_categories_cache'
+      const CACHE_TTL = 5 * 60 * 1000 // 5 minutes
+
       try {
+        // Check sessionStorage cache first
+        const cached = sessionStorage.getItem(CACHE_KEY)
+        if (cached) {
+          const { data, timestamp } = JSON.parse(cached)
+          if (Date.now() - timestamp < CACHE_TTL) {
+            setCategories(data)
+            return // Use cache, skip API call
+          }
+        }
+
+        // Fetch from API if no valid cache
         const categoriesRes = await fetch('/api/categories')
 
         if (categoriesRes.ok) {
           const categoriesData = await categoriesRes.json()
           setCategories(categoriesData)
+
+          // Save to sessionStorage
+          sessionStorage.setItem(CACHE_KEY, JSON.stringify({
+            data: categoriesData,
+            timestamp: Date.now()
+          }))
         }
       } catch (error) {
         console.error('Error fetching header data:', error)
@@ -256,7 +276,7 @@ export function Header() {
     loadData()
   }, [])
 
-  // Server-Side Search
+  // Server-Side Search with 500ms debounce (optimized from 300ms)
   useEffect(() => {
     if (searchQuery.length > 1) {
       const timeoutId = setTimeout(async () => {
@@ -270,13 +290,14 @@ export function Header() {
         } catch (e) {
           console.error('Search error:', e)
         }
-      }, 300)
+      }, 500) // Increased from 300ms to reduce API calls
       return () => clearTimeout(timeoutId)
     } else {
       setSearchResults([])
       setShowSearch(false)
     }
   }, [searchQuery])
+
 
   // Click outside listener removed from here as SearchBar handles its own
 
@@ -317,14 +338,18 @@ export function Header() {
           <img
             src={largeLogo}
             alt={siteConfig.name}
-            className={`${size === 'large' ? "h-14" : "h-10"} w-auto object-contain`}
+            className={`${size === 'large' ? "h-16" : "h-12"} w-auto object-contain`}
           />
         </Link>
       )
     }
     return (
-      <Link href="/" className="flex items-center gap-2">
-        <img src={siteConfig.logo || "/android-chrome-192x192.png"} alt={siteConfig.name} className={size === 'large' ? "w-12 h-12" : "w-10 h-10"} />
+      <Link href="/" className="flex items-center gap-3">
+        <img
+          src={siteConfig.logo || "/android-chrome-192x192.png"}
+          alt={siteConfig.name}
+          className={`${size === 'large' ? "w-14 h-14" : "w-12 h-12"} object-contain rounded-lg`}
+        />
         <span className={`${size === 'large' ? 'text-2xl' : 'text-xl'} font-bold text-foreground`}>{siteConfig.name}</span>
       </Link>
     )

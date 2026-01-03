@@ -12,6 +12,7 @@ import '../models/models.dart';
 import '../repositories/repositories.dart';
 import '../services/invoice_service.dart';
 import '../widgets/data_grid.dart';
+import '../widgets/widgets.dart'; // Ensure AdminListTile is here
 import 'order_detail_screen.dart';
 import 'create_order_screen.dart';
 
@@ -98,7 +99,61 @@ class _OrdersScreenState extends State<OrdersScreen> {
       }
     });
   }
+  Future<void> _performBulkDelete() async {
+    final userProvider = Provider.of<UserProvider>(context, listen: false);
+    
+    // CRITICAL: Only Super Admin can delete orders
+    if (!userProvider.isSuperAdmin) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('⚠️ Yetkisiz İşlem: Siparişleri sadece Süper Yönetici silebilir!'), 
+            backgroundColor: Colors.red,
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+      return;
+    }
 
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('⚠️ Dikkat!'),
+        content: Text('${_selectedIds.length} adet siparişi silmek istediğinize emin misiniz? Bu işlem geri alınamaz ve tüm ilişkili veriler (fatura, kargo vb.) silinir.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('İptal')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            child: const Text('Evet, Sil'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        await Future.wait(_selectedIds.map((id) => _orderRepo.deleteOrder(id)));
+        
+        setState(() => _selectedIds.clear());
+        _loadOrders();
+        _loadStatusCounts();
+        
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Siparişler başarıyla silindi'), backgroundColor: Colors.green),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Silme Hatası: $e'), backgroundColor: Colors.red),
+          );
+        }
+      }
+    }
+  }
   Future<void> _performBulkStatusUpdate() async {
     String? newStatus;
     await showDialog(
@@ -395,46 +450,17 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final isMobile = constraints.maxWidth < 600;
-          final padding = isMobile ? 12.0 : 24.0;
-          
-          return Column(
+      body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Header & Stats
+              // 1. Header & Stats
               Padding(
-                padding: EdgeInsets.all(padding),
+                padding: EdgeInsets.all(isDesktop ? 24.0 : 12.0),
                 child: Column(
                   children: [
-                    // Header - Wrap on mobile
-                    isMobile 
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('SİPARİŞ YÖNETİMİ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary)),
-                            const Text('Siparişler', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              width: double.infinity,
-                              child: ElevatedButton.icon(
-                                onPressed: () {
-                                  Navigator.push(context, MaterialPageRoute(builder: (_) => const CreateOrderScreen()));
-                                },
-                                icon: const Icon(LucideIcons.plus, size: 16),
-                                label: const Text('Yeni Sipariş', style: TextStyle(fontSize: 12)),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                ),
-                              ),
-                            ),
-                          ],
-                        )
-                      : Row(
+                    // Header Row
+                    isDesktop
+                      ? Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Column(
@@ -458,8 +484,32 @@ class _OrdersScreenState extends State<OrdersScreen> {
                               ),
                             ),
                           ],
+                        )
+                      : Column( // Mobile Header
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('SİPARİŞ YÖNETİMİ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                            const Text('Siparişler', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                onPressed: () {
+                                  Navigator.push(context, MaterialPageRoute(builder: (_) => const CreateOrderScreen()));
+                                },
+                                icon: const Icon(LucideIcons.plus, size: 16),
+                                label: const Text('Yeni Sipariş', style: TextStyle(fontSize: 12)),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primary,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                    SizedBox(height: isMobile ? 16 : 24),
+                    SizedBox(height: isDesktop ? 24 : 16),
+                    
                     // Status Filter Chips (Horizontal Scroll)
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
@@ -486,7 +536,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
               ),
 
           
-          // Bulk Action Bar (Overlay or Header)
+          // 2. Bulk Action Bar
           if (_selectedIds.isNotEmpty)
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 24),
@@ -523,42 +573,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 ],
               ),
             ),
+          
+           if (_selectedIds.isNotEmpty) const SizedBox(height: 16),
 
-          const SizedBox(height: 16),
-
-          // Filters Row - Responsive padding
+          // 3. Filters Row
+          if (_selectedIds.isEmpty)
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: padding),
-            child: isMobile 
-              ? TextField(
-                  controller: _searchController,
-                  decoration: InputDecoration(
-                    hintText: 'Sipariş ara...',
-                    prefixIcon: const Icon(LucideIcons.search, size: 18, color: AppColors.slate400),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: const BorderSide(color: AppColors.slate200),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: const BorderSide(color: AppColors.slate200),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
-                  ),
-                  onChanged: (value) {
-                    if (_debounce?.isActive ?? false) _debounce!.cancel();
-                    _debounce = Timer(const Duration(milliseconds: 500), () {
-                      setState(() {
-                        _searchQuery = value;
-                        _currentPage = 1;
-                      });
-                      _loadOrders();
-                    });
-                  },
-                )
-              : Row(
+            padding: EdgeInsets.symmetric(horizontal: isDesktop ? 24.0 : 12.0),
+            child: isDesktop 
+              ? Row(
                   children: [
                     Expanded(
                       child: TextField(
@@ -568,14 +591,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           prefixIcon: const Icon(LucideIcons.search, size: 20, color: AppColors.slate400),
                           filled: true,
                           fillColor: Colors.white,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(color: AppColors.slate200),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(color: AppColors.slate200),
-                          ),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.slate200)),
+                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.slate200)),
                           contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
                         ),
                         onChanged: (value) {
@@ -591,42 +608,30 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       ),
                     ),
                     const SizedBox(width: 16),
-                    Container(
-                      width: 100,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.slate200),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<int>(
-                          value: _pageSize,
-                          isExpanded: true,
-                          items: const [
-                            DropdownMenuItem(value: 10, child: Text('10 / sf')),
-                            DropdownMenuItem(value: 20, child: Text('20 / sf')),
-                            DropdownMenuItem(value: 50, child: Text('50 / sf')),
-                          ],
-                          onChanged: (value) {
-                            if (value != null) {
-                              setState(() {
-                                _pageSize = value;
-                                _currentPage = 1;
-                              });
-                              _loadOrders();
-                            }
-                          },
-                        ),
-                      ),
-                    ),
+                    SizedBox(width: 120, height: 48, child: _buildPageSizeDropdown()),
                   ],
+                )
+              : TextField(
+                  controller: _searchController,
+                  decoration: const InputDecoration(
+                    hintText: 'Sipariş ara...',
+                    prefixIcon: Icon(LucideIcons.search, size: 18),
+                    filled: true,
+                    fillColor: Colors.white,
+                  ),
+                  onChanged: (value) {
+                     if (_debounce?.isActive ?? false) _debounce!.cancel();
+                     _debounce = Timer(const Duration(milliseconds: 500), () {
+                       setState(() => _searchQuery = value);
+                       _loadOrders();
+                     });
+                  },
                 ),
           ),
           
           const SizedBox(height: 16),
 
-          // Content - Use isMobile from LayoutBuilder
+          // 4. Order List content
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
@@ -641,15 +646,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           ],
                         ),
                       )
-                    : isMobile 
-                        ? _buildMobileList()
-                        : _buildDesktopTable(),
+                    : _buildOrderList(),
           ),
           
-          // Pagination - Enable for Desktop AND Mobile
+          // 5. Pagination
           if (_hasMore)
              Padding(
-               padding: EdgeInsets.all(padding),
+               padding: const EdgeInsets.all(16),
                child: Center(
                  child: OutlinedButton(
                    onPressed: () => _loadOrders(loadMore: true),
@@ -657,175 +660,120 @@ class _OrdersScreenState extends State<OrdersScreen> {
                  ),
                ),
              ),
-        ],
-      );
-        },
-      ),
-    );
+      ],
+    ),
+  );
   }
-
   
-  Future<void> _performBulkDelete() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('${_selectedIds.length} Siparişi Sil'),
-        content: const Text('Seçili siparişleri silmek istediğinize emin misiniz? Bu işlem geri alınamaz.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('İptal')),
-          TextButton(
-             onPressed: () => Navigator.pop(context, true), 
-             style: TextButton.styleFrom(foregroundColor: Colors.red),
-             child: const Text('SİL'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      try {
-        await Future.wait(_selectedIds.map((id) => _orderRepo.deleteOrder(id)));
-        
-        if (mounted) {
-           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Siparişler silindi'), backgroundColor: Colors.green));
-           setState(() => _selectedIds.clear());
-           _loadOrders();
-           _loadStatusCounts();
-        }
-      } catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red));
-      }
-    }
-  }
-
-  Widget _buildDesktopTable() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 0),
-      child: DataGrid(
-          columns: [
-            DataGridColumn(
-              labelWidget: Center(
-                child: Checkbox(
-                  value: _orders.isNotEmpty && _selectedIds.length == _orders.length,
-                  onChanged: (_) => _selectAll(),
-                  activeColor: AppColors.primary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                ),
-              ), 
-              width: const FlexColumnWidth(0.5),
-              align: TextAlign.center,
-            ),
-            const DataGridColumn(label: 'SİPARİŞ NO', width: FlexColumnWidth(1.2)),
-            const DataGridColumn(label: 'MÜŞTERİ', width: FlexColumnWidth(2)),
-            const DataGridColumn(label: 'TUTAR', width: FlexColumnWidth(1.5), align: TextAlign.right),
-            const DataGridColumn(label: 'DURUM', width: FlexColumnWidth(1.5), align: TextAlign.center),
-            const DataGridColumn(label: 'TARİH', width: FlexColumnWidth(1.5), align: TextAlign.right),
-            const DataGridColumn(label: 'İŞLEMLER', width: FlexColumnWidth(2), align: TextAlign.right),
-          ],
-          rows: _orders.map((order) {
-            final isSelected = _selectedIds.contains(order.id);
-            return DataGridRow(
-              selected: isSelected,
-              onTap: () {
-                 setState(() {
-                  _selectedOrderId = order.id;
-                });
-              },
-              cells: [
-                // Checkbox
-                Center(
-                  child: Checkbox(
-                    value: isSelected,
-                    onChanged: (_) => _toggleSelection(order.id),
-                    activeColor: AppColors.primary,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                  ),
-                ),
-                // Order No
-                Text(
-                  '#${order.orderNumber}', 
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace'),
-                ),
-                // Customer
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(order.customerName, style: const TextStyle(fontWeight: FontWeight.w500)),
-                    if (order.customerPhone.isNotEmpty)
-                       Text(order.customerPhone, style: const TextStyle(fontSize: 11, color: AppColors.slate400)),
-                  ],
-                ),
-                // Total
-                Text(
-                  _formatCurrency(order.total), 
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                // Status
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: _getStatusColor(order.status).withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _getStatusColor(order.status).withOpacity(0.2)),
-                  ),
-                  child: Text(
-                    _getStatusLabel(order.status),
-                    style: TextStyle(
-                      color: _getStatusColor(order.status), 
-                      fontSize: 11, 
-                      fontWeight: FontWeight.w600
-                    ),
-                  ),
-                ),
-                // Date
-                Text(
-                  _formatDate(order.createdAt).split(' ')[0], // Date only
-                  style: const TextStyle(color: AppColors.slate500, fontSize: 13),
-                ),
-                 // Actions
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                     IconButton(
-                       icon: const Icon(LucideIcons.truck, size: 16, color: AppColors.slate400),
-                       onPressed: () => _showShippingDialog(order),
-                       tooltip: 'Kargola',
-                     ),
-                     IconButton(
-                       icon: const Icon(LucideIcons.printer, size: 16, color: AppColors.slate400),
-                       onPressed: () {
-                         // Stop propagation?? Well, row tap opens detail. This is fine.
-                         InvoiceService().printInvoice(order);
-                       },
-                       tooltip: 'Yazdır',
-                     ),
-                     Icon(LucideIcons.chevronRight, size: 16, color: AppColors.slate300),
-                     IconButton(
-                       icon: const Icon(LucideIcons.trash2, size: 16, color: AppColors.rose),
-                       onPressed: () => _confirmDelete(order),
-                       tooltip: 'Sil',
-                     ),
-                  ],
-                ),
-              ],
-            );
-          }).toList(),
-        ),
-    );
-  }
-
-  Widget _buildMobileList() {
-    return ListView.separated(
+  // UNIFIED ORDER LIST
+  Widget _buildOrderList() {
+    return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-      itemCount: _orders.length + (_hasMore ? 1 : 0),
-      separatorBuilder: (context, index) => const SizedBox(height: 12),
+      itemCount: _orders.length,
       itemBuilder: (context, index) {
-        if (index == _orders.length) {
-            return const SizedBox.shrink(); // Loader handled in main build
-        }
-        return _buildOrderCard(_orders[index]); // Reuse existing card for mobile
+        final order = _orders[index];
+        final isSelected = _selectedIds.contains(order.id);
+        
+        return AdminListTile(
+          isSelected: isSelected,
+          onSelect: (val) => _toggleSelection(order.id),
+          onTap: () {
+             setState(() {
+              _selectedOrderId = order.id;
+            });
+          },
+          
+          // LEADING: Icon showing type or simple visual
+          leading: Container(
+             width: 48, 
+             height: 48,
+             decoration: BoxDecoration(
+               borderRadius: BorderRadius.circular(8),
+               color: AppColors.primary.withOpacity(0.05),
+             ),
+             child: const Icon(LucideIcons.shoppingBag, color: AppColors.primary),
+             
+          ),
+          
+          // TITLE: Order No & Customer
+          title: Text('#${order.orderNumber} • ${order.customerName}', 
+            style: const TextStyle(fontWeight: FontWeight.bold)
+          ),
+          
+          // SUBTITLE: Date & Phone
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+               Text(_formatDate(order.createdAt), style: const TextStyle(fontSize: 12, color: AppColors.slate500)),
+               if (order.customerPhone.isNotEmpty)
+                 Text(order.customerPhone, style: const TextStyle(fontSize: 11, color: AppColors.slate400)),
+            ],
+          ),
+          
+          // STATUS
+          statusBadge: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: _getStatusColor(order.status).withOpacity(0.1),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: _getStatusColor(order.status).withOpacity(0.2)),
+            ),
+            child: Text(
+              _getStatusLabel(order.status),
+              style: TextStyle(
+                fontSize: 11, fontWeight: FontWeight.bold,
+                color: _getStatusColor(order.status)
+              ),
+            ),
+          ),
+          
+          // TRAILING: Amount
+          trailing: Text(
+            _formatCurrency(order.total),
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+          
+          // ACTIONS
+          actions: [
+             IconButton(
+               icon: const Icon(LucideIcons.printer, size: 20, color: AppColors.slate400),
+               onPressed: () => InvoiceService().printInvoice(order),
+               tooltip: 'Yazdır',
+             ),
+          ],
+        );
       },
+    );
+  }
+
+  Widget _buildPageSizeDropdown() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.slate200),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<int>(
+          value: _pageSize,
+          isExpanded: true,
+          items: const [
+            DropdownMenuItem(value: 10, child: Text('10 / sf')),
+            DropdownMenuItem(value: 20, child: Text('20 / sf')),
+            DropdownMenuItem(value: 50, child: Text('50 / sf')),
+          ],
+          onChanged: (value) {
+            if (value != null) {
+              setState(() {
+                _pageSize = value;
+                _currentPage = 1;
+              });
+              _loadOrders();
+            }
+          },
+        ),
+      ),
     );
   }
 
@@ -860,57 +808,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     );
   }
 
-  Widget _buildOrderCard(Order order) {
-    // Legacy card for mobile, updated efficiently
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.slate200),
-      ),
-      child: InkWell(
-        onTap: () {
-           setState(() => _selectedOrderId = order.id);
-        },
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-               crossAxisAlignment: CrossAxisAlignment.start,
-               children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                       Text('#${order.orderNumber}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                       Text(_formatCurrency(order.total), style: const TextStyle(fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: _getStatusColor(order.status).withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          _getStatusLabel(order.status),
-                          style: TextStyle(color: _getStatusColor(order.status), fontSize: 12, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(order.customerName, style: const TextStyle(fontSize: 13, color: AppColors.slate500)),
-                      const Spacer(),
-                      Text(_formatDate(order.createdAt).split(' ')[0], style: const TextStyle(fontSize: 12, color: AppColors.slate400)),
-                    ],
-                  ),
-               ],
-            ),
-        ),
-      ),
-    );
-  }
+
 
   final _shippingRepo = ShippingRepository();
   List<ShippingCompany> _shippingCompanies = [];
@@ -956,16 +854,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
             const SnackBar(content: Text('Sipariş silindi'), backgroundColor: Colors.green),
           );
         }
-        _loadStatusCounts();
       } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red),
-          );
-        }
+          // ignore
       }
     }
   }
+
+
+
 
   Future<void> _showShippingDialog(Order order) async {
     final trackingController = TextEditingController(text: order.trackingNumber);

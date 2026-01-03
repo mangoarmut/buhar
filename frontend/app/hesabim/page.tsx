@@ -18,6 +18,8 @@ import {
     X
 } from 'lucide-react'
 import { AccountSidebar } from '@/components/account-sidebar'
+import { NotificationBanner } from '@/components/pwa/notification-banner'
+
 
 export default function HesabimPage() {
     const router = useRouter()
@@ -146,7 +148,11 @@ export default function HesabimPage() {
                         {/* Main Content */}
                         <div className="flex-1 min-w-0">
                             <div className="bg-card rounded-lg border border-border p-6">
-                                <h1 className="text-2xl font-bold mb-6">Dashboard</h1>
+                                <h1 className="text-2xl font-bold mb-4">Dashboard</h1>
+
+                                {/* Push Notification Banner */}
+                                <NotificationBanner variant="account" />
+
 
                                 {/* Stats Grid */}
                                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">

@@ -12,8 +12,8 @@ export function Footer() {
         <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-4">
           {/* Brand */}
           <div>
-            <Link href="/" className="flex items-center gap-2 mb-4">
-              <img src="/android-chrome-192x192.png" alt="HLW Likit" className="w-10 h-10" />
+            <Link href="/" className="flex items-center gap-3 mb-4">
+              <img src={siteConfig.logo || "/android-chrome-192x192.png"} alt={siteConfig.name} className="w-12 h-12 object-contain rounded-lg" />
               <span className="text-xl font-bold text-foreground">{siteConfig.name}</span>
             </Link>
             <p className="text-sm text-muted-foreground mb-4">

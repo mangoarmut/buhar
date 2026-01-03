@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import Image from "next/image"
+import { OptimizedImage } from "@/components/optimized-image"
 import { Clock, ChevronRight } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { useRecentlyViewed } from "@/lib/recently-viewed-context"
@@ -29,7 +29,7 @@ export function RecentlyViewed() {
               <Card className="w-40 bg-card border-border hover:border-primary/50 transition-colors">
                 <CardContent className="p-3">
                   <div className="relative aspect-square rounded-lg overflow-hidden bg-secondary mb-2">
-                    <Image src={product.image || "/placeholder.svg"} alt={product.name} fill sizes="160px" className="object-cover" />
+                    <OptimizedImage src={product.image || "/placeholder.svg"} alt={product.name} fill sizes="160px" className="object-cover" />
                   </div>
                   <p className="text-sm font-medium text-foreground line-clamp-1">{product.name}</p>
                   <p className="text-sm font-bold text-primary">₺{product.price}</p>

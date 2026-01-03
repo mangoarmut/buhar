@@ -147,23 +147,11 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }, [userId, fetchNotifications])
 
     const subscribeToPush = useCallback(async () => {
-        // Legacy Web Push removed in favor of OneSignal
-        // OneSignal handles subscription automatically via the SDK
-        console.log("OneSignal handles push subscription now.")
+        // Using Native Web Push API instead of OneSignal
+        // Actual subscription handled by lib/push-subscription.ts
+        console.log("Native Web Push subscription available via push-subscription.ts")
     }, [])
 
-    // Auto-subscribe removed as OneSignal handles it
-    /*
-    useEffect(() => {
-        if (!userId) return
-
-        if (typeof window !== 'undefined' && 'Notification' in window) {
-            if (Notification.permission === 'granted') {
-                subscribeToPush()
-            }
-        }
-    }, [userId, subscribeToPush])
-    */
 
 
 

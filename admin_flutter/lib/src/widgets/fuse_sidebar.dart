@@ -28,16 +28,18 @@ class FuseSidebar extends StatelessWidget {
     final avatarUrl = userProvider.avatarUrl; // Google avatar URL
     // final roleLabel = userProvider.isSuperAdmin ? 'Super Admin' : (userProvider.isStoreAdmin ? 'Mağaza Yöneticisi' : 'Personel');
 
-    // V2: Always Light/Slate for now
-    const sidebarColor = Colors.white; 
-    const textColor = AppColors.slate900;
-    const subTextColor = AppColors.slate500;
+    // Dynamic Theme Colors
+    final theme = Theme.of(context);
+    final sidebarColor = theme.scaffoldBackgroundColor; 
+    final textColor = theme.textTheme.bodyLarge?.color ?? AppColors.slate900;
+    final subTextColor = theme.textTheme.bodyMedium?.color ?? AppColors.slate500;
+    final borderColor = theme.dividerColor;
 
     return Container(
       width: 280,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: sidebarColor,
-        border: Border(right: BorderSide(color: AppColors.slate200)),
+        border: Border(right: BorderSide(color: borderColor)),
       ),
       child: Column(
         children: [
@@ -179,7 +181,7 @@ class FuseSidebar extends StatelessWidget {
                     children: [
                       Text(
                         name,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: textColor,
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
@@ -190,7 +192,7 @@ class FuseSidebar extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         email,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: subTextColor,
                           fontSize: 13,
                         ),
@@ -213,20 +215,37 @@ class FuseSidebar extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                   // GLOBAL ADMIN Group (Super Admin Only)
-                  if (userProvider.isSuperAdmin)
+                  // SUPER ADMIN MENU
+                  if (userProvider.isSuperAdmin) ...[
                     _buildMenuGroup(context, 'PLATFORM', [
+                      _MenuItem(0, 'Platform Dashboard', LucideIcons.globe),
                       _MenuItem(17, 'Mağazalar', LucideIcons.store),
+                      _MenuItem(7, 'Tüm Kullanıcılar', LucideIcons.users),
                     ]),
+                    const SizedBox(height: 24),
+                    _buildMenuGroup(context, 'PLATFORM AYARLARI', [
+                      _MenuItem(12, 'Ödeme Yöntemleri', LucideIcons.creditCard),
+                      _MenuItem(14, 'Kargo Firmaları', LucideIcons.truck),
+                    ]),
+                    const Divider(height: 48),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                      child: Text(
+                        'MAĞAZA YÖNETİMİ',
+                        style: TextStyle(
+                          color: AppColors.slate400,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1.0,
+                        ),
+                      ),
+                    ),
+                  ],
 
-                  if (userProvider.isSuperAdmin)
-                     const SizedBox(height: 24),
-
-                  // DASHBOARDS Group
-                  _buildMenuGroup(context, 'YÖNETİM', [
-                    _MenuItem(0, 'Genel Bakış', LucideIcons.layoutDashboard),
-                    if (userProvider.isSuperAdmin) 
-                      _MenuItem(1, 'Analitik', LucideIcons.barChart3),
+                  // STORE ADMIN MENU (or Super Admin viewing a store)
+                  _buildMenuGroup(context, userProvider.isSuperAdmin ? 'DASHBOARD' : 'YÖNETİM', [
+                    if (!userProvider.isSuperAdmin) _MenuItem(0, 'Genel Bakış', LucideIcons.layoutDashboard),
+                    _MenuItem(1, 'Analitik', LucideIcons.barChart3),
                   ]),
 
                   const SizedBox(height: 24),
@@ -261,9 +280,6 @@ class FuseSidebar extends StatelessWidget {
                   _buildMenuGroup(context, 'AYARLAR', [
                     _MenuItem(6, 'Mağaza Ayarları', LucideIcons.settings),
                     _MenuItem(22, 'Marka & PWA', LucideIcons.palette),
-                    if (userProvider.isSuperAdmin) _MenuItem(12, 'Ödeme Yöntemleri', LucideIcons.creditCard),
-                    if (userProvider.isSuperAdmin) _MenuItem(14, 'Kargo Firmaları', LucideIcons.truck),
-                    if (userProvider.isSuperAdmin) _MenuItem(7, 'Kullanıcılar', LucideIcons.userCog),
                     _MenuItem(8, 'Bildirimler', LucideIcons.bell),
                   ]),
                   
@@ -278,9 +294,40 @@ class FuseSidebar extends StatelessWidget {
             ),
           ),
 
-          const Divider(height: 1, color: AppColors.slate200),
-
-          // Logout Section
+          Divider(height: 1, color: theme.dividerColor),
+          
+          // Theme Toggle
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Consumer<ThemeProvider>(
+              builder: (context, themeProvider, _) {
+                final isDark = themeProvider.isDarkMode;
+                return InkWell(
+                  onTap: () => themeProvider.toggleTheme(),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                    child: Row(
+                      children: [
+                        Icon(isDark ? LucideIcons.moon : LucideIcons.sun, size: 18, color: AppColors.slate500),
+                        const SizedBox(width: 12),
+                        Text(
+                          isDark ? 'Koyu Mod' : 'Açık Mod',
+                          style: const TextStyle(color: AppColors.slate500, fontWeight: FontWeight.w500),
+                        ),
+                        const Spacer(),
+                        Switch(
+                          value: isDark,
+                          onChanged: (val) => themeProvider.toggleTheme(),
+                          activeColor: AppColors.primary,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.all(16),
             child: SizedBox(
@@ -334,9 +381,16 @@ class FuseSidebar extends StatelessWidget {
       if (item.index == 9) badgeCount = badges.unreadMessages;
     } catch (_) {}
 
-    final textColor = isSelected ? AppColors.slate900 : AppColors.slate500;
-    final bgColor = isSelected ? AppColors.slate100 : Colors.transparent;
-    final iconColor = isSelected ? AppColors.slate900 : AppColors.slate400;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    
+    // Derived colors logic
+    final selectedTextColor = theme.textTheme.bodyLarge?.color; 
+    final unselectedTextColor = theme.textTheme.bodyMedium?.color ?? AppColors.slate500;
+    
+    final textColor = isSelected ? selectedTextColor : unselectedTextColor;
+    final bgColor = isSelected ? (isDark ? AppColors.slate800 : AppColors.slate100) : Colors.transparent;
+    final iconColor = isSelected ? theme.primaryColor : unselectedTextColor;
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),

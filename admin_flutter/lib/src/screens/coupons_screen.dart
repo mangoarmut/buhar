@@ -1,3 +1,4 @@
+import '../widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/coupon.dart';
@@ -89,10 +90,12 @@ class _CouponsScreenState extends State<CouponsScreen> {
 
     // 2. Show List View
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header
-         Padding(
+          // 1. Header
+          Padding(
             padding: const EdgeInsets.all(24),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -101,7 +104,7 @@ class _CouponsScreenState extends State<CouponsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('PAZARLAMA',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.5)),
                     const Text('Kuponlar', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
                   ],
                 ),
@@ -113,14 +116,14 @@ class _CouponsScreenState extends State<CouponsScreen> {
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ],
             ),
           ),
 
-          // List
+          // 2. List
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
@@ -129,68 +132,69 @@ class _CouponsScreenState extends State<CouponsScreen> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(LucideIcons.ticket, size: 64, color: Colors.grey.shade300),
+                            Icon(LucideIcons.ticket, size: 64, color: AppColors.slate300),
                             const SizedBox(height: 16),
-                            Text('Henüz kupon yok', style: TextStyle(color: Colors.grey.shade500)),
+                            const Text('Henüz kupon yok', style: TextStyle(color: AppColors.slate500)),
                           ],
                         ),
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
                         itemCount: _coupons.length,
                         itemBuilder: (context, index) {
                           final coupon = _coupons[index];
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            child: ListTile(
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                              leading: Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: coupon.isActive ? Colors.green.withOpacity(0.1) : Colors.grey.withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Icon(
-                                  LucideIcons.ticket,
-                                  color: coupon.isActive ? Colors.green : Colors.grey,
-                                ),
+                          final isActive = coupon.isActive;
+                          
+                          return AdminListTile(
+                            onTap: () => setState(() => _selectedCoupon = coupon),
+                            
+                            leading: Container(
+                              width: 48, height: 48,
+                              decoration: BoxDecoration(
+                                color: isActive ? Colors.green.withOpacity(0.1) : AppColors.slate100,
+                                borderRadius: BorderRadius.circular(8),
                               ),
-                              title: Text(coupon.code, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                              subtitle: Text(
-                                '${coupon.discountType == 'percentage' ? '%' : '₺'}${coupon.discountValue} İndirim • ${coupon.usageCount} kez kullanıldı',
-                                style: TextStyle(color: Colors.grey.shade600),
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: coupon.isActive ? Colors.green.withOpacity(0.1) : Colors.red.withOpacity(0.1),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(
-                                      coupon.isActive ? 'Aktif' : 'Pasif',
-                                      style: TextStyle(
-                                        color: coupon.isActive ? Colors.green : Colors.red,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  IconButton(
-                                    icon: const Icon(LucideIcons.edit3, size: 18),
-                                    onPressed: () => setState(() => _selectedCoupon = coupon),
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(LucideIcons.trash2, size: 18, color: Colors.red),
-                                    onPressed: () => _handleDelete(coupon),
-                                  ),
-                                ],
+                              child: Icon(
+                                LucideIcons.ticket,
+                                color: isActive ? Colors.green : AppColors.slate400,
                               ),
                             ),
+                            
+                            title: Text(coupon.code, style: const TextStyle(fontWeight: FontWeight.bold)),
+                            
+                            subtitle: Text(
+                              '${coupon.discountType == 'percentage' ? '%' : '₺'}${coupon.discountValue} İndirim • ${coupon.usageCount} kez kullanıldı',
+                              style: const TextStyle(fontSize: 12, color: AppColors.slate500),
+                            ),
+                            
+                            statusBadge: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: isActive ? Colors.green.withOpacity(0.1) : Colors.red.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: isActive ? Colors.green.withOpacity(0.2) : Colors.red.withOpacity(0.2)),
+                              ),
+                              child: Text(
+                                isActive ? 'Aktif' : 'Pasif',
+                                style: TextStyle(
+                                  color: isActive ? Colors.green : Colors.red,
+                                  fontSize: 11, fontWeight: FontWeight.bold
+                                ),
+                              ),
+                            ),
+                            
+                            actions: [
+                               IconButton(
+                                icon: const Icon(LucideIcons.pencil, size: 18, color: AppColors.primary),
+                                onPressed: () => setState(() => _selectedCoupon = coupon),
+                                tooltip: 'Düzenle',
+                              ),
+                              IconButton(
+                                icon: Icon(LucideIcons.trash2, size: 18, color: Colors.red.shade400),
+                                onPressed: () => _handleDelete(coupon),
+                                tooltip: 'Sil',
+                              ),
+                            ],
                           );
                         },
                       ),

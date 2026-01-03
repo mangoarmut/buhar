@@ -33,12 +33,17 @@ class CustomerRepository {
   }
 
   /// Get single customer by ID
-  Future<Customer?> getById(String id) async {
-    final response = await _client
+  Future<Customer?> getById(String id, {String? storeId}) async {
+    var query = _client
         .from('customers')
         .select()
-        .eq('id', id)
-        .maybeSingle();
+        .eq('id', id);
+        
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
+    }
+    
+    final response = await query.maybeSingle();
 
     return response != null ? Customer.fromJson(response) : null;
   }

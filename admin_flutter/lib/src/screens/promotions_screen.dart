@@ -653,26 +653,32 @@ class _CreatePromotionDrawerState extends State<CreatePromotionDrawer> {
         ),
         child: Column(
           children: [
-            // Header
+            // Header - Clean White
             Container(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Colors.purple.shade600, Colors.purple.shade400],
-                ),
+                color: Colors.white,
                 borderRadius: const BorderRadius.only(topLeft: Radius.circular(16)),
+                border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
               ),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.ticket, color: Colors.white, size: 24),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(LucideIcons.ticket, color: AppColors.primary, size: 20),
+                  ),
                   const SizedBox(width: 12),
                   Text(
                     widget.promotion == null ? 'Yeni Kampanya' : 'Kampanyayı Düzenle',
-                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white),
+                    icon: const Icon(Icons.close, color: Colors.black54),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],

@@ -45,16 +45,22 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     _loadShippingCompanies();
   }
 
+  List<Order> _customerHistory = [];
+
   Future<void> _loadOrder() async {
     setState(() => _isLoading = true);
     final order = await _orderRepo.getById(widget.orderId);
     
     Customer? customer;
+    List<Order> history = [];
+
     if (order != null && order.userId != null) {
       try {
         customer = await _customerRepo.getById(order.userId!);
+        // Load last 5 orders for this customer (excluding current one ideally, but showing all is fine for context)
+        history = await _orderRepo.getOrders(userId: order.userId, limit: 5, orderBy: 'created_at', ascending: false);
       } catch (_) {
-        // Silent fail if customer not found
+        // Silent fail
       }
     }
 
@@ -62,6 +68,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       setState(() {
         _order = order;
         _customer = customer;
+        _customerHistory = history;
         _isLoading = false;
       });
     }
@@ -277,6 +284,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     // Header Card (Summary)
                     _buildHeaderCard(isDesktop),
                     const SizedBox(height: 24),
+
+                    // Status Timeline
+                    _buildStatusTimeline(),
+                    const SizedBox(height: 24),
                     
                     if (isDesktop)
                       Row(
@@ -322,6 +333,98 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     ],
                   ),
           );
+  }
+
+  Widget _buildStatusTimeline() {
+    if (_order!.status == 'cancelled' || _order!.status == 'refunded') {
+       return Card(
+         color: Colors.red.shade50,
+         elevation: 0,
+         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.red.shade200)),
+         child: Padding(
+           padding: const EdgeInsets.all(16),
+           child: Row(
+             children: [
+               const Icon(LucideIcons.xCircle, color: Colors.red),
+               const SizedBox(width: 12),
+               Text(
+                 'Bu sipariş ${_getStatusLabel(_order!.status).toLowerCase()} durumundadır.', 
+                 style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)
+               ),
+             ],
+           ),
+         ),
+       );
+    }
+
+    final steps = [
+      {'id': 'pending', 'label': 'Beklemede', 'icon': LucideIcons.clock},
+      {'id': 'confirmed', 'label': 'Onaylandı', 'icon': LucideIcons.checkCircle},
+      {'id': 'processing', 'label': 'Hazırlanıyor', 'icon': LucideIcons.package},
+      {'id': 'shipped', 'label': 'Kargoda', 'icon': LucideIcons.truck},
+      {'id': 'delivered', 'label': 'Teslim Edildi', 'icon': LucideIcons.home},
+      {'id': 'completed', 'label': 'Tamamlandı', 'icon': LucideIcons.checkCheck},
+    ];
+
+    int currentIndex = steps.indexWhere((s) => s['id'] == _order!.status);
+    if (currentIndex == -1) currentIndex = 0; // Default or unknown
+
+    return Card(
+      elevation: 0,
+      color: Theme.of(context).cardTheme.color,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Theme.of(context).dividerColor)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+             // Simple responsive implementation
+             final isSmall = constraints.maxWidth < 600;
+             return Row(
+               children: steps.asMap().entries.map((entry) {
+                 final index = entry.key;
+                 final step = entry.value;
+                 final isCompleted = index <= currentIndex;
+                 final isCurrent = index == currentIndex;
+                 final isLast = index == steps.length - 1;
+                 
+                 final color = isCompleted ? AppColors.primary : Colors.grey.shade300;
+                 final textColor = isCurrent ? AppColors.primary : (isCompleted ? Colors.black87 : Colors.grey.shade400);
+
+                 return Expanded(
+                   child: Column(
+                     children: [
+                       // Icon & Line
+                       Row(
+                         children: [
+                           Expanded(child: Container(height: 2, color: index == 0 ? Colors.transparent : (isCompleted ? AppColors.primary : Colors.grey.shade200))),
+                           Container(
+                             width: 32, height: 32,
+                             decoration: BoxDecoration(
+                               color: isCompleted ? AppColors.primary : Colors.transparent,
+                               border: Border.all(color: color, width: 2),
+                               shape: BoxShape.circle,
+                             ),
+                             child: Icon(step['icon'] as IconData, size: 14, color: isCompleted ? Colors.white : Colors.grey.shade300),
+                           ),
+                           Expanded(child: Container(height: 2, color: isLast ? Colors.transparent : (index < currentIndex ? AppColors.primary : Colors.grey.shade200))),
+                         ],
+                       ),
+                       const SizedBox(height: 8),
+                       if (!isSmall || isCurrent)
+                       Text(
+                         step['label'] as String, 
+                         textAlign: TextAlign.center,
+                         style: TextStyle(fontSize: 11, fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal, color: textColor)
+                       ),
+                     ],
+                   ),
+                 );
+               }).toList(),
+             );
+          }
+        ),
+      ),
+    );
   }
 
   Widget _buildHeaderCard(bool isDesktop) {
@@ -555,7 +658,27 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             const SizedBox(height: 16),
             const Divider(),
             const SizedBox(height: 16),
-            const Text('Teslimat Adresi', style: TextStyle(fontWeight: FontWeight.bold)),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                 const Text('Teslimat Adresi', style: TextStyle(fontWeight: FontWeight.bold)),
+                 IconButton(
+                   icon: const Icon(LucideIcons.copy, size: 14, color: Colors.grey),
+                   tooltip: 'Adresi Kopyala',
+                   onPressed: () {
+                     final addr = _order!.shippingAddress;
+                     final text = """
+${_order!.customerName}
+${addr['address_line'] ?? addr['address'] ?? ''}
+${addr['district']} / ${addr['city']}
+Tel: ${_order!.customerPhone}
+""";
+                     Clipboard.setData(ClipboardData(text: text));
+                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Adres kopyalandı')));
+                   },
+                 ),
+              ],
+            ),
             const SizedBox(height: 8),
             Text(_order!.customerName, style: const TextStyle(fontWeight: FontWeight.w500)),
             Text('${_order!.shippingAddress['address_line'] ?? _order!.shippingAddress['address'] ?? ''}', style: TextStyle(color: Colors.grey.shade600)),
@@ -585,10 +708,32 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               title: Text(_order!.customerName),
               subtitle: Text(_customer != null ? 'Kayıtlı Müşteri' : 'Misafir', style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
             ),
-            const Divider(),
+            
+            if (_customer != null) ...[
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                   Column(
+                     children: [
+                       Text('${_customer!.totalOrders}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                       Text('Sipariş', style: TextStyle(color: Colors.grey.shade500, fontSize: 11)),
+                     ],
+                   ),
+                   Container(width: 1, height: 24, color: Theme.of(context).dividerColor),
+                   Column(
+                     children: [
+                       Text(_formatCurrency(_customer!.totalSpent), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                       Text('Toplam Harcama', style: TextStyle(color: Colors.grey.shade500, fontSize: 11)),
+                     ],
+                   ),
+                ],
+              ),
+            ],
+
+            const Divider(height: 32),
             _buildInfoRow(LucideIcons.mail, 'Email', _order!.customerEmail),
-            _buildInfoRow(LucideIcons.mail, 'Email', _order!.customerEmail),
-            if (_order!.customerPhone.isNotEmpty) ...[
+            if (_order!.customerPhone.isNotEmpty) 
                Row(
                  children: [
                    Expanded(child: _buildInfoRow(LucideIcons.phone, 'Telefon', _order!.customerPhone)),
@@ -607,6 +752,46 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                    ),
                  ],
                ),
+            
+            // Last Orders
+            if (_customerHistory.isNotEmpty) ...[
+              const Divider(height: 32),
+              const Text('Son Siparişler', style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              ..._customerHistory.map((o) => InkWell(
+                onTap: () {
+                   // Navigate to other order
+                   Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: o.id, onBack: widget.onBack)));
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                       Container(
+                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                         decoration: BoxDecoration(
+                           color: _getStatusColor(o.status).withOpacity(0.1),
+                           borderRadius: BorderRadius.circular(4),
+                         ),
+                         child: Text('#${o.orderNumber}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _getStatusColor(o.status))),
+                       ),
+                       const SizedBox(width: 12),
+                       Text(_formatDate(o.createdAt).split(' ')[0], style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                       const Spacer(),
+                       Text(_formatCurrency(o.total), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                    ],
+                  ),
+                ),
+              )),
+              if (_customerHistory.length >= 5)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: TextButton(
+                    onPressed: () {}, // TODO: Navigate to Customer Detail
+                    child: const Text('Tümünü Gör', style: TextStyle(fontSize: 12)),
+                    style: TextButton.styleFrom(minimumSize: Size.zero, padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                  ),
+                ),
             ],
           ],
         ),

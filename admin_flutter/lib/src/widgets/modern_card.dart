@@ -23,13 +23,14 @@ class ModernCard extends StatelessWidget {
   Widget build(BuildContext context) {
     // Check if we are inside a card to avoid double padding/borders if nested (optional optimization)
     
+    final theme = Theme.of(context);
     final cardContent = Container(
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.slate200),
+        border: Border.all(color: theme.dividerColor),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.02),
@@ -45,8 +46,8 @@ class ModernCard extends StatelessWidget {
           if (header != null) ...[
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: AppColors.slate100)),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: theme.dividerColor)),
               ),
               child: header,
             ),

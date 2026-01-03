@@ -1,3 +1,4 @@
+import '../widgets/admin_list_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:image_picker/image_picker.dart';
@@ -150,55 +151,57 @@ class _BrandsScreenState extends State<BrandsScreen> {
           ),
           const SizedBox(height: 16),
 
-          // Table List
+          // Content
           Expanded(
             child: _isLoading 
               ? const Center(child: CircularProgressIndicator())
-              : Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Card(
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      side: BorderSide(color: AppColors.slate200),
-                    ),
-                    child: ListView.separated(
+              : _brands.isEmpty 
+                  ? const Center(child: Text('Henüz marka eklenmemiş'))
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
                       itemCount: _brands.length,
-                      separatorBuilder: (ctx, index) => const Divider(height: 1),
                       itemBuilder: (context, index) {
                         final brand = _brands[index];
-                        return ListTile(
+                        return AdminListTile(
+                          // On mobile/desktop, tap opens edit
+                          onTap: () => _openSidePanel(brand),
+                          
                           leading: Container(
-                            width: 40, height: 40,
+                            width: 48, height: 48,
                             decoration: BoxDecoration(color: AppColors.slate100, borderRadius: BorderRadius.circular(8)),
                             child: brand.logoUrl != null 
                               ? ClipRRect(
                                   borderRadius: BorderRadius.circular(8),
                                   child: Image.network(brand.logoUrl!, fit: BoxFit.cover, errorBuilder: (_,__,___) => const Icon(LucideIcons.tag, size: 20))
                                 )
-                              : Icon(LucideIcons.tag, size: 20, color: AppColors.slate400),
+                              : const Icon(LucideIcons.tag, size: 20, color: AppColors.slate400),
                           ),
-                          title: Text(brand.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                          subtitle: Text(brand.slug, style: TextStyle(fontSize: 12, color: AppColors.slate500)),
+                          
+                          title: Text(brand.name),
+                          subtitle: Text(brand.slug, style: const TextStyle(fontSize: 12, color: AppColors.slate500)),
+                          
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                icon: Icon(LucideIcons.pencil, size: 18, color: AppColors.primary),
+                                icon: const Icon(LucideIcons.pencil, size: 18, color: AppColors.primary),
                                 onPressed: () => _openSidePanel(brand),
+                                tooltip: 'Düzenle',
                               ),
                               IconButton(
                                 icon: Icon(LucideIcons.trash2, size: 18, color: Colors.red.shade400),
                                 onPressed: () => _deleteBrand(brand),
+                                tooltip: 'Sil',
                               ),
                             ],
                           ),
                         );
                       },
                     ),
-                  ),
-                ),
           ),
+          
+          if (_brands.isNotEmpty) const SizedBox(height: 16),
+
         ],
       ),
     );

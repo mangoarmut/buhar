@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
+import webpush from 'web-push'
+import { createClient } from '@supabase/supabase-js'
 
 /**
  * Order Update Webhook - Triggers Push Notification
  * 
  * This endpoint is called by Supabase database trigger when order status changes.
- * It sends a push notification to the customer via OneSignal.
+ * It sends a push notification to the customer via Native Web Push.
  * 
  * POST /api/webhooks/order-update
  * Body: { 
@@ -16,7 +18,14 @@ import { NextRequest, NextResponse } from 'next/server'
  * }
  */
 
-import { createClient } from '@supabase/supabase-js'
+// Initialize web-push
+const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!
+const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY!
+const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:admin@hlwlikit.com'
+
+if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
+  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY)
+}
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -43,10 +52,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
     }
 
-    // 1. Get store settings for OneSignal keys
+    // 1. Get store info
     const { data: store, error: storeError } = await supabase
       .from('stores')
-      .select('integrations, name')
+      .select('name')
       .eq('id', store_id)
       .single()
 
@@ -55,15 +64,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Store not found' }, { status: 404 })
     }
 
-    const onesignal_app_id = store.integrations?.onesignal_app_id
-    const onesignal_api_key = store.integrations?.onesignal_api_key
-
-    if (!onesignal_app_id || !onesignal_api_key) {
-      console.log('[Order Webhook] OneSignal not configured, skipping push')
-      return NextResponse.json({ success: true, skipped: true, reason: 'OneSignal not configured' })
-    }
-
-    // 2. Create in-app notification record
+    // 2. Find user by email and create in-app notification
     const { data: user } = await supabase
       .from('auth.users')
       .select('id')
@@ -84,39 +85,76 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    // 3. Send OneSignal Push Notification
+    // 3. Send Native Web Push Notification
+    if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
+      console.log('[Order Webhook] VAPID keys not configured, skipping push')
+      return NextResponse.json({ success: true, skipped: true, reason: 'VAPID not configured' })
+    }
+
+    // Get user's push subscriptions
+    const { data: subscriptions } = await supabase
+      .from('push_subscriptions')
+      .select('*')
+      .eq('user_id', user?.id)
+
+    if (!subscriptions || subscriptions.length === 0) {
+      return NextResponse.json({ 
+        success: true, 
+        notification_created: !!user,
+        push_sent: false,
+        reason: 'No push subscriptions found'
+      })
+    }
+
+    // Prepare push payload
     const pushTitle = `${store.name} - Sipariş Güncelleme`
     const pushMessage = tracking_number
       ? `#${order_number} ${STATUS_LABELS[new_status] || new_status}. Takip: ${tracking_number}`
       : `#${order_number} ${STATUS_LABELS[new_status] || new_status}`
 
-    const notificationPayload = {
-      app_id: onesignal_app_id,
-      // Target specific user by email tag
-      filters: [
-        { field: 'tag', key: 'email', relation: '=', value: customer_email }
-      ],
-      headings: { en: pushTitle, tr: pushTitle },
-      contents: { en: pushMessage, tr: pushMessage },
-      url: `https://hlwlikit.com/hesabim/siparislerim/${order_id}`,
-    }
-
-    const pushResponse = await fetch('https://onesignal.com/api/v1/notifications', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Basic ${onesignal_api_key}`,
-      },
-      body: JSON.stringify(notificationPayload),
+    const payload = JSON.stringify({
+      title: pushTitle,
+      body: pushMessage,
+      icon: '/android-chrome-192x192.png',
+      url: `/hesabim/siparislerim/${order_id}`,
+      tag: `order-${order_id}`,
     })
 
-    const pushResult = await pushResponse.json()
+    // Send to all user subscriptions
+    let sent = 0
+    let failed = 0
+
+    for (const sub of subscriptions) {
+      try {
+        await webpush.sendNotification(
+          {
+            endpoint: sub.endpoint,
+            keys: { p256dh: sub.p256dh, auth: sub.auth }
+          },
+          payload
+        )
+        sent++
+        
+        // Update last_used_at
+        await supabase
+          .from('push_subscriptions')
+          .update({ last_used_at: new Date().toISOString() })
+          .eq('id', sub.id)
+      } catch (err: any) {
+        failed++
+        // Remove invalid subscriptions
+        if (err.statusCode === 404 || err.statusCode === 410) {
+          await supabase.from('push_subscriptions').delete().eq('id', sub.id)
+        }
+      }
+    }
 
     return NextResponse.json({
       success: true,
       notification_created: !!user,
-      push_sent: pushResponse.ok,
-      push_recipients: pushResult.recipients || 0,
+      push_sent: sent > 0,
+      push_recipients: sent,
+      push_failed: failed,
     })
 
   } catch (error) {
@@ -129,7 +167,7 @@ export async function POST(req: NextRequest) {
 export async function GET() {
   return NextResponse.json({ 
     status: 'ok', 
-    endpoint: 'order-update webhook',
+    endpoint: 'order-update webhook (Native Web Push)',
     usage: 'POST with order_id, order_number, customer_email, new_status, store_id'
   })
 }

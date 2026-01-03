@@ -18,12 +18,33 @@ import { Search, SlidersHorizontal, X, Loader2 } from "lucide-react"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import Fuse from "fuse.js"
 
-// Client Data Fetching Helpers (Fallback if initial Props missing)
+// Client Data Fetching Helpers with SessionStorage Caching
+const CACHE_TTL = 5 * 60 * 1000 // 5 minutes
+
 async function fetchCategoriesFromAPI(): Promise<Category[]> {
+    const CACHE_KEY = 'hlw_categories_cache'
+
     try {
+        // Check cache first
+        const cached = sessionStorage.getItem(CACHE_KEY)
+        if (cached) {
+            const { data, timestamp } = JSON.parse(cached)
+            if (Date.now() - timestamp < CACHE_TTL) {
+                return data
+            }
+        }
+
         const res = await fetch('/api/categories')
         if (!res.ok) throw new Error('Failed to fetch categories')
-        return res.json()
+        const data = await res.json()
+
+        // Cache the result
+        sessionStorage.setItem(CACHE_KEY, JSON.stringify({
+            data,
+            timestamp: Date.now()
+        }))
+
+        return data
     } catch (error) {
         console.error('Error fetching categories:', error)
         return []
@@ -31,15 +52,35 @@ async function fetchCategoriesFromAPI(): Promise<Category[]> {
 }
 
 async function fetchBrandsFromAPI(): Promise<Brand[]> {
+    const CACHE_KEY = 'hlw_brands_cache'
+
     try {
+        // Check cache first
+        const cached = sessionStorage.getItem(CACHE_KEY)
+        if (cached) {
+            const { data, timestamp } = JSON.parse(cached)
+            if (Date.now() - timestamp < CACHE_TTL) {
+                return data
+            }
+        }
+
         const res = await fetch('/api/brands')
         if (!res.ok) throw new Error('Failed to fetch brands')
-        return res.json()
+        const data = await res.json()
+
+        // Cache the result
+        sessionStorage.setItem(CACHE_KEY, JSON.stringify({
+            data,
+            timestamp: Date.now()
+        }))
+
+        return data
     } catch (error) {
         console.error('Error fetching brands:', error)
         return []
     }
 }
+
 
 interface ProductListClientProps {
     allProducts: Product[] // Full dataset from Server

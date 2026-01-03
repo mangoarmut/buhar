@@ -43,17 +43,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _twitterController = TextEditingController();
   final _youtubeController = TextEditingController();
 
-  // Integrations
-  final _onesignalAppIdController = TextEditingController();
-  final _onesignalApiKeyController = TextEditingController();
-  final _resendApiKeyController = TextEditingController();
-  final _r2PublicUrlController = TextEditingController();
-  final _r2AccountIdController = TextEditingController();
-  final _r2BucketNameController = TextEditingController();
-  final _r2AccessKeyIdController = TextEditingController();
-  final _r2SecretAccessKeyController = TextEditingController();
+  // Integrations (simplified - platform manages push & storage)
   final _googleAnalyticsIdController = TextEditingController();
   final _googleSearchConsoleController = TextEditingController();
+
 
   // Legal Policies
   final _policyPrivacyController = TextEditingController();
@@ -81,6 +74,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _codCashEnabled = true; // Kapıda Nakit Ödeme
   final _codCashFeeController = TextEditingController(text: '10'); // Sabit ücret
   bool _codPosEnabled = false; // Kapıda Kredi Kartı (POS)
+  
+  // R2 Image Optimization
+  bool _r2ImagesUnoptimized = true; // Default: Skip Vercel optimization for R2 images
   final _codPosCommissionController = TextEditingController(text: '3'); // Yüzde komisyon
 
   // Theme Engine
@@ -379,14 +375,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _instagramController.dispose();
     _twitterController.dispose();
     _youtubeController.dispose();
-    _onesignalAppIdController.dispose();
-    _onesignalApiKeyController.dispose();
-    _resendApiKeyController.dispose();
-    _r2PublicUrlController.dispose();
-    _r2AccountIdController.dispose();
-    _r2BucketNameController.dispose();
-    _r2AccessKeyIdController.dispose();
-    _r2SecretAccessKeyController.dispose();
     _googleAnalyticsIdController.dispose();
     _googleSearchConsoleController.dispose();
     _themePrimaryColorController.dispose();
@@ -421,17 +409,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _twitterController.text = store.socialMedia['twitter'] ?? '';
           _youtubeController.text = store.socialMedia['youtube'] ?? '';
 
-          // Integrations
-          _onesignalAppIdController.text = store.integrations['onesignal_app_id'] ?? '';
-          _onesignalApiKeyController.text = store.integrations['onesignal_api_key'] ?? '';
-          _resendApiKeyController.text = store.integrations['resend_api_key'] ?? '';
-          _r2PublicUrlController.text = store.integrations['r2_public_url'] ?? '';
-          _r2AccountIdController.text = store.integrations['r2_account_id'] ?? '';
-          _r2BucketNameController.text = store.integrations['r2_bucket_name'] ?? '';
-          _r2AccessKeyIdController.text = store.integrations['r2_access_key_id'] ?? '';
-          _r2SecretAccessKeyController.text = store.integrations['r2_secret_access_key'] ?? '';
+          // Integrations (simplified - only Google Analytics & SEO)
           _googleAnalyticsIdController.text = store.integrations['google_analytics_id'] ?? '';
           _googleSearchConsoleController.text = store.integrations['google_search_console_code'] ?? '';
+          _r2ImagesUnoptimized = store.integrations['r2_images_unoptimized'] ?? true;
 
           // Legal Policies
           _policyPrivacyController.text = store.policyPrivacy ?? '';
@@ -556,16 +537,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'youtube': _youtubeController.text,
       },
       'integrations': {
-        'onesignal_app_id': _onesignalAppIdController.text,
-        'onesignal_api_key': _onesignalApiKeyController.text,
-        'resend_api_key': _resendApiKeyController.text,
-        'r2_public_url': _r2PublicUrlController.text,
-        'r2_account_id': _r2AccountIdController.text,
-        'r2_bucket_name': _r2BucketNameController.text,
-        'r2_access_key_id': _r2AccessKeyIdController.text,
-        'r2_secret_access_key': _r2SecretAccessKeyController.text,
+        // Platform-managed: onesignal, resend, r2 keys are removed
         'google_analytics_id': _googleAnalyticsIdController.text,
         'google_search_console_code': _googleSearchConsoleController.text,
+        'r2_images_unoptimized': _r2ImagesUnoptimized,
       },
       'theme_config': {
         'colors': {
@@ -1300,24 +1275,50 @@ class _SettingsScreenState extends State<SettingsScreen> {
                    ]),
                    const SizedBox(height: 24),
                    _buildSection(context, 'Entegrasyonlar & API', LucideIcons.webhook, [
-                      const Text('Bu anahtarlar yalnızca mağaza yöneticisi tarafından görülmelidir.', style: TextStyle(fontSize: 12, color: Colors.orange)),
-                      const SizedBox(height: 16),
-                      const Text('OneSignal (Bildirim)', style: TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 8),
-                      _buildInput('OneSignal App ID', _onesignalAppIdController, hint: 'Dosya ayarlarından alınır'),
-                      _SecretInputField(label: 'OneSignal REST API Key', controller: _onesignalApiKeyController, hint: 'Gizli Anahtar'),
-                      const Divider(height: 32),
-                      const Text('Resend (E-posta)', style: TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 8),
-                      _SecretInputField(label: 'Resend API Key', controller: _resendApiKeyController, hint: 're_123...'),
-                      const Divider(height: 32),
-                      const Text('Cloudflare R2 (Depolama)', style: TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 8),
-                      _buildInput('R2 Account ID', _r2AccountIdController, hint: 'Cloudflare Hesap ID'),
-                      _buildInput('R2 Bucket Name', _r2BucketNameController, hint: 'images-bucket'),
-                      _buildInput('R2 Public Domain', _r2PublicUrlController, hint: 'https://pub-xxxx.r2.dev'),
-                      _buildInput('R2 Access Key ID', _r2AccessKeyIdController, hint: 'Görünür Anahtar'),
-                      _SecretInputField(label: 'R2 Secret Access Key', controller: _r2SecretAccessKeyController, hint: 'Gizli Anahtar'),
+                      // Platform-level info
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.green.shade50,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.green.shade200),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(LucideIcons.checkCircle, size: 20, color: Colors.green.shade600),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Platform Yönetimli Servisler', style: TextStyle(fontWeight: FontWeight.bold)),
+                                  SizedBox(height: 4),
+                                  Text('Push Bildirimleri ve Görsel Depolama platform seviyesinde yönetilmektedir. Ek yapılandırma gerekmiyor.', 
+                                    style: TextStyle(fontSize: 12, color: Colors.grey)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      // R2 Optimization Toggle (keep this)
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.blue.shade50,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.blue.shade200),
+                        ),
+                        child: SwitchListTile(
+                          title: const Text('R2 Resim Optimizasyonunu Atla', style: TextStyle(fontWeight: FontWeight.w600)),
+                          subtitle: const Text('Açık olursa R2\'den gelen resimler Vercel\'de tekrar optimize edilmez (önerilir - kota tasarrufu sağlar).', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                          value: _r2ImagesUnoptimized,
+                          activeColor: Colors.blue,
+                          contentPadding: EdgeInsets.zero,
+                          onChanged: (val) => setState(() => _r2ImagesUnoptimized = val),
+                        ),
+                      ),
                       const Divider(height: 32),
                       const Text('Google & SEO', style: TextStyle(fontWeight: FontWeight.bold)),
                       const SizedBox(height: 8),

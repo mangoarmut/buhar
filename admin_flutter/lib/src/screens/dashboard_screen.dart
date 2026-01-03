@@ -28,7 +28,7 @@ import 'stock_screen.dart';
 import 'create_order_screen.dart';
 import 'product_detail_screen.dart';
 import 'stock_requests_screen.dart';
-import 'coming_soon_screen.dart';
+
 import 'users_screen.dart';
 import 'notifications_screen.dart';
 import 'coupons_screen.dart';
@@ -37,6 +37,7 @@ import 'payment_settings_screen.dart';
 import 'shipping_settings_screen.dart';
 import 'stores_screen.dart';
 import 'branding_screen.dart';
+import 'platform_dashboard_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   final int initialIndex;
@@ -171,9 +172,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildContent() {
+    final userProvider = Provider.of<UserProvider>(context, listen: false);
+    
     // Same switch case for screen routing
      switch (_selectedIndex) {
-      case 0: return _buildDashboardOverview();
+      case 0: 
+        // Super admin sees platform dashboard, store admin sees store dashboard
+        return userProvider.isSuperAdmin 
+          ? const PlatformDashboardScreen() 
+          : _buildDashboardOverview();
       case 1: return const AnalyticsScreen();
       case 2: return OrdersScreen();
       case 3: return ProductsScreen();

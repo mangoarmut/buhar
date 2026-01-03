@@ -214,27 +214,26 @@ class _UsersScreenState extends State<UsersScreen> {
               ),
             ),
             
-            // Stats & Search (Only for Users, hide for invites? Or keep global?)
-            
+            // Stats & Search
             Expanded(
               child: Column(
                 children: [
+                   // Clean Tabs
                   Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 24),
+                    height: 48,
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade200,
-                      borderRadius: BorderRadius.circular(12),
+                      border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
                     ),
                     child: TabBar(
-                      indicator: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(10),
-                        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4)],
-                      ),
-                      labelColor: Colors.black,
+                      isScrollable: true,
+                      indicatorColor: Colors.blue.shade700,
+                      indicatorWeight: 2,
+                      labelColor: Colors.blue.shade700,
                       unselectedLabelColor: Colors.grey,
+                      labelStyle: const TextStyle(fontWeight: FontWeight.w600),
                       tabs: [
-                        Tab(text: 'Kullanıcılar (${_users.length})'), // Count could be total
+                        Tab(text: 'Kullanıcılar (${_users.length})'),
                         Tab(text: 'Bekleyen Davetler (${_invites.length})'),
                       ],
                     ),
@@ -274,10 +273,14 @@ class _UsersScreenState extends State<UsersScreen> {
                                   prefixIcon: const Icon(LucideIcons.search, size: 20),
                                   border: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(12),
-                                    borderSide: BorderSide.none,
+                                    borderSide: BorderSide(color: Colors.grey.shade300),
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: BorderSide(color: Colors.grey.shade300),
                                   ),
                                   filled: true,
-                                  fillColor: Theme.of(context).cardColor,
+                                  fillColor: Colors.white,
                                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                                 ),
                                 onSubmitted: (value) {
@@ -291,9 +294,10 @@ class _UsersScreenState extends State<UsersScreen> {
                               ? const Center(child: CircularProgressIndicator())
                               : _users.isEmpty
                                   ? const Center(child: Text('Kullanıcı bulunamadı'))
-                                  : ListView.builder(
-                                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                                  : ListView.separated(
+                                      padding: const EdgeInsets.all(24),
                                       itemCount: _users.length,
+                                      separatorBuilder: (c, i) => const SizedBox(height: 12),
                                       itemBuilder: (context, index) => _buildUserCard(_users[index]),
                                     ),
                             ),
@@ -305,18 +309,30 @@ class _UsersScreenState extends State<UsersScreen> {
                           ? const Center(child: CircularProgressIndicator())
                           : _invites.isEmpty
                              ? const Center(child: Text('Bekleyen davet yok'))
-                             : ListView.builder(
-                                 padding: const EdgeInsets.symmetric(horizontal: 24),
+                             : ListView.separated(
+                                 padding: const EdgeInsets.all(24),
                                  itemCount: _invites.length,
+                                 separatorBuilder: (c, i) => const SizedBox(height: 12),
                                  itemBuilder: (context, index) {
                                    final invite = _invites[index];
-                                   return Card(
-                                     margin: const EdgeInsets.only(bottom: 12),
+                                   return Container(
+                                     decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: Colors.grey.shade200),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withOpacity(0.02),
+                                            blurRadius: 10,
+                                            offset: const Offset(0, 4),
+                                          ),
+                                        ],
+                                     ),
                                      child: ListTile(
                                        leading: Container(
-                                          padding: const EdgeInsets.all(8),
+                                          padding: const EdgeInsets.all(10),
                                           decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(8)),
-                                          child: Icon(LucideIcons.mail, color: Colors.blue.shade700),
+                                          child: Icon(LucideIcons.mail, color: Colors.blue.shade700, size: 20),
                                        ),
                                        title: Text(invite.email, style: const TextStyle(fontWeight: FontWeight.bold)),
                                        subtitle: Text(
@@ -363,24 +379,39 @@ class _UsersScreenState extends State<UsersScreen> {
         setState(() => _selectedRole = selected ? role : null);
         _loadUsers();
       },
-      backgroundColor: Theme.of(context).cardColor,
-      selectedColor: color.withOpacity(0.8),
-      labelStyle: TextStyle(color: isSelected ? Colors.white : null),
+      backgroundColor: Colors.white,
+      selectedColor: color.withOpacity(0.9),
+      labelStyle: TextStyle(color: isSelected ? Colors.white : Colors.black87),
       checkmarkColor: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: isSelected ? Colors.transparent : Colors.grey.shade300),
+      ),
     );
   }
 
   Widget _buildUserCard(Profile user) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
             // Avatar
             Container(
-              width: 56,
-              height: 56,
+              width: 50,
+              height: 50,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: LinearGradient(
@@ -390,7 +421,7 @@ class _UsersScreenState extends State<UsersScreen> {
               child: Center(
                 child: Text(
                   user.initials,
-                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
                 ),
               ),
             ),
@@ -405,7 +436,7 @@ class _UsersScreenState extends State<UsersScreen> {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      Icon(LucideIcons.mail, size: 14, color: Colors.grey.shade500),
+                      Icon(LucideIcons.mail, size: 14, color: Colors.grey.shade400),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
@@ -425,36 +456,41 @@ class _UsersScreenState extends State<UsersScreen> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: _getRoleColor(user.role).withOpacity(0.1),
                     borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: _getRoleColor(user.role).withOpacity(0.2)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(_getRoleIcon(user.role), size: 14, color: _getRoleColor(user.role)),
+                      Icon(_getRoleIcon(user.role), size: 12, color: _getRoleColor(user.role)),
                       const SizedBox(width: 6),
                       Text(
                         _getRoleLabel(user.role),
                         style: TextStyle(
                           color: _getRoleColor(user.role),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 11,
                         ),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 8),
-                TextButton.icon(
-                  onPressed: () => _showRoleChangeDialog(user),
-                  icon: const Icon(LucideIcons.userCog, size: 14),
-                  label: const Text('Rol Değiştir', style: TextStyle(fontSize: 12)),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    backgroundColor: Colors.grey.withOpacity(0.1),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                InkWell(
+                  onTap: () => _showRoleChangeDialog(user),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4.0),
+                    child: Row(
+                      children: [
+                         Icon(LucideIcons.settings, size: 14, color: Colors.grey.shade400),
+                         const SizedBox(width: 4),
+                         Text('Düzenle', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                      ],
+                    ),
                   ),
                 ),
               ],

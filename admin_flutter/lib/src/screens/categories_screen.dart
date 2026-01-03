@@ -84,6 +84,48 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     }
   }
 
+  // Bulk Selection
+  final Set<String> _selectedIds = {};
+
+  void _toggleSelection(String id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  Future<void> _deleteSelected() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Toplu Silme'),
+        content: Text('${_selectedIds.length} kategoriyi silmek istediğinize emin misiniz?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('İptal')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            child: const Text('Sil'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      for (final id in _selectedIds) {
+        await _repository.delete(id);
+      }
+      _selectedIds.clear();
+      _loadCategories();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Seçilenler silindi')));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.of(context).size.width > 768;
@@ -131,17 +173,47 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             ),
           ),
           
+          // Bulk Action Bar
+          if (_selectedIds.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.primary.withOpacity(0.2)),
+              ),
+              child: Row(
+                children: [
+                   Text('${_selectedIds.length} seçildi', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                   const Spacer(),
+                   IconButton(
+                     onPressed: _deleteSelected,
+                     icon: const Icon(LucideIcons.trash2, size: 18, color: Colors.red),
+                     tooltip: 'Seçilileri Sil',
+                   ),
+                   IconButton(
+                     onPressed: () => setState(() => _selectedIds.clear()), 
+                     icon: const Icon(LucideIcons.x, size: 18, color: AppColors.primary),
+                     tooltip: 'İptal',
+                   ),
+                ],
+              ),
+            ),
+          
           // Search
+          if (_selectedIds.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: TextField(
               decoration: InputDecoration(
                 hintText: 'Kategori ara...',
-                prefixIcon: Icon(LucideIcons.search, size: 20, color: AppColors.slate400),
+                prefixIcon: Icon(LucideIcons.search, size: 20, color: Colors.grey.shade400),
                 filled: true,
                 fillColor: Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppColors.slate200)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppColors.slate200)),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade200)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade200)),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.primary, width: 2)),
                 contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
               ),
               onChanged: (val) {
@@ -156,49 +228,70 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           Expanded(
             child: _isLoading 
               ? const Center(child: CircularProgressIndicator())
-              : Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Card(
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      side: BorderSide(color: AppColors.slate200),
-                    ),
-                    child: ListView.separated(
-                      itemCount: _categories.length,
-                      separatorBuilder: (ctx, index) => const Divider(height: 1),
-                      itemBuilder: (context, index) {
-                        final cat = _categories[index];
-                        return ListTile(
-                          leading: Container(
-                            width: 40, height: 40,
-                            decoration: BoxDecoration(color: AppColors.slate100, borderRadius: BorderRadius.circular(8)),
-                            child: cat.imageUrl != null 
-                              ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Image.network(cat.imageUrl!, fit: BoxFit.cover, errorBuilder: (_,__,___) => const Icon(LucideIcons.image, size: 20))
-                                )
-                              : Icon(LucideIcons.layers, size: 20, color: AppColors.slate400),
-                          ),
-                          title: Text(cat.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                          subtitle: Text(cat.slug, style: TextStyle(fontSize: 12, color: AppColors.slate500)),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: Icon(LucideIcons.pencil, size: 18, color: AppColors.primary),
-                                onPressed: () => _openSidePanel(cat),
-                              ),
-                              IconButton(
-                                icon: Icon(LucideIcons.trash2, size: 18, color: Colors.red.shade400),
-                                onPressed: () => _deleteCategory(cat),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  ),
+              : ListView.separated(
+                  padding: const EdgeInsets.all(24),
+                  itemCount: _categories.length,
+                  separatorBuilder: (ctx, index) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    final cat = _categories[index];
+                    final isSelected = _selectedIds.contains(cat.id);
+                    return Container(
+                      decoration: BoxDecoration(
+                        color: isSelected ? AppColors.primary.withOpacity(0.05) : Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: isSelected ? AppColors.primary : Colors.grey.shade200),
+                        boxShadow: [
+                           BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4)),
+                        ],
+                      ),
+                      child: ListTile(
+                        onTap: () {
+                           // Optional: select on tap? or edit? Let's keep edit but maybe long press to select?
+                           // Better: Just use checkbox for selection
+                           _openSidePanel(cat);
+                        },
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        leading: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Checkbox(
+                              value: isSelected,
+                              onChanged: (val) => _toggleSelection(cat.id),
+                              activeColor: AppColors.primary,
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              width: 48, height: 48,
+                              decoration: BoxDecoration(color: Colors.grey.shade50, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.grey.shade200)),
+                              child: cat.imageUrl != null 
+                                ? ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Image.network(cat.imageUrl!, fit: BoxFit.cover, errorBuilder: (_,__,___) => Icon(LucideIcons.image, size: 20, color: Colors.grey.shade400))
+                                  )
+                                : Icon(LucideIcons.layers, size: 24, color: Colors.grey.shade300),
+                            ),
+                          ],
+                        ),
+                        title: Text(cat.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                        subtitle: Text(cat.slug, style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: Icon(LucideIcons.pencil, size: 18, color: Colors.grey.shade400),
+                              onPressed: () => _openSidePanel(cat),
+                              tooltip: 'Düzenle',
+                            ),
+                            IconButton(
+                              icon: Icon(LucideIcons.trash2, size: 18, color: Colors.red.shade400),
+                              onPressed: () => _deleteCategory(cat),
+                              tooltip: 'Sil',
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 ),
           ),
         ],

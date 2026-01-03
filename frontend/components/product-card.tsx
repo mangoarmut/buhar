@@ -1,6 +1,6 @@
 "use client"
 
-import Image from "next/image"
+import { OptimizedImage } from "@/components/optimized-image"
 import Link from "next/link"
 import { ShoppingCart, Star, Heart, BarChart3, Eye } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -62,7 +62,7 @@ export function ProductCard({ product, onQuickView }: ProductCardProps) {
     <Card className="group overflow-hidden bg-card border-border hover:border-primary/50 transition-all duration-300">
       <div className="relative aspect-square overflow-hidden bg-secondary">
         <Link href={`/urun/${product.slug || product.id}`} className="relative block w-full h-full">
-          <Image
+          <OptimizedImage
             src={product.image || "/placeholder.svg"}
             alt={product.name}
             fill

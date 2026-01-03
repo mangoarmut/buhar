@@ -262,27 +262,16 @@ export async function createOrder(orderData: CreateOrderData): Promise<OrderResu
     try {
         const { data } = await supabase
             .from('stores')
-            .select('onesignal_app_id, onesignal_api_key, resend_api_key, resend_from_email')
-            .eq('slug', 'hlw') // Defaulting to main store
+            .select('integrations')
+            .eq('id', storeId) // Using already fetched storeId
             .single()
-        storeSettings = data;
+        storeSettings = data?.integrations;
     } catch(e) { console.error('Store settings fetch failed', e)}
 
-    // 1. Send Push Notification (OneSignal) - Admin
-    if (storeSettings && storeSettings.onesignal_app_id && storeSettings.onesignal_api_key) {
-        try {
-            const { sendNotification } = await import('./onesignal')
-            await sendNotification(
-                `📦 Yeni Sipariş: #${order.order_number} (${total.toFixed(2)} TL)`,
-                'Yeni Sipariş Alındı',
-                { orderId: order.id },
-                storeSettings.onesignal_app_id,
-                storeSettings.onesignal_api_key
-            )
-        } catch (pushError) {
-            console.error('[Push Notification Error]', pushError)
-        }
-    }
+    // 1. Send Push Notification (Native Web Push) - Admin
+    // Note: Admin notifications would require admin push subscriptions
+    // For now, we rely on in-app notifications created above
+    // Full admin push can be added later via /api/push/send endpoint
 
     // 2. Send Confirmation Email (Resend) - Customer
     if (storeSettings && storeSettings.resend_api_key && storeSettings.resend_from_email && orderData.billing.email) {

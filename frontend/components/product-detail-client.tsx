@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import Image from "next/image"
+import { OptimizedImage } from "@/components/optimized-image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Header } from "@/components/header"
@@ -216,7 +216,7 @@ export default function ProductDetailClient({
                     <div className="grid gap-8 lg:grid-cols-2">
                         {/* Product Image */}
                         <div className="relative aspect-square overflow-hidden rounded-2xl bg-secondary">
-                            <Image
+                            <OptimizedImage
                                 src={product.image || "/placeholder.svg?height=600&width=600&query=vape product"}
                                 alt={product.name}
                                 fill

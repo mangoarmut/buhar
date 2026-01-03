@@ -692,16 +692,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               padding: const EdgeInsets.all(10),
               margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
-                color: Colors.blue.shade50,
+                color: Theme.of(context).primaryColor.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.blue.shade200),
+                border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.3)),
               ),
               child: Row(
                 children: [
-                  Icon(LucideIcons.info, size: 16, color: Colors.blue.shade600),
+                  Icon(LucideIcons.info, size: 16, color: Theme.of(context).primaryColor),
                   const SizedBox(width: 8),
-                  Text('İlk görsel ana görsel olarak kullanılır. Sıralamak için sürükle-bırak yapın.',
-                    style: TextStyle(fontSize: 12, color: Colors.blue.shade700)),
+                  Expanded(child: Text('İlk görsel ana görsel olarak kullanılır. Sıralamak için sürükle-bırak yapın.',
+                    style: TextStyle(fontSize: 12, color: Theme.of(context).primaryColor))),
                 ],
               ),
             ),
@@ -1954,11 +1954,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Widget _buildSectionCard({required String title, required List<Widget> children}) {
+    final theme = Theme.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.slate200),
+        border: Border.all(color: theme.dividerColor),
       ),
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -1998,18 +1999,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   InputDecoration _inputDecoration(String label) {
+    final theme = Theme.of(context);
     return InputDecoration(
       labelText: label,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.slate200)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.slate200)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.primary, width: 2)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: theme.dividerColor)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: theme.dividerColor)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: theme.primaryColor, width: 2)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       filled: true,
-      fillColor: Colors.white,
+      fillColor: theme.inputDecorationTheme.fillColor ?? theme.cardColor,
     );
   }
 
   Widget _buildSpecificationsCard() {
+    final theme = Theme.of(context);
     return _buildSectionCard(
       title: '🔍 Teknik Özellikler (Filtreleme & Bilgi)',
       children: [
@@ -2050,15 +2053,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                            },
                            selectedColor: AppColors.primary.withOpacity(0.2),
                            labelStyle: TextStyle(
-                             color: isSelected ? AppColors.primary : Colors.black87,
+                             color: isSelected ? theme.primaryColor : theme.textTheme.bodyMedium?.color,
                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal
                            ),
-                           backgroundColor: Colors.white,
+                           backgroundColor: theme.cardColor,
                            shape: RoundedRectangleBorder(
                              borderRadius: BorderRadius.circular(6),
-                             side: BorderSide(color: isSelected ? AppColors.primary : Colors.grey.shade300)
+                             side: BorderSide(color: isSelected ? theme.primaryColor : theme.dividerColor)
                            ),
-                           checkmarkColor: AppColors.primary,
+                           checkmarkColor: theme.primaryColor,
                          );
                        }).toList(),
                      ),
@@ -2071,12 +2074,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           const Divider(),
           Container(
             padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: Colors.blue.withOpacity(0.05), borderRadius: BorderRadius.circular(4)),
-            child: const Row(
+            decoration: BoxDecoration(color: theme.primaryColor.withOpacity(0.05), borderRadius: BorderRadius.circular(4)),
+            child: Row(
               children: [
-                 Icon(LucideIcons.info, size: 16, color: Colors.blue),
-                 SizedBox(width: 8),
-                 Expanded(child: Text('DİKKAT: Buradan seçilenler sadece bilgi amaçlıdır (Örn: VG/PG oranı). Müşteri bunları değiştiremez. Satın alma seçenekleri (Örn: Nikotin) için yukarıdaki "Varyantlar" kısmını kullanın.', style: TextStyle(fontSize: 12, color: Colors.blueGrey))),
+                 Icon(LucideIcons.info, size: 16, color: theme.primaryColor),
+                 const SizedBox(width: 8),
+                 Expanded(child: Text('DİKKAT: Buradan seçilenler sadece bilgi amaçlıdır (Örn: VG/PG oranı). Müşteri bunları değiştiremez. Satın alma seçenekleri (Örn: Nikotin) için yukarıdaki "Varyantlar" kısmını kullanın.', style: TextStyle(fontSize: 12, color: theme.textTheme.bodySmall?.color))),
               ],
             ),
           )

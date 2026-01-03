@@ -478,7 +478,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header & Stats - Responsive
+          // 1. Header & Stats
           Padding(
             padding: EdgeInsets.all(isDesktop ? 24.0 : 12.0),
             child: Column(
@@ -490,7 +490,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('ÜRÜN YÖNETİMİ',
+                             Text('ÜRÜN YÖNETİMİ',
                                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primary, letterSpacing: 0.5)),
                             const Text('Ürünler', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
                           ],
@@ -498,16 +498,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         Row(
                           children: [
                             ..._buildHeaderActions(),
-                            const SizedBox(width: 12),
-                            ElevatedButton.icon(
-                              onPressed: () => setState(() => _isCreating = true),
-                              icon: const Icon(LucideIcons.plus, size: 18),
-                              label: const Text('Yeni Ürün'),
-                               style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
-                            ),
+                            
+                            // Extra Action Buttons (Import/Export/AI)
                             const SizedBox(width: 8),
                             PopupMenuButton<String>(
-                              tooltip: 'Excel & SKU İşlemleri',
+                              tooltip: 'İşlemler',
                               icon: Container(
                                 padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
@@ -515,7 +510,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(color: Colors.grey.shade300),
                                 ),
-                                child: const Icon(LucideIcons.fileSpreadsheet, size: 20, color: Colors.green),
+                                child: const Icon(LucideIcons.moreHorizontal, size: 20, color: AppColors.slate600),
                               ),
                               onSelected: (value) async {
                                 if (value == 'template') await _handleDownloadTemplate();
@@ -542,18 +537,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                   value: 'migrate_images',
                                   child: Row(children: [Icon(LucideIcons.cloud, size: 16, color: Colors.teal), SizedBox(width: 8), Text('Görselleri R2\'ye Taşı')]),
                                 ),
-                                const PopupMenuDivider(),
-                                const PopupMenuItem(
-                                  value: 'import_json',
-                                  child: Row(children: [Icon(LucideIcons.fileJson, size: 16, color: Colors.amber), SizedBox(width: 8), Text('JSON ile İçe Aktar')]),
-                                ),
                               ],
                             ),
                           ],
                         ),
                       ],
                     )
-                  : Column(
+                  : Column( // Mobile Header
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('ÜRÜN YÖNETİMİ',
@@ -579,8 +569,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             ),
           ),
 
-
-          // Bulk Action Bar 
+          // 2. Bulk Action Bar
           if (_selectedIds.isNotEmpty)
              Container(
               margin: const EdgeInsets.symmetric(horizontal: 24),
@@ -590,51 +579,33 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: AppColors.primary.withOpacity(0.2)),
               ),
-                child: isDesktop 
-                  ? Row(
-                      children: [
-                        Text('${_selectedIds.length} ürün seçildi', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
-                        const Spacer(),
-                        if (_isTrashMode) ...[
-                          _buildBulkActionButton(LucideIcons.rotateCcw, 'Geri Al', Colors.green, _performBulkRestore),
-                          const SizedBox(width: 8),
-                          _buildBulkActionButton(LucideIcons.trash2, 'Kalıcı Sil', Colors.red, _performBulkDelete),
-                        ] else ...[
-                          _buildBulkActionButton(LucideIcons.trash2, 'Sil', AppColors.rose, _performBulkDelete),
-                          const SizedBox(width: 8),
-                          _buildBulkActionButton(LucideIcons.power, 'Durum', Colors.blueGrey, _performBulkStatusUpdate),
-                          const SizedBox(width: 8),
-                          _buildBulkActionButton(LucideIcons.tag, 'Fiyat', AppColors.primary, _performBulkPriceUpdate),
-                          const SizedBox(width: 8),
-                          _buildBulkActionButton(LucideIcons.folderInput, 'Kategori', Colors.orange, _performBulkCategoryUpdate),
-                          const SizedBox(width: 8),
-                          _buildBulkActionButton(LucideIcons.packageCheck, 'Stok Durumu', Colors.teal, _performBulkStockStatusUpdate),
-                          const SizedBox(width: 8),
-                          _buildBulkActionButton(LucideIcons.copy, 'Çoğalt', Colors.purple, _performBulkDuplicate),
-                        ],
-                         _buildBulkActionButton(LucideIcons.box, 'Stok', Colors.teal, _performBulkStockStatusUpdate),
-                        const SizedBox(width: 8),
-                         _buildBulkActionButton(LucideIcons.copy, 'Çoğalt', Colors.indigo, _performBulkDuplicate),
-                        const SizedBox(width: 8),
-                        IconButton(
-                          onPressed: () => setState(() => _selectedIds.clear()), 
-                          icon: const Icon(LucideIcons.x, size: 18, color: AppColors.primary),
-                          tooltip: 'Seçimi Temizle',
-                        ),
-                      ],
-                    )
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                         Text('${_selectedIds.length} seçildi', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
-                         TextButton(onPressed: () => setState(() => _selectedIds.clear()), child: const Text('İptal')),
-                      ],
-                    ),
+                child: Row(
+                    children: [
+                      Text('${_selectedIds.length} ürün seçildi', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                      const Spacer(),
+                      // Simplified actions for cleaner UI
+                       IconButton(
+                        icon: const Icon(LucideIcons.trash2, color: Colors.red),
+                        tooltip: 'Sil',
+                        onPressed: _performBulkDelete,
+                       ),
+                         IconButton(
+                        icon: const Icon(LucideIcons.boxSelect, color: Colors.blue),
+                        tooltip: 'Stok Durumu',
+                        onPressed: _performBulkStockStatusUpdate,
+                       ),
+                       IconButton(
+                        icon: const Icon(LucideIcons.x, color: AppColors.slate500),
+                        tooltip: 'İptal',
+                        onPressed: () => setState(() => _selectedIds.clear()),
+                       ),
+                    ],
+                  ),
             ),
             
-          const SizedBox(height: 16),
-          
-          // Filters Row
+           if (_selectedIds.isNotEmpty) const SizedBox(height: 16),
+
+          // 3. Filters
           if (_selectedIds.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -663,128 +634,70 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           },
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 12),
                       Expanded(flex: 1, child: SizedBox(height: 48, child: _buildCategoryDropdown())),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 12),
                       Expanded(flex: 1, child: SizedBox(height: 48, child: _buildBrandDropdown())),
-                      const SizedBox(width: 16),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 12),
                       Expanded(flex: 1, child: SizedBox(height: 48, child: _buildStockDropdown())),
-                      const SizedBox(width: 16),
-                      // Trash Toggle
+                      const SizedBox(width: 12),
+                       // Trash Toggle
                       SizedBox(
                         height: 48,
-                        child: OutlinedButton.icon(
+                        child: IconButton.filledTonal(
                           onPressed: () {
                             setState(() {
                               _isTrashMode = !_isTrashMode;
-                              _currentPage = 1;
                               _products.clear();
                               _selectedIds.clear();
                             });
                             _loadProducts();
                           },
-                          icon: Icon(_isTrashMode ? LucideIcons.arrowLeft : LucideIcons.trash2, 
-                                     color: _isTrashMode ? AppColors.primary : Colors.red),
-                          label: Text(_isTrashMode ? 'Listeye Dön' : 'Çöp Kutusu', 
-                                      style: TextStyle(color: _isTrashMode ? AppColors.primary : Colors.red)),
-                          style: OutlinedButton.styleFrom(
-                            side: BorderSide(color: _isTrashMode ? AppColors.primary : Colors.red.shade200),
-                            backgroundColor: _isTrashMode ? AppColors.primary.withOpacity(0.05) : Colors.red.withOpacity(0.05),
-                          ),
+                          icon: Icon(_isTrashMode ? LucideIcons.rotateCcw : LucideIcons.trash2, color: _isTrashMode ? Colors.green : Colors.red),
+                          tooltip: _isTrashMode ? 'Listeye Dön' : 'Çöp Kutusu',
                         ),
                       ),
-                      const SizedBox(width: 16),
-                      SizedBox(width: 100, height: 48, child: _buildPageSizeDropdown()),
                     ],
                   )
-                : Column(
-                    children: [
-                      TextField(
-                         controller: _searchController,
-                         decoration: const InputDecoration(hintText: 'Ara...', prefixIcon: Icon(LucideIcons.search)),
-                         onChanged: (val) {
-                            if (_debounce?.isActive ?? false) _debounce!.cancel();
-                            _debounce = Timer(const Duration(milliseconds: 500), () {
-                              setState(() => _searchQuery = val);
-                              _loadProducts();
-                            });
-                         },
-                      ),
-                    ],
+                : TextField( // Mobile Search
+                     controller: _searchController,
+                     decoration: const InputDecoration(
+                       hintText: 'Ara...', 
+                       prefixIcon: Icon(LucideIcons.search),
+                       filled: true,
+                       fillColor: Colors.white,
+                     ),
+                     onChanged: (val) {
+                        if (_debounce?.isActive ?? false) _debounce!.cancel();
+                        _debounce = Timer(const Duration(milliseconds: 500), () {
+                          setState(() => _searchQuery = val);
+                          _loadProducts();
+                        });
+                     },
                   ),
           ),
 
           const SizedBox(height: 16),
 
-          // Content
-          // Content
+          // 4. Content List
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _products.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(_isTrashMode ? LucideIcons.trash2 : LucideIcons.package, 
-                                 size: 80, color: AppColors.slate300),
-                            const SizedBox(height: 24),
-                            Text(
-                              _isTrashMode ? 'Çöp Kutusu Boş' : 'Henüz Ürün Yok',
-                              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.slate600),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              _isTrashMode 
-                                  ? 'Silinen ürünler burada görünecek' 
-                                  : 'Yeni ürün ekleyerek başlayın',
-                              style: const TextStyle(color: AppColors.slate500),
-                            ),
-                            if (!_isTrashMode) ...[
-                              const SizedBox(height: 24),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  ElevatedButton.icon(
-                                    onPressed: () => _openProductDetail(),
-                                    icon: const Icon(LucideIcons.plus),
-                                    label: const Text('Yeni Ürün Ekle'),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: AppColors.primary,
-                                      foregroundColor: Colors.white,
-                                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  OutlinedButton.icon(
-                                    onPressed: () async {
-                                      // Trigger Excel import
-                                      await _handleImport();
-                                    },
-                                    icon: const Icon(LucideIcons.fileSpreadsheet, color: Colors.green),
-                                    label: const Text('Excel ile İçe Aktar'),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ],
-                        ),
-                      )
-                    : isDesktop
-                        ? _isGalleryView 
-                            ? _buildGalleryView() 
-                            : _buildDesktopTable()
-                        : _buildMobileList(),
+                    ? Center(child: Text(_isTrashMode ? 'Çöp kutusu boş' : 'Ürün bulunamadı'))
+                    : _buildProductList(),
           ),
           
+          // 5. Pagination / Load More
            if (_hasMore)
              Padding(
                padding: const EdgeInsets.all(16),
                child: Center(
                  child: OutlinedButton(
                    onPressed: () => _loadProducts(loadMore: true),
-                   child: _isLoadingMore ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Daha Fazla Yükle'),
+                   child: _isLoadingMore 
+                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) 
+                     : const Text('Daha Fazla Yükle'),
                  ),
                ),
              ),
@@ -793,206 +706,61 @@ class _ProductsScreenState extends State<ProductsScreen> {
     );
   }
 
-
-  
-  Widget _buildBulkActionButton(IconData icon, String label, Color color, VoidCallback onPressed) {
-    return ElevatedButton.icon(
-      onPressed: onPressed,
-      icon: Icon(icon, size: 16),
-      label: Text(label),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: color, 
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      ),
-    );
-  }
-
-  Widget _buildDesktopTable() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: DataGrid(
-              columns: [
-                DataGridColumn(
-                  labelWidget: Center(
-                    child: Checkbox(
-                      value: _products.isNotEmpty && _selectedIds.length == _products.length,
-                      onChanged: (_) => _selectAll(),
-                      activeColor: AppColors.primary,
-                    ),
-                  ), 
-                  width: const FlexColumnWidth(0.5), 
-                  align: TextAlign.center,
-                ),
-                const DataGridColumn(label: 'ÜRÜN', width: FlexColumnWidth(3)),
-                const DataGridColumn(label: 'KATEGORİ', width: FlexColumnWidth(1.5)),
-                const DataGridColumn(label: 'FİYAT', width: FlexColumnWidth(1), align: TextAlign.right),
-                const DataGridColumn(label: 'STOK', width: FlexColumnWidth(1), align: TextAlign.center),
-                const DataGridColumn(label: 'DURUM', width: FlexColumnWidth(1), align: TextAlign.center),
-                const DataGridColumn(label: 'İŞLEMLER', width: FlexColumnWidth(1), align: TextAlign.right),
-              ],
-              rows: _products.map((product) {
-                final isSelected = _selectedIds.contains(product.id);
-                final categoryName = _categories.firstWhere((c) => c.id == product.categoryId, orElse: () => Category(id: '', name: '-', slug: '-')).name;
-                final brandName = _brands.firstWhere((b) => b.id == product.brandId, orElse: () => Brand(id: '', name: '', slug: '')).name;
-
-                return DataGridRow(
-                  selected: isSelected,
-                  onTap: () => _openProductDetail(product),
-                  cells: [
-                    // Checkbox
-                    Center(child: Checkbox(value: isSelected, onChanged: (_) => _toggleSelection(product.id), activeColor: AppColors.primary)),
-                    // Product
-                    Row(
-                      children: [
-                        NetworkImageWrapper(imageUrl: product.imageUrl, width: 40, height: 40, borderRadius: 6),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(product.name, style: const TextStyle(fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
-                              Text('SKU: ${product.sku}${brandName.isNotEmpty ? ' • $brandName' : ''}', style: const TextStyle(fontSize: 11, color: AppColors.slate400)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    // Category
-                    Text(categoryName, style: const TextStyle(fontSize: 13)),
-                    // Price
-                    Text(_formatCurrency(product.price), style: const TextStyle(fontWeight: FontWeight.bold)),
-                    // Stock
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: _getStockColor(product).withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text('${product.stockQuantity}', style: TextStyle(color: _getStockColor(product), fontWeight: FontWeight.bold, fontSize: 12)),
-                    ),
-                    // Status
-                    Switch(
-                      value: product.isActive, 
-                      onChanged: (val) async {
-                         // Quick toggle
-                         await _productRepo.update(product.id, {'is_active': val});
-                         _loadProducts();
-                      },
-                      activeColor: AppColors.success,
-                    ),
-                    // Actions
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        IconButton(icon: const Icon(LucideIcons.edit3, size: 16), onPressed: () => _openProductDetail(product)),
-                      ],
-                    ),
-                  ],
-                );
-              }).toList(),
-            ),
-          ),
-
-        ],
-      ),
-    );
-  }
-
-  Widget _buildGalleryView() {
-    return GridView.builder(
-      padding: const EdgeInsets.all(24),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 300,
-        mainAxisSpacing: 16,
-        crossAxisSpacing: 16,
-        childAspectRatio: 0.75,
-      ),
+  // STANDARD LIST IMPLEMENTATION
+  Widget _buildProductList() {
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
       itemCount: _products.length,
       itemBuilder: (context, index) {
-        // if (index == _products.length) was removed to avoid duplicate button
         final product = _products[index];
         final isSelected = _selectedIds.contains(product.id);
-        return ModernCard(
-          padding: EdgeInsets.zero,
+        
+        return AdminListTile(
+          isSelected: isSelected,
+          onSelect: (val) => _toggleSelection(product.id),
           onTap: () => _openProductDetail(product),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Image
-              Expanded(
-                child: Stack(
-                  children: [
-                    NetworkImageWrapper(imageUrl: product.imageUrl, width: double.infinity, height: double.infinity, borderRadius: 12),
-                    Positioned(
-                      top: 8,
-                      left: 8,
-                      child: Checkbox(value: isSelected, onChanged: (_) => _toggleSelection(product.id), activeColor: AppColors.primary),
-                    ),
-                    if (product.isOutOfStock)
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(4)),
-                          child: const Text('STOK YOK', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              // Info
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 4),
-                    Text(product.sku, style: const TextStyle(fontSize: 11, color: AppColors.slate400)),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(_formatCurrency(product.price), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.primary)),
-                        Text('${product.stockQuantity} Adet', style: const TextStyle(fontSize: 12, color: AppColors.slate500)),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          
+          leading: Container(
+             width: 48, 
+             height: 48,
+             decoration: BoxDecoration(
+               borderRadius: BorderRadius.circular(8),
+               color: Colors.grey.shade100,
+             ),
+             clipBehavior: Clip.antiAlias,
+             child: (product.galleryUrls != null && product.galleryUrls!.isNotEmpty) 
+                ? Image.network(product.galleryUrls!.first, fit: BoxFit.cover,
+                    errorBuilder: (c, o, s) => const Icon(LucideIcons.image, size: 20, color: Colors.grey))
+                : (product.imageUrl != null && product.imageUrl!.isNotEmpty)
+                    ? Image.network(product.imageUrl!, fit: BoxFit.cover, 
+                       errorBuilder: (c, o, s) => const Icon(LucideIcons.image, size: 20, color: Colors.grey))
+                    : const Icon(LucideIcons.image, size: 20, color: Colors.grey),
           ),
-        );
-      },
-    );
-  }
-
-  Widget _buildMobileList() {
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: _products.length + (_hasMore ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (index == _products.length) return const SizedBox.shrink(); // Handled in main build
-        final product = _products[index];
-        // ... Reusing logic from existing ProductListItem or creating new lean one ...
-        // For now, let's just make sure ProductListItem works. It is defined below.
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: ProductListItem(
-             product: product,
-             brands: _brands,
-             categories: _categories,
-             isSelected: _selectedIds.contains(product.id),
-             onSelect: (val) => _toggleSelection(product.id),
-             onUpdate: () => _loadProducts(),
-             onDetailTap: () => _openProductDetail(product),
+          
+          title: Text(product.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text('SKU: ${product.sku ?? '-'}',
+            style: const TextStyle(fontSize: 12, color: AppColors.slate500)
+          ),
+          
+          statusBadge: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: (product.stockQuantity > 0) ? Colors.green.withOpacity(0.1) : Colors.red.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: (product.stockQuantity > 0) ? Colors.green.withOpacity(0.2) : Colors.red.withOpacity(0.2)),
+            ),
+            child: Text(
+              product.stockQuantity > 0 ? '${product.stockQuantity} Stok' : '0 Stok',
+              style: TextStyle(
+                fontSize: 11, fontWeight: FontWeight.bold,
+                color: (product.stockQuantity > 0) ? Colors.green.shade700 : Colors.red.shade700
+              ),
+            ),
+          ),
+          
+          trailing: Text(
+            '₺${product.price.toStringAsFixed(2)}',
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
           ),
         );
       },

@@ -1,6 +1,6 @@
 "use client"
 
-import Image from "next/image"
+import { OptimizedImage } from "@/components/optimized-image"
 import Link from "next/link"
 import { X, BarChart3 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -24,7 +24,7 @@ export function CompareBar() {
               {compareList.map((product) => (
                 <div key={product.id} className="relative group">
                   <div className="h-12 w-12 rounded-lg overflow-hidden bg-secondary border border-border">
-                    <Image
+                    <OptimizedImage
                       src={product.image || "/placeholder.svg"}
                       alt={product.name}
                       width={48}

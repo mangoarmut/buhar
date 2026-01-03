@@ -8,6 +8,8 @@ import '../repositories/warehouse_repository.dart';
 import '../repositories/inventory_repository.dart';
 
 import '../widgets/widgets.dart';
+import '../widgets/header_v2.dart';
+import '../widgets/modern_card.dart';
 import 'package:provider/provider.dart';
 import '../providers/user_provider.dart';
 import '../theme/theme_provider.dart';
@@ -184,47 +186,58 @@ class _StockScreenState extends State<StockScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Header
-          Padding(
-            padding: const EdgeInsets.all(24),
+          Container(
+            height: 64,
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            decoration: BoxDecoration(
+              color: theme.scaffoldBackgroundColor,
+              border: Border(bottom: BorderSide(color: theme.dividerColor)),
+            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('STOK YÖNETİMİ',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.orange.shade400)),
+                    Text('STOK YÖNETİMİ', 
+                         style: theme.textTheme.labelSmall?.copyWith(color: Colors.orange.shade400, fontWeight: FontWeight.bold)),
                     Row(
                       children: [
-                        const Text('Stok Durumu', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                        Text('Stok Durumu', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
                         const SizedBox(width: 16),
                         // Warehouse Dropdown
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).cardColor,
+                            color: theme.cardColor,
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Theme.of(context).dividerColor),
+                            border: Border.all(color: theme.dividerColor),
                           ),
                           child: DropdownButtonHideUnderline(
                             child: DropdownButton<Warehouse>(
-                              value: _selectedWarehouse, // null = All
-                              hint: const Text('Tüm Depolar (Genel)'),
+                              value: _selectedWarehouse,
+                              dropdownColor: theme.cardColor,
+                              hint: Text('Tüm Depolar (Genel)', style: theme.textTheme.bodyMedium),
+                              icon: Icon(LucideIcons.chevronDown, size: 16, color: theme.iconTheme.color),
                               items: [
-                                const DropdownMenuItem<Warehouse>(
+                                DropdownMenuItem<Warehouse>(
                                   value: null,
-                                  child: Text('Tüm Depolar (Genel)', style: TextStyle(fontWeight: FontWeight.bold)),
+                                  child: Text('Tüm Depolar (Genel)', style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold)),
                                 ),
                                 ..._warehouses.map((w) {
                                   return DropdownMenuItem(
                                     value: w,
-                                    child: Text(w.name),
+                                    child: Text(w.name, style: theme.textTheme.bodyMedium),
                                   );
                                 }),
                               ],
@@ -244,6 +257,7 @@ class _StockScreenState extends State<StockScreen> {
                 IconButton(
                   icon: const Icon(LucideIcons.refreshCw),
                   onPressed: _loadStockData,
+                  tooltip: 'Yenile',
                 ),
               ],
             ),
@@ -251,107 +265,69 @@ class _StockScreenState extends State<StockScreen> {
 
           // Stats Cards
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: const EdgeInsets.all(24),
             child: Row(
               children: [
                 Expanded(
-                  child: _buildStatCard(
+                  child: _buildModernStatCard(
                     'Stok Yok',
                     '${_outOfStockProducts.length}',
                     LucideIcons.alertTriangle,
                     Colors.red,
+                    'Tükendi',
                   ),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
-                  child: _buildStatCard(
+                  child: _buildModernStatCard(
                     'Kritik Stok',
                     '${_lowStockProducts.length}',
                     LucideIcons.alertCircle,
                     Colors.orange,
+                    '< 10 Adet',
                   ),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
-                  child: _buildStatCard(
+                  child: _buildModernStatCard(
                     'Yeterli Stok',
                     '${_sufficientStockProducts.length}',
                     LucideIcons.packageCheck,
                     Colors.green,
+                    'Sorunsuz',
                   ),
                 ),
               ],
             ),
           ),
 
-          const SizedBox(height: 24),
-
           // Content
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : DefaultTabController(
-                    length: 3, // Changed to 3
+                    length: 3, 
                     child: Column(
                       children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: Colors.grey.shade100,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: TabBar(
-                              indicator: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(10),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(0.08),
-                                    blurRadius: 4,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              labelColor: Colors.grey.shade800,
-                              unselectedLabelColor: Colors.grey.shade500,
-                              labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                              tabs: [
-                                Tab(
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(LucideIcons.xCircle, size: 16, color: Colors.red.shade400),
-                                      const SizedBox(width: 6),
-                                      Text('Stok Yok (${_outOfStockProducts.length})'),
-                                    ],
-                                  ),
-                                ),
-                                Tab(
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(LucideIcons.alertTriangle, size: 16, color: Colors.orange.shade400),
-                                      const SizedBox(width: 6),
-                                      Text('Kritik (${_lowStockProducts.length})'),
-                                    ],
-                                  ),
-                                ),
-                                Tab(
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(LucideIcons.checkCircle, size: 16, color: Colors.green.shade400),
-                                      const SizedBox(width: 6),
-                                      Text('Yeterli (${_sufficientStockProducts.length})'),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                         Container(
+                           margin: const EdgeInsets.symmetric(horizontal: 24),
+                           decoration: BoxDecoration(
+                             border: Border(bottom: BorderSide(color: theme.dividerColor)),
+                           ),
+                           child: TabBar(
+                             isScrollable: true,
+                             indicatorColor: theme.primaryColor,
+                             indicatorWeight: 3,
+                             labelColor: theme.primaryColor,
+                             unselectedLabelColor: theme.textTheme.bodyMedium?.color?.withOpacity(0.6),
+                             labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                             tabs: [
+                               Tab(text: 'Stok Yok (${_outOfStockProducts.length})'),
+                               Tab(text: 'Kritik Seviye (${_lowStockProducts.length})'),
+                               Tab(text: 'Yeterli Stok (${_sufficientStockProducts.length})'),
+                             ],
+                           ),
+                         ),
                         const SizedBox(height: 16),
                         Expanded(
                           child: TabBarView(
@@ -365,43 +341,6 @@ class _StockScreenState extends State<StockScreen> {
                       ],
                     ),
                   ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatCard(String title, String value, IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [color.withOpacity(0.1), color.withOpacity(0.05)],
-        ),
-        border: Border.all(color: color.withOpacity(0.3)),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.15),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: color.withOpacity(0.3)),
-            ),
-            child: Icon(icon, color: color, size: 28),
-          ),
-          const SizedBox(width: 16),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: TextStyle(color: Colors.grey.shade600, fontSize: 13, fontWeight: FontWeight.w500)),
-              const SizedBox(height: 4),
-              Text(value, style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: color)),
-            ],
           ),
         ],
       ),
@@ -475,6 +414,34 @@ class _StockScreenState extends State<StockScreen> {
     }
   }
 
+  Widget _buildModernStatCard(String title, String value, IconData icon, Color color, String subtext) {
+    return ModernCard(
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: color, size: 24),
+          ),
+          const SizedBox(width: 16),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13, fontWeight: FontWeight.w500)),
+              const SizedBox(height: 4),
+              Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 24)),
+              const SizedBox(height: 4),
+              Text(subtext, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildProductList(List<Product> products, Color accentColor) {
     if (products.isEmpty) {
       return Center(
@@ -483,11 +450,13 @@ class _StockScreenState extends State<StockScreen> {
           children: [
             Icon(LucideIcons.packageCheck, size: 64, color: Colors.green.shade300),
             const SizedBox(height: 16),
-            Text('Tüm stoklar yeterli 🎉', style: TextStyle(color: Colors.grey.shade500)),
+            Text('Bu kategoride ürün yok 🎉', style: TextStyle(color: Theme.of(context).disabledColor)),
           ],
         ),
       );
     }
+    
+    final theme = Theme.of(context);
 
     return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -498,30 +467,29 @@ class _StockScreenState extends State<StockScreen> {
 
         return Card(
           elevation: 0,
+          color: theme.cardColor,
+          margin: const EdgeInsets.only(bottom: 12),
           shape: RoundedRectangleBorder(
-            side: BorderSide(color: Theme.of(context).dividerColor),
+            side: BorderSide(color: theme.dividerColor),
             borderRadius: BorderRadius.circular(12)
           ),
-          margin: const EdgeInsets.only(bottom: 12),
           child: Theme(
-            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            data: theme.copyWith(dividerColor: Colors.transparent),
             child: ExpansionTile(
               tilePadding: const EdgeInsets.all(16),
               childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              collapsedBackgroundColor: Theme.of(context).cardTheme.color,
-              backgroundColor: Theme.of(context).cardTheme.color,
+              collapsedBackgroundColor: theme.cardColor,
+              backgroundColor: theme.cardColor,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              // Hide expansion arrow if no variants, effectively making it a static tile if we wanted, 
-              // but here we might want to allow update for main product if no variants.
-              trailing: hasVariants ? null : const SizedBox.shrink(), 
+              trailing: hasVariants 
+                  ? Icon(LucideIcons.chevronDown, size: 20, color: theme.iconTheme.color)
+                  : const SizedBox.shrink(),
               title: Row(
                 children: [
-                  // Product Image
-                  // Product Image
-                  NetworkImageWrapper(
+                   NetworkImageWrapper(
                     imageUrl: product.imageUrl,
-                    width: 50,
-                    height: 50,
+                    width: 48,
+                    height: 48,
                     borderRadius: 8,
                   ),
                   const SizedBox(width: 16),
@@ -529,8 +497,9 @@ class _StockScreenState extends State<StockScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(product.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-                        Text('SKU: ${product.sku}', style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                        Text(product.name, style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 4),
+                        Text('SKU: ${product.sku}', style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor)),
                       ],
                     ),
                   ),
@@ -539,29 +508,30 @@ class _StockScreenState extends State<StockScreen> {
               subtitle: hasVariants 
                   ? Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: Text('${product.variants!.length} varyasyon', style: TextStyle(color: Colors.blue.shade600, fontSize: 12, fontWeight: FontWeight.w500)),
+                      child: Text('${product.variants!.length} varyasyon', style: TextStyle(color: theme.primaryColor, fontSize: 12, fontWeight: FontWeight.w500)),
                     )
                   : null,
               children: hasVariants 
                   ? [_buildVariantList(product)]
                   : [
-                      // Inline Stock Edit for Products without Variants
                       Padding(
-                        padding: const EdgeInsets.only(top: 8),
+                        padding: const EdgeInsets.only(top: 12),
                         child: Row(
                           children: [
-                            Text('Stok:', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+                            Text('Stok:', style: theme.textTheme.bodyMedium),
                             const SizedBox(width: 12),
                             SizedBox(
-                              width: 80,
-                              height: 36,
+                              width: 100,
+                              height: 40,
                               child: TextField(
                                 controller: TextEditingController(text: product.stockQuantity.toString()),
                                 keyboardType: TextInputType.number,
-                                style: const TextStyle(fontSize: 13),
+                                style: theme.textTheme.bodyMedium,
                                 decoration: InputDecoration(
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                                  filled: true,
+                                  fillColor: theme.inputDecorationTheme.fillColor ?? theme.scaffoldBackgroundColor,
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: theme.dividerColor)),
                                   focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: accentColor)),
                                 ),
                                 onSubmitted: (val) {
@@ -572,8 +542,8 @@ class _StockScreenState extends State<StockScreen> {
                                 },
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            Text('(Enter ile kaydet)', style: TextStyle(color: Colors.grey.shade400, fontSize: 11)),
+                            const SizedBox(width: 12),
+                            Text('(Enter ile kaydet)', style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor)),
                           ],
                         ),
                       )
@@ -586,18 +556,18 @@ class _StockScreenState extends State<StockScreen> {
   }
 
   Widget _buildVariantList(Product product) {
+    var theme = Theme.of(context);
     return Column(
       children: [
-        const Divider(),
-        // Header
+        Divider(color: theme.dividerColor),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(
             children: [
-              Expanded(flex: 2, child: Text('Varyasyon', style: TextStyle(color: Colors.grey.shade500, fontSize: 12))),
-              Expanded(flex: 1, child: Text('SKU', style: TextStyle(color: Colors.grey.shade500, fontSize: 12))),
-              Expanded(flex: 1, child: Text('Fiyat', style: TextStyle(color: Colors.grey.shade500, fontSize: 12))),
-              Expanded(flex: 2, child: Text('Stok', style: TextStyle(color: Colors.grey.shade500, fontSize: 12))),
+              Expanded(flex: 2, child: Text('Varyasyon', style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold))),
+              Expanded(flex: 1, child: Text('SKU', style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold))),
+              Expanded(flex: 1, child: Text('Fiyat', style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold))),
+              Expanded(flex: 2, child: Text('Stok', style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold))),
             ],
           ),
         ),
@@ -607,6 +577,7 @@ class _StockScreenState extends State<StockScreen> {
   }
 
   Widget _buildVariantRow(ProductVariant variant, String productId) {
+    final theme = Theme.of(context);
     final TextEditingController stockController = TextEditingController(text: variant.stockQuantity.toString());
     
     return Padding(
@@ -615,15 +586,15 @@ class _StockScreenState extends State<StockScreen> {
         children: [
           Expanded(
             flex: 2, 
-            child: Text(variant.name, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13))
+            child: Text(variant.name, style: theme.textTheme.bodyMedium)
           ),
           Expanded(
             flex: 1, 
-            child: Text(variant.sku, style: TextStyle(color: Colors.grey.shade600, fontSize: 12))
+            child: Text(variant.sku, style: theme.textTheme.bodySmall)
           ),
           Expanded(
             flex: 1, 
-            child: Text('₺${variant.price?.toStringAsFixed(2) ?? '-'}', style: const TextStyle(fontSize: 13))
+            child: Text('₺${variant.price?.toStringAsFixed(2) ?? '-'}', style: theme.textTheme.bodyMedium)
           ),
           Expanded(
             flex: 2, 
@@ -635,11 +606,13 @@ class _StockScreenState extends State<StockScreen> {
                   child: TextField(
                     controller: stockController,
                     keyboardType: TextInputType.number,
-                    style: const TextStyle(fontSize: 13),
+                    style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13),
                     decoration: InputDecoration(
                       contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Colors.blue)),
+                      filled: true,
+                      fillColor: theme.inputDecorationTheme.fillColor ?? theme.scaffoldBackgroundColor,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: theme.dividerColor)),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: theme.primaryColor)),
                     ),
                   ),
                 ),
@@ -651,7 +624,8 @@ class _StockScreenState extends State<StockScreen> {
                       _updateVariantStock(productId, variant.id, newStock);
                     }
                   },
-                  icon: const Icon(LucideIcons.save, size: 18, color: Colors.green),
+                  icon: const Icon(LucideIcons.save, size: 18),
+                  color: Colors.green, // Keep green as it's a success action
                   tooltip: 'Kaydet',
                 )
               ],

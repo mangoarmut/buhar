@@ -13,12 +13,16 @@ class OrderRepository {
     String orderBy = 'created_at',
     bool ascending = false,
     String? storeId,
+    String? userId,
   }) async {
     var query = _client.from('orders').select('*, order_items(*)');
 
     // Apply filters
     if (storeId != null) {
       query = query.eq('store_id', storeId);
+    }
+    if (userId != null) {
+      query = query.eq('user_id', userId);
     }
     if (status != null && status.isNotEmpty) {
       query = query.eq('status', status);
@@ -54,12 +58,17 @@ class OrderRepository {
   }
 
   /// Get single order by ID
-  Future<Order?> getById(String id) async {
-    final response = await _client
+  Future<Order?> getById(String id, {String? storeId}) async {
+     var query = _client
         .from('orders')
         .select('*, order_items(*)')
-        .eq('id', id)
-        .maybeSingle();
+        .eq('id', id);
+
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
+    }
+        
+    final response = await query.maybeSingle();
 
     return response != null ? Order.fromJson(response) : null;
   }

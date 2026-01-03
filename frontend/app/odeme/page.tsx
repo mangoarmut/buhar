@@ -18,6 +18,7 @@ import { Separator } from "@/components/ui/separator"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ArrowLeft, Truck, Shield, Lock, CheckCircle2, Building2, Wallet, Loader2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { NotificationBanner } from "@/components/pwa/notification-banner"
 
 interface PaymentMethod {
   id: string
@@ -306,13 +307,16 @@ export default function CheckoutPage() {
                 </div>
               )}
 
-              <p className="text-sm text-muted-foreground mb-6">Sipariş detayları e-posta adresinize gönderildi.</p>
+              {/* Push Notification Banner */}
+              <NotificationBanner variant="order" />
+
+              <p className="text-sm text-muted-foreground mb-6">Sipariş detaylarını hesabınızdan takip edebilirsiniz.</p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Button asChild variant="outline">
-                  <Link href="/urunler">Alışverişe Devam Et</Link>
+                  <Link href="/hesabim/siparislerim">Siparişlerimi Gör</Link>
                 </Button>
                 <Button asChild className="bg-primary text-primary-foreground">
-                  <Link href="/">Ana Sayfaya Dön</Link>
+                  <Link href="/urunler">Alışverişe Devam Et</Link>
                 </Button>
               </div>
             </div>
