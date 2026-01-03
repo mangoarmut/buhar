@@ -183,8 +183,7 @@ class _AdminLayoutState extends State<AdminLayout> {
                 userProvider.switchStore(storeId);
                 // Reload badges for new store
                 Provider.of<BadgeProvider>(context, listen: false).loadCounts(storeId: storeId);
-                // Trigger rebuild
-                setState(() {});
+                // UserProvider.notifyListeners() will trigger rebuild automatically
               }
             },
           ),
