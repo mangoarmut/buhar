@@ -147,7 +147,47 @@ class _AdminLayoutState extends State<AdminLayout> {
 
 
   List<Widget> _buildActions(bool isDesktop) {
+    final userProvider = Provider.of<UserProvider>(context);
+    
     return widget.actions ?? [
+      // Store Switcher (for multi-store users)
+      if (userProvider.hasMultipleStores) ...[
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            border: Border.all(color: AppColors.slate300),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: DropdownButton<String>(
+            value: userProvider.currentStoreId,
+            underline: const SizedBox(),
+            icon: const Icon(LucideIcons.chevronDown, size: 16),
+            items: userProvider.accessibleStores.map((store) {
+              return DropdownMenuItem(
+                value: store.storeId,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(LucideIcons.store, size: 16, color: AppColors.primary),
+                    const SizedBox(width: 8),
+                    Text(
+                      store.storeName,
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
+            onChanged: (storeId) {
+              if (storeId != null) {
+                userProvider.switchStore(storeId);
+              }
+            },
+          ),
+        ),
+        const SizedBox(width: 16),
+      ],
+      
       StreamBuilder(
         stream: Supabase.instance.client
             .from('admin_notifications')

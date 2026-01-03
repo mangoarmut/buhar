@@ -19,3 +19,4 @@ export 'review.dart';
 export 'promotion.dart';
 export 'cart_item.dart';
 export 'user_invite.dart';
+export 'store_access.dart';
