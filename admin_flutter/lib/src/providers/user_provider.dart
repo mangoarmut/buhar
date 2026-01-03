@@ -125,13 +125,18 @@ class UserProvider extends ChangeNotifier {
     if (_userId == null) return;
     
     try {
+      debugPrint('🔍 Loading accessible stores for user: $_userId');
       final response = await Supabase.instance.client
           .rpc('get_user_stores', params: {'p_user_id': _userId});
+      
+      debugPrint('📦 get_user_stores response: $response');
       
       if (response is List) {
         _accessibleStores = response
             .map((e) => StoreAccess.fromJson(e as Map<String, dynamic>))
             .toList();
+        
+        debugPrint('✅ Loaded ${_accessibleStores.length} accessible stores');
         
         // Set default current store
         if (_accessibleStores.isNotEmpty) {
@@ -144,6 +149,7 @@ class UserProvider extends ChangeNotifier {
               _currentStoreId = assignedStore.storeId;
               _currentStoreName = assignedStore.storeName;
               _currentPermissions = assignedStore.permissions;
+              debugPrint('🎯 Set current store to assigned: $_currentStoreName');
             }
           }
           
@@ -153,11 +159,14 @@ class UserProvider extends ChangeNotifier {
             _currentStoreId = firstStore.storeId;
             _currentStoreName = firstStore.storeName;
             _currentPermissions = firstStore.permissions;
+            debugPrint('🎯 Set current store to first: $_currentStoreName');
           }
+        } else {
+          debugPrint('⚠️ No accessible stores found');
         }
       }
     } catch (e) {
-      debugPrint('Error loading accessible stores: $e');
+      debugPrint('❌ Error loading accessible stores: $e');
     }
   }
   
