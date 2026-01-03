@@ -27,6 +27,9 @@ jobs:
       - name: Install Dependencies
         run: flutter pub get
 
+      - name: Verify Dependencies
+        run: flutter pub get --offline
+
       - name: Build Web
         run: |
           flutter build web --release \
