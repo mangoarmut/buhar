@@ -107,7 +107,14 @@ serve(async (req) => {
 
     const timestamp = Date.now()
     const nameWithoutExt = filename.split('.').slice(0, -1).join('.') || filename
-    const key = `products/${timestamp}-${nameWithoutExt}.webp`
+    
+    // Hybrid bucket strategy:
+    // - If store has own bucket/CDN: use clean path (products/...)
+    // - If using platform bucket: add store_id prefix for isolation
+    const hasOwnBucket = integrations.r2_bucket_name && integrations.r2_public_url
+    const key = hasOwnBucket 
+      ? `products/${timestamp}-${nameWithoutExt}.webp`
+      : `${profile.assigned_store_id}/products/${timestamp}-${nameWithoutExt}.webp`
 
     const command = new PutObjectCommand({
       Bucket: bucketName,
