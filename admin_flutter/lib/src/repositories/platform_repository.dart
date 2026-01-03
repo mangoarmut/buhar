@@ -25,13 +25,13 @@ class PlatformRepository {
       // Get total stores
       final storesCount = await _client
           .from('stores')
-          .select('id', const FetchOptions(count: CountOption.exact))
+          .select('*', const FetchOptions(count: CountOption.exact, head: true))
           .count();
 
       // Get total orders
       final ordersCount = await _client
           .from('orders')
-          .select('id', const FetchOptions(count: CountOption.exact))
+          .select('*', const FetchOptions(count: CountOption.exact, head: true))
           .count();
 
       // Get total revenue
@@ -50,22 +50,22 @@ class PlatformRepository {
       // Get total customers
       final customersCount = await _client
           .from('profiles')
-          .select('id', const FetchOptions(count: CountOption.exact))
+          .select('*', const FetchOptions(count: CountOption.exact, head: true))
           .eq('role', 'customer')
           .count();
 
       // Get total products
       final productsCount = await _client
           .from('products')
-          .select('id', const FetchOptions(count: CountOption.exact))
+          .select('*', const FetchOptions(count: CountOption.exact, head: true))
           .count();
 
       return PlatformMetrics(
-        totalStores: storesCount.count ?? 0,
-        totalOrders: ordersCount.count ?? 0,
+        totalStores: storesCount.count,
+        totalOrders: ordersCount.count,
         totalRevenue: totalRevenue,
-        totalCustomers: customersCount.count ?? 0,
-        totalProducts: productsCount.count ?? 0,
+        totalCustomers: customersCount.count,
+        totalProducts: productsCount.count,
       );
     } catch (e) {
       print('Error fetching platform metrics: $e');
