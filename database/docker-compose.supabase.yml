@@ -48,7 +48,7 @@ services:
       - ${KONG_PORT_TLS}:8443
     environment:
       KONG_DATABASE: "off"
-      KONG_DECLARATIVE_CONFIG: /opt/supabase/config/kong.yml
+      KONG_DECLARATIVE_CONFIG: /opt/supabase/config/kong_config_v2.yml
       KONG_DNS_ORDER: LAST,A,CNAME
       KONG_PLUGINS: request-transformer,cors,key-auth,acl
     volumes:
