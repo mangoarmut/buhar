@@ -21,8 +21,6 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - ./database/volumes/db/data_v2:/var/lib/postgresql/data
-    volumes:
-      - ./database/volumes/db/data_v2:/var/lib/postgresql/data
       - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
 
   # 2. Studio (Dashboard)
@@ -53,7 +51,6 @@ services:
       KONG_DECLARATIVE_CONFIG: /var/lib/kong/kong.yml
       KONG_DNS_ORDER: LAST,A,CNAME
       KONG_PLUGINS: request-transformer,cors,key-auth,acl
-    volumes:
     volumes:
       - ./database/kong.yml:/var/lib/kong/kong.yml
 
@@ -134,7 +131,7 @@ services:
       REGION: stub
       GLOBAL_S3_BUCKET: stub
     volumes:
-      - ./volumes/storage:/var/lib/storage
+      - ./database/volumes/storage_v2:/var/lib/storage
     depends_on:
       - db
 
@@ -148,7 +145,7 @@ services:
       IMGPROXY_LOCAL_FILESYSTEM_ROOT: /
       IMGPROXY_USE_ETAG: "true"
     volumes:
-      - ./volumes/storage:/var/lib/storage
+      - ./database/volumes/storage_v2:/var/lib/storage
 
   # 9. Meta (Postgres Meta)
   meta:
