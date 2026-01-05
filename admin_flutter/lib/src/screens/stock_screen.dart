@@ -8,6 +8,7 @@ import '../repositories/warehouse_repository.dart';
 import '../repositories/inventory_repository.dart';
 
 import '../widgets/widgets.dart';
+import '../widgets/stock_table_view.dart';
 import '../widgets/header_v2.dart';
 import '../widgets/modern_card.dart';
 import 'package:provider/provider.dart';
@@ -27,11 +28,23 @@ class _StockScreenState extends State<StockScreen> {
   final _inventoryRepo = InventoryRepository();
   
   List<Product> _lowStockProducts = [];
-  List<Product> _outOfStockProducts = [];
-  List<Product> _sufficientStockProducts = [];
+  List<Product> _products = [];
+  int _totalCount = 0;
+  int _currentPage = 1;
+  final int _pageSize = 10;
+  String _activeStatus = 'out_of_stock'; // 'out_of_stock', 'low_stock', 'in_stock'
   
   List<Warehouse> _warehouses = [];
   Warehouse? _selectedWarehouse; // null = Global View
+  
+  // Search, Filter, Sort
+  String _searchQuery = '';
+  String? _selectedBrandId;
+  String? _selectedCategoryId;
+  String _sortBy = 'stock_asc'; // stock_asc, stock_desc, name_asc, name_desc, price_asc, price_desc
+  
+  List<Brand> _brands = [];
+  List<Category> _categories = [];
   
   bool _isLoading = true;
 
@@ -45,47 +58,88 @@ class _StockScreenState extends State<StockScreen> {
     setState(() => _isLoading = true);
     try {
       final warehouses = await _warehouseRepo.getWarehouses();
-      setState(() => _warehouses = warehouses);
-      await _loadStockData();
+      final brands = await BrandRepository().getBrands();
+      final categories = await CategoryRepository().getCategories();
+      setState(() {
+        _warehouses = warehouses;
+        _brands = brands;
+        _categories = categories;
+      });
+      await _loadProducts(); // Renamed from _loadStockData
     } catch (e) {
       if (mounted) _showError('Depolar yüklenirken hata oluştu: $e');
     }
   }
 
-  Future<void> _loadStockData() async {
+  Future<void> _loadProducts() async {
     setState(() => _isLoading = true);
     try {
-      List<Product> lowStock, outOfStock, sufficientStock;
+      final storeId = Provider.of<UserProvider>(context, listen: false).assignedStoreId;
+      print('DEBUG: Loading products for Store ID: $storeId with Status: $_activeStatus');
+      List<Product> fetchedProducts = [];
+      int count = 0;
 
       if (_selectedWarehouse == null) {
-        // Global View (using Products table)
-        final storeId = Provider.of<UserProvider>(context, listen: false).assignedStoreId;
-        lowStock = await _productRepo.getLowStock(threshold: 10, storeId: storeId);
-        outOfStock = await _productRepo.getOutOfStock(storeId: storeId);
-        sufficientStock = await _productRepo.getSufficientStock(threshold: 10, storeId: storeId);
-      } else {
-        // Warehouse View (using Inventory table)
-        final wId = _selectedWarehouse!.id;
-        final lowItems = await _inventoryRepo.getLowStock(warehouseId: wId, threshold: 10);
-        final outItems = await _inventoryRepo.getOutOfStock(warehouseId: wId);
-        final suffItems = await _inventoryRepo.getSufficientStock(warehouseId: wId, threshold: 10);
+        // Global View
+        // Fetch paginated products with status filter
+        fetchedProducts = await _productRepo.getProducts(
+          page: _currentPage,
+          limit: _pageSize,
+          stockStatus: _activeStatus,
+          storeId: storeId,
+          search: _searchQuery.isNotEmpty ? _searchQuery : null,
+          brandId: _selectedBrandId,
+          categoryId: _selectedCategoryId,
+          orderBy: _sortBy.split('_')[0], // 'stock', 'name', 'price'
+          ascending: _sortBy.split('_')[1] == 'asc',
+        );
+        
+        // Count (approximate or separate count query)
+        count = await _productRepo.getCount(
+          stockStatus: _activeStatus, 
+          storeId: storeId,
+          search: _searchQuery.isNotEmpty ? _searchQuery : null,
+          brandId: _selectedBrandId,
+          categoryId: _selectedCategoryId,
+        );
 
-        lowStock = _mapInventoryToProducts(lowItems);
-        outOfStock = _mapInventoryToProducts(outItems);
-        sufficientStock = _mapInventoryToProducts(suffItems);
+        // Filter variants (client side for now, ideally repo handles it)
+        fetchedProducts = fetchedProducts.where((p) => p.isActive).map((p) => p.copyWith(variants: p.variants?.where((v) => v.isActive).toList())).toList().cast<Product>();
+      } else {
+        // Warehouse View (Legacy/Specific)
+        // TODO: Add pagination to InventoryRepo
+        final wId = _selectedWarehouse!.id;
+        // Fallback for warehouse view: Load all (limited) and paginate locally if needed or just show limited
+        // For now, simpler: Just show we don't support full pagination on warehouse view yet or use same logic if repo supports it.
+        // Assuming InventoryRepo adapts or we focus on Global view primarily.
+        
+        // Temporary: Using getLowStock etc logic but mapping to single list
+        if (_activeStatus == 'low_stock') {
+           final items = await _inventoryRepo.getLowStock(warehouseId: wId, threshold: 10);
+           fetchedProducts = _mapInventoryToProducts(items);
+        } else if (_activeStatus == 'out_of_stock') {
+           final items = await _inventoryRepo.getOutOfStock(warehouseId: wId);
+           fetchedProducts = _mapInventoryToProducts(items);
+        } else {
+           final items = await _inventoryRepo.getSufficientStock(warehouseId: wId, threshold: 10);
+           fetchedProducts = _mapInventoryToProducts(items);
+        }
+        count = fetchedProducts.length; 
+        
+        fetchedProducts = fetchedProducts.where((p) => p.isActive).map((p) => p.copyWith(variants: p.variants?.where((v) => v.isActive).toList())).toList().cast<Product>();
       }
-      
+
       setState(() {
-        _lowStockProducts = lowStock;
-        _outOfStockProducts = outOfStock;
-        _sufficientStockProducts = sufficientStock;
+        _products = fetchedProducts;
+        _totalCount = count;
         _isLoading = false;
       });
     } catch (e) {
-      if (mounted) _showError('Stok verisi yüklenirken hata: $e');
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
+      print('Error loading products: $e');
     }
   }
+
 
   List<Product> _mapInventoryToProducts(List<InventoryItem> items) {
     // Convert InventoryItems back to Product objects for UI display
@@ -173,7 +227,7 @@ class _StockScreenState extends State<StockScreen> {
         );
       }
       
-      _loadStockData();
+      _loadProducts();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Stok güncellendi'), backgroundColor: Colors.green),
@@ -245,7 +299,7 @@ class _StockScreenState extends State<StockScreen> {
                                 setState(() {
                                   _selectedWarehouse = newValue;
                                 });
-                                _loadStockData();
+                                _loadProducts();
                               },
                             ),
                           ),
@@ -254,9 +308,44 @@ class _StockScreenState extends State<StockScreen> {
                     ),
                   ],
                 ),
+                // Search Bar
+                SizedBox(
+                  width: 300,
+                  child: TextField(
+                    onChanged: (value) {
+                      setState(() => _searchQuery = value);
+                    },
+                    decoration: InputDecoration(
+                      hintText: 'Ürün ara (isim, SKU)...',
+                      prefixIcon: Icon(LucideIcons.search, size: 18, color: theme.hintColor),
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                              icon: Icon(LucideIcons.x, size: 16, color: theme.hintColor),
+                              onPressed: () => setState(() => _searchQuery = ''),
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: theme.dividerColor),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: theme.dividerColor),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: theme.primaryColor),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
                 IconButton(
                   icon: const Icon(LucideIcons.refreshCw),
-                  onPressed: _loadStockData,
+                  onPressed: _loadProducts,
                   tooltip: 'Yenile',
                 ),
               ],
@@ -271,7 +360,7 @@ class _StockScreenState extends State<StockScreen> {
                 Expanded(
                   child: _buildModernStatCard(
                     'Stok Yok',
-                    '${_outOfStockProducts.length}',
+                    '-', // Future: _outOfStockCount
                     LucideIcons.alertTriangle,
                     Colors.red,
                     'Tükendi',
@@ -281,7 +370,7 @@ class _StockScreenState extends State<StockScreen> {
                 Expanded(
                   child: _buildModernStatCard(
                     'Kritik Stok',
-                    '${_lowStockProducts.length}',
+                    '-', // Future: _lowStockCount
                     LucideIcons.alertCircle,
                     Colors.orange,
                     '< 10 Adet',
@@ -291,7 +380,7 @@ class _StockScreenState extends State<StockScreen> {
                 Expanded(
                   child: _buildModernStatCard(
                     'Yeterli Stok',
-                    '${_sufficientStockProducts.length}',
+                    '-', // Future: _sufficientStockCount
                     LucideIcons.packageCheck,
                     Colors.green,
                     'Sorunsuz',
@@ -301,45 +390,252 @@ class _StockScreenState extends State<StockScreen> {
             ),
           ),
 
-          // Content
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : DefaultTabController(
-                    length: 3, 
-                    child: Column(
-                      children: [
-                         Container(
-                           margin: const EdgeInsets.symmetric(horizontal: 24),
-                           decoration: BoxDecoration(
-                             border: Border(bottom: BorderSide(color: theme.dividerColor)),
-                           ),
-                           child: TabBar(
-                             isScrollable: true,
-                             indicatorColor: theme.primaryColor,
-                             indicatorWeight: 3,
-                             labelColor: theme.primaryColor,
-                             unselectedLabelColor: theme.textTheme.bodyMedium?.color?.withOpacity(0.6),
-                             labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                             tabs: [
-                               Tab(text: 'Stok Yok (${_outOfStockProducts.length})'),
-                               Tab(text: 'Kritik Seviye (${_lowStockProducts.length})'),
-                               Tab(text: 'Yeterli Stok (${_sufficientStockProducts.length})'),
-                             ],
-                           ),
-                         ),
-                        const SizedBox(height: 16),
-                        Expanded(
-                          child: TabBarView(
+          // Filter Dropdowns
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Row(
+              children: [
+                // Brand Filter
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: theme.dividerColor, width: 0.5),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String?>(
+                      value: _selectedBrandId,
+                      hint: Row(
+                        children: [
+                          Icon(LucideIcons.tag, size: 16, color: theme.hintColor),
+                          const SizedBox(width: 8),
+                          Text('Tüm Markalar', style: TextStyle(fontSize: 13, color: theme.hintColor)),
+                        ],
+                      ),
+                      icon: Icon(LucideIcons.chevronDown, size: 16, color: theme.iconTheme.color),
+                      items: [
+                        DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('Tüm Markalar', style: const TextStyle(fontSize: 13)),
+                        ),
+                        ..._brands.map((brand) {
+                          return DropdownMenuItem<String?>(
+                            value: brand.id,
+                            child: Text(brand.name, style: const TextStyle(fontSize: 13)),
+                          );
+                        }),
+                      ],
+                      onChanged: (value) {
+                        setState(() => _selectedBrandId = value);
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                // Category Filter
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: theme.dividerColor, width: 0.5),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String?>(
+                      value: _selectedCategoryId,
+                      hint: Row(
+                        children: [
+                          Icon(LucideIcons.folderTree, size: 16, color: theme.hintColor),
+                          const SizedBox(width: 8),
+                          Text('Tüm Kategoriler', style: TextStyle(fontSize: 13, color: theme.hintColor)),
+                        ],
+                      ),
+                      icon: Icon(LucideIcons.chevronDown, size: 16, color: theme.iconTheme.color),
+                      items: [
+                        DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('Tüm Kategoriler', style: const TextStyle(fontSize: 13)),
+                        ),
+                        ..._categories.map((category) {
+                          return DropdownMenuItem<String?>(
+                            value: category.id,
+                            child: Text(category.name, style: const TextStyle(fontSize: 13)),
+                          );
+                        }),
+                      ],
+                      onChanged: (value) {
+                        setState(() => _selectedCategoryId = value);
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                // Sort Dropdown
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: theme.dividerColor, width: 0.5),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: _sortBy,
+                      icon: Icon(LucideIcons.chevronDown, size: 16, color: theme.iconTheme.color),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'stock_asc',
+                          child: Row(
                             children: [
-                              _buildProductList(_outOfStockProducts, Colors.red),
-                              _buildProductList(_lowStockProducts, Colors.orange),
-                              _buildProductList(_sufficientStockProducts, Colors.green),
+                              Icon(LucideIcons.arrowUp, size: 14),
+                              SizedBox(width: 8),
+                              Text('Stok: Az → Çok', style: TextStyle(fontSize: 13)),
+                            ],
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'stock_desc',
+                          child: Row(
+                            children: [
+                              Icon(LucideIcons.arrowDown, size: 14),
+                              SizedBox(width: 8),
+                              Text('Stok: Çok → Az', style: TextStyle(fontSize: 13)),
+                            ],
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'name_asc',
+                          child: Row(
+                            children: [
+                              Icon(LucideIcons.arrowUp, size: 14),
+                              SizedBox(width: 8),
+                              Text('İsim: A → Z', style: TextStyle(fontSize: 13)),
+                            ],
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'name_desc',
+                          child: Row(
+                            children: [
+                              Icon(LucideIcons.arrowDown, size: 14),
+                              SizedBox(width: 8),
+                              Text('İsim: Z → A', style: TextStyle(fontSize: 13)),
+                            ],
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'price_asc',
+                          child: Row(
+                            children: [
+                              Icon(LucideIcons.arrowUp, size: 14),
+                              SizedBox(width: 8),
+                              Text('Fiyat: Ucuz → Pahalı', style: TextStyle(fontSize: 13)),
+                            ],
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'price_desc',
+                          child: Row(
+                            children: [
+                              Icon(LucideIcons.arrowDown, size: 14),
+                              SizedBox(width: 8),
+                              Text('Fiyat: Pahalı → Ucuz', style: TextStyle(fontSize: 13)),
                             ],
                           ),
                         ),
                       ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() => _sortBy = value);
+                        }
+                      },
                     ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Content
+          Expanded(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : Column(
+                    children: [
+                      // Custom Tab Bar
+                      Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 24),
+                        decoration: BoxDecoration(
+                          border: Border(bottom: BorderSide(color: theme.dividerColor)),
+                        ),
+                        child: Row(
+                          children: [
+                            _buildTabItem('Stok Yok', 'out_of_stock', Colors.red),
+                            _buildTabItem('Kritik Seviye', 'low_stock', Colors.orange),
+                            _buildTabItem('Yeterli Stok', 'in_stock', Colors.green),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      
+                      // Table
+                      Expanded(
+                        child: StockTableView(
+                          products: _products,
+                          categoryMap: {for (var c in _categories) c.id: c.name},
+                          onEdit: (product) => _openProductDetail(product),
+                          onUpdateStock: (product, qty) => _updateStock(product.id, qty),
+                          onUpdateVariantStock: (variant, qty) => _updateVariantStock(variant.productId, variant.id, qty),
+                        ),
+                      ),
+                      
+                      // Pagination Footer
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          border: Border(top: BorderSide(color: theme.dividerColor)),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Toplam: $_totalCount ürün',
+                              style: TextStyle(color: theme.hintColor, fontSize: 13),
+                            ),
+                            Row(
+                              children: [
+                                Text(
+                                  'Sayfa $_currentPage',
+                                  style: const TextStyle(fontWeight: FontWeight.bold),
+                                ),
+                                const SizedBox(width: 16),
+                                IconButton(
+                                  icon: const Icon(LucideIcons.chevronLeft),
+                                  onPressed: _currentPage > 1 
+                                      ? () {
+                                          setState(() => _currentPage--);
+                                          _loadProducts();
+                                        } 
+                                      : null,
+                                ),
+                                IconButton(
+                                  icon: const Icon(LucideIcons.chevronRight),
+                                  onPressed: (_products.length >= _pageSize) // Simple check, better to use totalCount / pageSize
+                                      ? () {
+                                          setState(() => _currentPage++);
+                                          _loadProducts();
+                                        } 
+                                      : null, 
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
           ),
         ],
@@ -372,13 +668,11 @@ class _StockScreenState extends State<StockScreen> {
 
     // 1. Optimistic Update
     setState(() {
-      for (var list in [_lowStockProducts, _outOfStockProducts, _sufficientStockProducts]) {
-        for (var product in list) {
-          if (product.variants != null) {
-            for (var variant in product.variants!) {
-              if (variant.id == variantId) {
-                variant.stockQuantity = newStock;
-              }
+      for (var product in _products) {
+        if (product.variants != null) {
+          for (var variant in product.variants!) {
+            if (variant.id == variantId) {
+              variant.stockQuantity = newStock;
             }
           }
         }
@@ -409,10 +703,16 @@ class _StockScreenState extends State<StockScreen> {
         );
       }
     } catch (e) {
-      _loadStockData(); // Revert on error
+      _loadProducts(); // Revert on error
       if (mounted) _showError('Hata: ${e.toString()}');
     }
   }
+
+  void _openProductDetail(Product product) {
+    // Navigate to product detail (Using existing route or dialog)
+    Navigator.pushNamed(context, '/products/edit', arguments: product);
+  }
+
 
   Widget _buildModernStatCard(String title, String value, IconData icon, Color color, String subtext) {
     return ModernCard(
@@ -421,7 +721,7 @@ class _StockScreenState extends State<StockScreen> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
+              color: AppColors.slate100, // Neutral gray instead of colored opacity
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(icon, color: color, size: 24),
@@ -442,264 +742,55 @@ class _StockScreenState extends State<StockScreen> {
     );
   }
 
-  Widget _buildProductList(List<Product> products, Color accentColor) {
-    if (products.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(LucideIcons.packageCheck, size: 64, color: Colors.green.shade300),
-            const SizedBox(height: 16),
-            Text('Bu kategoride ürün yok 🎉', style: TextStyle(color: Theme.of(context).disabledColor)),
-          ],
-        ),
-      );
-    }
-    
-    final theme = Theme.of(context);
-
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      itemCount: products.length,
-      itemBuilder: (context, index) {
-        final product = products[index];
-        final hasVariants = product.variants != null && product.variants!.isNotEmpty;
-
-        return Card(
-          elevation: 0,
-          color: theme.cardColor,
-          margin: const EdgeInsets.only(bottom: 12),
-          shape: RoundedRectangleBorder(
-            side: BorderSide(color: theme.dividerColor),
-            borderRadius: BorderRadius.circular(12)
-          ),
-          child: Theme(
-            data: theme.copyWith(dividerColor: Colors.transparent),
-            child: ExpansionTile(
-              tilePadding: const EdgeInsets.all(16),
-              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              collapsedBackgroundColor: theme.cardColor,
-              backgroundColor: theme.cardColor,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              trailing: hasVariants 
-                  ? Icon(LucideIcons.chevronDown, size: 20, color: theme.iconTheme.color)
-                  : const SizedBox.shrink(),
-              title: Row(
-                children: [
-                   NetworkImageWrapper(
-                    imageUrl: product.imageUrl,
-                    width: 48,
-                    height: 48,
-                    borderRadius: 8,
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(product.name, style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 4),
-                        Text('SKU: ${product.sku}', style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              subtitle: hasVariants 
-                  ? Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text('${product.variants!.length} varyasyon', style: TextStyle(color: theme.primaryColor, fontSize: 12, fontWeight: FontWeight.w500)),
-                    )
-                  : null,
-              children: hasVariants 
-                  ? [_buildVariantList(product)]
-                  : [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Row(
-                          children: [
-                            Text('Stok:', style: theme.textTheme.bodyMedium),
-                            const SizedBox(width: 12),
-                            SizedBox(
-                              width: 100,
-                              height: 40,
-                              child: TextField(
-                                controller: TextEditingController(text: product.stockQuantity.toString()),
-                                keyboardType: TextInputType.number,
-                                style: theme.textTheme.bodyMedium,
-                                decoration: InputDecoration(
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                                  filled: true,
-                                  fillColor: theme.inputDecorationTheme.fillColor ?? theme.scaffoldBackgroundColor,
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: theme.dividerColor)),
-                                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: accentColor)),
-                                ),
-                                onSubmitted: (val) {
-                                  final newStock = int.tryParse(val);
-                                  if (newStock != null) {
-                                    _updateStock(product.id, newStock);
-                                  }
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Text('(Enter ile kaydet)', style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor)),
-                          ],
-                        ),
-                      )
-                    ],
-            ),
-          ),
-        );
+  Widget _buildTabItem(String title, String status, Color color) {
+    final bool isActive = _activeStatus == status;
+    return InkWell(
+      onTap: () {
+        if (_activeStatus != status) {
+          setState(() {
+            _activeStatus = status;
+            _currentPage = 1;
+            _products = []; // Clear list to show loading
+          });
+          _loadProducts();
+        }
       },
-    );
-  }
-
-  Widget _buildVariantList(Product product) {
-    var theme = Theme.of(context);
-    return Column(
-      children: [
-        Divider(color: theme.dividerColor),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            children: [
-              Expanded(flex: 2, child: Text('Varyasyon', style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold))),
-              Expanded(flex: 1, child: Text('SKU', style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold))),
-              Expanded(flex: 1, child: Text('Fiyat', style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold))),
-              Expanded(flex: 2, child: Text('Stok', style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold))),
-            ],
-          ),
-        ),
-        ...product.variants!.map((variant) => _buildVariantRow(variant, product.id)).toList(),
-      ],
-    );
-  }
-
-  Widget _buildVariantRow(ProductVariant variant, String productId) {
-    final theme = Theme.of(context);
-    final TextEditingController stockController = TextEditingController(text: variant.stockQuantity.toString());
-    
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 2, 
-            child: Text(variant.name, style: theme.textTheme.bodyMedium)
-          ),
-          Expanded(
-            flex: 1, 
-            child: Text(variant.sku, style: theme.textTheme.bodySmall)
-          ),
-          Expanded(
-            flex: 1, 
-            child: Text('₺${variant.price?.toStringAsFixed(2) ?? '-'}', style: theme.textTheme.bodyMedium)
-          ),
-          Expanded(
-            flex: 2, 
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 80,
-                  height: 36,
-                  child: TextField(
-                    controller: stockController,
-                    keyboardType: TextInputType.number,
-                    style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13),
-                    decoration: InputDecoration(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-                      filled: true,
-                      fillColor: theme.inputDecorationTheme.fillColor ?? theme.scaffoldBackgroundColor,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: theme.dividerColor)),
-                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: theme.primaryColor)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton(
-                  onPressed: () {
-                    final newStock = int.tryParse(stockController.text);
-                    if (newStock != null) {
-                      _updateVariantStock(productId, variant.id, newStock);
-                    }
-                  },
-                  icon: const Icon(LucideIcons.save, size: 18),
-                  color: Colors.green, // Keep green as it's a success action
-                  tooltip: 'Kaydet',
-                )
-              ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: isActive ? color : Colors.transparent,
+              width: 3,
             ),
           ),
-        ],
+        ),
+        child: Text(
+          title, 
+          style: TextStyle(
+            color: isActive ? color : Colors.grey,
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+          ),
+        ),
       ),
     );
   }
 
-  void _showStockUpdateDialog(Product product) {
-    final controller = TextEditingController(text: '10');
-    
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Stok Güncelle'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(product.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-            Text('Mevcut stok: ${product.stockQuantity}', style: TextStyle(color: Colors.grey.shade600)),
-            const SizedBox(height: 16),
-            TextField(
-              controller: controller,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Yeni stok miktarı',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('İptal'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final newStock = int.tryParse(controller.text);
-              if (newStock != null && newStock >= 0) {
-                Navigator.pop(context);
-                _updateStock(product.id, newStock);
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Güncelle'),
-          ),
-        ],
-      ),
-    );
-  }
+  // Helper to find original stock for request
   // Helper to find original stock for request
   int _getOriginalStock(String productId) {
-    for (var list in [_lowStockProducts, _outOfStockProducts, _sufficientStockProducts]) {
-      for (var p in list) {
-        if (p.id == productId) return p.stockQuantity;
-      }
+    for (var p in _products) {
+      if (p.id == productId) return p.stockQuantity;
     }
     return 0;
   }
 
   int _getOriginalVariantStock(String productId, String variantId) {
-    for (var list in [_lowStockProducts, _outOfStockProducts, _sufficientStockProducts]) {
-      for (var p in list) {
-        if (p.id == productId && p.variants != null) {
-          for (var v in p.variants!) {
-            if (v.id == variantId) return v.stockQuantity;
-          }
+    for (var p in _products) {
+      if (p.id == productId && p.variants != null) {
+        for (var v in p.variants!) {
+          if (v.id == variantId) return v.stockQuantity;
         }
       }
     }

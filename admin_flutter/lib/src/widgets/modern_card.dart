@@ -28,14 +28,14 @@ class ModernCard extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: theme.cardColor,
+        color: Colors.white, // Pure white instead of theme.cardColor (purple)
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.dividerColor),
+        border: Border.all(color: theme.dividerColor, width: 0.5),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
@@ -47,7 +47,7 @@ class ModernCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: theme.dividerColor)),
+                border: Border(bottom: BorderSide(color: theme.dividerColor, width: 0.5)),
               ),
               child: header,
             ),

@@ -58,7 +58,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
         page: loadMore ? _currentPage + 1 : 1,
         limit: _pageSize,
         search: _searchQuery.isNotEmpty ? _searchQuery : null,
-        storeId: Provider.of<UserProvider>(context, listen: false).assignedStoreId,
+        storeId: Provider.of<UserProvider>(context, listen: false).currentStoreId,
       );
       
       setState(() {

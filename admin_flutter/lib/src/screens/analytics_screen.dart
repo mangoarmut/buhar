@@ -37,7 +37,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     setState(() => _isLoading = true);
     try {
       final userProvider = Provider.of<UserProvider>(context, listen: false);
-      final storeId = userProvider.assignedStoreId;
+      final storeId = userProvider.currentStoreId;
       
       final dailySales = await _orderRepo.getDailySales(days: _selectedDays, storeId: storeId);
       final dailyRegistrations = await _userRepo.getDailyRegistrations(days: _selectedDays);

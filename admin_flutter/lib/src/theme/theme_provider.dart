@@ -51,12 +51,14 @@ class ThemeProvider extends ChangeNotifier {
   ThemeData _buildTheme(ThemeData base, Brightness brightness) {
     final isDark = brightness == Brightness.dark;
     
-    // Color Palette
-    final bg = isDark ? AppColors.slate900 : AppColors.slate50;
-    final surface = isDark ? AppColors.slate800 : Colors.white;
-    final text = isDark ? AppColors.slate50 : AppColors.slate900;
-    final border = isDark ? AppColors.slate700 : AppColors.slate200;
-    final inputFill = isDark ? AppColors.slate800 : Colors.white;
+    // Use new premium color palette
+    final bg = isDark ? AppColors.darkBg : AppColors.lightBg;
+    final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+    final surfaceHover = isDark ? AppColors.darkSurfaceHover : AppColors.lightSurfaceHover;
+    final text = isDark ? AppColors.darkText : AppColors.lightText;
+    final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final borderHover = isDark ? AppColors.darkBorderHover : AppColors.lightBorderHover;
 
     return base.copyWith(
       useMaterial3: true,
@@ -70,6 +72,7 @@ class ThemeProvider extends ChangeNotifier {
         surface: surface,
         onSurface: text,
         outline: border,
+        surfaceContainerHighest: surfaceHover,
       ),
       textTheme: GoogleFonts.interTextTheme(base.textTheme).apply(
         bodyColor: text,
@@ -80,51 +83,87 @@ class ThemeProvider extends ChangeNotifier {
         foregroundColor: text,
         elevation: 0,
         scrolledUnderElevation: 0,
-        iconTheme: IconThemeData(color: isDark ? AppColors.slate400 : AppColors.slate600),
-        titleTextStyle: TextStyle(color: text, fontSize: 16, fontWeight: FontWeight.bold),
-        shape: Border(bottom: BorderSide(color: border)),
+        iconTheme: IconThemeData(color: textSecondary),
+        titleTextStyle: TextStyle(
+          color: text,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.2,
+        ),
+        shape: Border(bottom: BorderSide(color: border, width: 1)),
       ),
       dividerTheme: DividerThemeData(
         color: border,
         thickness: 1,
+        space: 1,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: inputFill,
+        fillColor: surface,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radius), borderSide: BorderSide(color: border)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radius), borderSide: BorderSide(color: border)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radius), borderSide: BorderSide(color: _primaryColor, width: 2)),
-        labelStyle: const TextStyle(color: AppColors.slate500),
-        hintStyle: const TextStyle(color: AppColors.slate400),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radius),
+          borderSide: BorderSide(color: border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radius),
+          borderSide: BorderSide(color: border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radius),
+          borderSide: BorderSide(color: _primaryColor, width: 2),
+        ),
+        hoverColor: surfaceHover,
+        labelStyle: TextStyle(color: textSecondary),
+        hintStyle: TextStyle(color: textSecondary.withOpacity(0.6)),
       ),
-      iconTheme: const IconThemeData(color: AppColors.slate500),
+      iconTheme: IconThemeData(color: textSecondary),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: _primaryColor, // Use dynamic primary
+          backgroundColor: _primaryColor,
           foregroundColor: Colors.white,
           elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600),
+          shadowColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppTheme.radius),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+            letterSpacing: -0.2,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: _primaryColor,
-           side: BorderSide(color: border),
-           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          foregroundColor: text,
+          side: BorderSide(color: border),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppTheme.radius),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+            letterSpacing: -0.2,
+          ),
         ),
       ),
       cardTheme: CardThemeData(
         color: surface,
         elevation: 0,
+        shadowColor: Colors.transparent,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppTheme.radius),
-          side: BorderSide(color: border),
+          side: BorderSide(color: border, width: 1),
         ),
+      ),
+      drawerTheme: DrawerThemeData(
+        backgroundColor: surface,
+        elevation: 0,
+        shape: const RoundedRectangleBorder(),
       ),
     );
   }

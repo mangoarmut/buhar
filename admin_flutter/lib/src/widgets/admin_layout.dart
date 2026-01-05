@@ -10,6 +10,7 @@ import '../models/notification.dart';
 import '../theme/theme_provider.dart';
 import 'fuse_sidebar.dart';
 import 'header_v2.dart';
+import 'theme_toggle.dart';
 
 class AdminLayout extends StatefulWidget {
   final Widget body;
@@ -216,6 +217,9 @@ class _AdminLayoutState extends State<AdminLayout> {
           );
         }
       ),
+      const SizedBox(width: 8),
+      // Theme Toggle
+      const ThemeToggle(),
       const SizedBox(width: 8),
       // Profile Avatar (Visible on both, but differently styled on V2 if needed)
       PopupMenuButton<String>(

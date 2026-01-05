@@ -34,19 +34,19 @@ class AdminListTile extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: theme.cardColor,
+        color: Colors.white, // Pure white instead of theme.cardColor (purple)
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isSelected == true 
               ? theme.primaryColor 
               : (accentColor ?? theme.dividerColor),
-          width: isSelected == true ? 2 : 1,
+          width: isSelected == true ? 2 : 0.5, // Thin border
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
       ),

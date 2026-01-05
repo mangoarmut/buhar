@@ -384,7 +384,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _loadSettings() async {
     try {
-      final store = await _settingsRepo.getStoreSettings(); // Fetches assigned or default
+      final store = await _settingsRepo.getStoreSettings(
+        storeId: Provider.of<UserProvider>(context, listen: false).currentStoreId
+      );
       if (mounted) {
         setState(() {
           _store = store;

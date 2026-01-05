@@ -228,7 +228,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   void _subscribeToOrders() {
     final userProvider = Provider.of<UserProvider>(context, listen: false);
-    final storeId = userProvider.assignedStoreId;
+    final storeId = userProvider.currentStoreId;
 
     var channel = Supabase.instance.client.channel('public:orders');
     
@@ -279,7 +279,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     
     try {
       final userProvider = Provider.of<UserProvider>(context, listen: false);
-      final storeId = userProvider.assignedStoreId;
+      final storeId = userProvider.currentStoreId;
 
       final orders = await _orderRepo.getOrders(
         page: loadMore ? _currentPage + 1 : 1,
@@ -315,7 +315,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   Future<void> _loadStatusCounts() async {
     final userProvider = Provider.of<UserProvider>(context, listen: false);
-    final storeId = userProvider.assignedStoreId;
+    final storeId = userProvider.currentStoreId;
     
     final counts = await _orderRepo.getStatusCounts(storeId: storeId);
     setState(() => _statusCounts = counts);
@@ -358,7 +358,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             'order_number': order.orderNumber,
             'customer_email': order.customerEmail,
             'new_status': newStatus,
-            'store_id': userProvider.assignedStoreId,
+            'store_id': userProvider.currentStoreId,
             'tracking_number': order.trackingNumber,
           }),
         );

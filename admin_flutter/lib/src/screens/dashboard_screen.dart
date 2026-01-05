@@ -172,39 +172,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildContent() {
-    final userProvider = Provider.of<UserProvider>(context, listen: false);
-    
-    // Same switch case for screen routing
-     switch (_selectedIndex) {
-      case 0: 
-        // Super admin sees platform dashboard, store admin sees store dashboard
-        return userProvider.isSuperAdmin 
-          ? const PlatformDashboardScreen() 
-          : _buildDashboardOverview();
-      case 1: return const AnalyticsScreen();
-      case 2: return OrdersScreen();
-      case 3: return ProductsScreen();
-      case 4: return CustomersScreen();
-      case 5: return const StockScreen();
-      case 6: return SettingsScreen();
-      case 7: return UsersScreen();
-      case 8: return const NotificationsScreen(); 
-      case 9: return MessagesScreen();
-      case 10: return const BrandsScreen();
-      case 11: return const CategoriesScreen();
-      case 12: return const PaymentSettingsScreen();
-      case 13: return const CouponsScreen();
-      case 14: return const ShippingSettingsScreen();
-      case 15: return const ReviewsScreen();
-      case 16: return const PromotionsScreen();
-      case 17: return const StoresScreen();
-      case 18: return const StockRequestsScreen();
-      case 19: return const PagesScreen();
-      case 20: return const BlogScreen();
-      case 21: return const AttributeListScreen();
-      case 22: return const BrandingScreen();
-      default: return const Center(child: Text('Sayfa bulunamadı'));
-    }
+    return Consumer<UserProvider>(
+      builder: (context, userProvider, _) {
+        // Same switch case for screen routing
+        switch (_selectedIndex) {
+          case 0: 
+            // Super admin sees platform dashboard, store admin sees store dashboard
+            return userProvider.isSuperAdmin 
+              ? const PlatformDashboardScreen() 
+              : _buildDashboardOverview();
+          case 1: return const AnalyticsScreen();
+          case 2: return OrdersScreen();
+          case 3: return ProductsScreen();
+          case 4: return CustomersScreen();
+          case 5: return const StockScreen();
+          case 6: return SettingsScreen();
+          case 7: return UsersScreen();
+          case 8: return const NotificationsScreen(); 
+          case 9: return MessagesScreen();
+          case 10: return const BrandsScreen();
+          case 11: return const CategoriesScreen();
+          case 12: return const PaymentSettingsScreen();
+          case 13: return const CouponsScreen();
+          case 14: return const ShippingSettingsScreen();
+          case 15: return const ReviewsScreen();
+          case 16: return const PromotionsScreen();
+          case 17: return const StoresScreen();
+          case 18: return const StockRequestsScreen();
+          case 19: return const PagesScreen();
+          case 20: return const BlogScreen();
+          case 21: return const AttributeListScreen();
+          case 22: return const BrandingScreen();
+          default: return const Center(child: Text('Sayfa bulunamadı'));
+        }
+      },
+    );
   }
 
   // V2 Dashboard Overview

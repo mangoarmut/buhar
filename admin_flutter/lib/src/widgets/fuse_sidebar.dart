@@ -297,52 +297,8 @@ class FuseSidebar extends StatelessWidget {
           Divider(height: 1, color: theme.dividerColor),
           
           // Theme Toggle
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Consumer<ThemeProvider>(
-              builder: (context, themeProvider, _) {
-                final isDark = themeProvider.isDarkMode;
-                return InkWell(
-                  onTap: () => themeProvider.toggleTheme(),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                    child: Row(
-                      children: [
-                        Icon(isDark ? LucideIcons.moon : LucideIcons.sun, size: 18, color: AppColors.slate500),
-                        const SizedBox(width: 12),
-                        Text(
-                          isDark ? 'Koyu Mod' : 'Açık Mod',
-                          style: const TextStyle(color: AppColors.slate500, fontWeight: FontWeight.w500),
-                        ),
-                        const Spacer(),
-                        Switch(
-                          value: isDark,
-                          onChanged: (val) => themeProvider.toggleTheme(),
-                          activeColor: AppColors.primary,
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: SizedBox(
-              width: double.infinity,
-              child: TextButton.icon(
-                onPressed: onLogout,
-                icon: const Icon(LucideIcons.logOut, size: 18, color: AppColors.slate500),
-                label: const Text('Çıkış Yap', style: TextStyle(color: AppColors.slate500)),
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  alignment: Alignment.centerLeft,
-                ),
-              ),
-            ),
-          ),
+          // Bottom section removed - theme toggle moved to header
+
         ],
       ),
     );

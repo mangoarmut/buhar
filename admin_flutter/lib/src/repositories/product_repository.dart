@@ -21,7 +21,7 @@ class ProductRepository {
     String orderBy = 'created_at',
     bool ascending = false,
   }) async {
-    var query = _client.from('products').select();
+    var query = _client.from('products').select('*, variants:product_variants(*)');
 
     // Apply filters
     if (search != null && search.isNotEmpty) {
@@ -115,7 +115,8 @@ class ProductRepository {
   }
 
   /// Get product count (for pagination)
-  Future<int> getCount({String? categoryId, String? brandId, String? stockStatus, String? storeId}) async {
+  /// Get product count (for pagination)
+  Future<int> getCount({String? categoryId, String? brandId, String? stockStatus, String? storeId, String? search}) async {
     var query = _client.from('products').select('id');
     
     if (categoryId != null) {
@@ -129,6 +130,11 @@ class ProductRepository {
     }
     if (storeId != null) {
       query = query.eq('store_id', storeId);
+    }
+
+    // Apply search filter
+    if (search != null && search.isNotEmpty) {
+      query = query.or('name.ilike.%$search%,sku.ilike.%$search%');
     }
 
     // Filter out deleted items

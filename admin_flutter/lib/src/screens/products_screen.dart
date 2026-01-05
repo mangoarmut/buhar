@@ -351,7 +351,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         stockStatus: _selectedStockStatus,
         categoryId: _filterCategoryId,
         brandId: _filterBrandId,
-        storeId: Provider.of<UserProvider>(context, listen: false).assignedStoreId,
+        storeId: Provider.of<UserProvider>(context, listen: false).currentStoreId,
       );
       setState(() {
         _selectedIds.clear();
@@ -406,7 +406,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         });
       }
       
-      final storeId = Provider.of<UserProvider>(context, listen: false).assignedStoreId;
+      final storeId = Provider.of<UserProvider>(context, listen: false).currentStoreId;
       
       List<Product> fetchedProducts;
       
@@ -588,6 +588,26 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         icon: const Icon(LucideIcons.trash2, color: Colors.red),
                         tooltip: 'Sil',
                         onPressed: _performBulkDelete,
+                       ),
+                       IconButton(
+                        icon: const Icon(LucideIcons.toggleRight, color: Colors.orange), // Status
+                        tooltip: 'Durum Değiştir',
+                        onPressed: _performBulkStatusUpdate,
+                       ),
+                       IconButton(
+                        icon: const Icon(LucideIcons.tag, color: Colors.purple), // Category
+                        tooltip: 'Kategori Değiştir',
+                        onPressed: _performBulkCategoryUpdate,
+                       ),
+                       IconButton(
+                        icon: const Icon(LucideIcons.dollarSign, color: Colors.green), // Price
+                        tooltip: 'Fiyat Güncelle',
+                        onPressed: _performBulkPriceUpdate,
+                       ),
+                       IconButton(
+                        icon: const Icon(LucideIcons.copy, color: Colors.blueGrey), // Duplicate
+                        tooltip: 'Çoğalt',
+                        onPressed: _performBulkDuplicate,
                        ),
                          IconButton(
                         icon: const Icon(LucideIcons.boxSelect, color: Colors.blue),

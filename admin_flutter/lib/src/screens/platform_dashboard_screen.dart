@@ -88,25 +88,25 @@ class _PlatformDashboardScreenState extends State<PlatformDashboardScreen> {
                   title: 'Toplam Mağaza',
                   value: _metrics!.totalStores.toString(),
                   icon: LucideIcons.store,
-                  iconColor: Colors.blue,
+                  iconColor: const Color(0xFF0EA5E9), // Sky blue
                 ),
                 StatCardV2(
                   title: 'Toplam Sipariş',
                   value: _metrics!.totalOrders.toString(),
                   icon: LucideIcons.shoppingCart,
-                  iconColor: Colors.green,
+                  iconColor: const Color(0xFF10B981), // Emerald
                 ),
                 StatCardV2(
                   title: 'Toplam Gelir',
                   value: currencyFormat.format(_metrics!.totalRevenue),
                   icon: LucideIcons.dollarSign,
-                  iconColor: Colors.purple,
+                  iconColor: const Color(0xFF8B5CF6), // Violet (subtle)
                 ),
                 StatCardV2(
                   title: 'Toplam Müşteri',
                   value: _metrics!.totalCustomers.toString(),
                   icon: LucideIcons.users,
-                  iconColor: Colors.orange,
+                  iconColor: const Color(0xFF64748B), // Slate
                 ),
               ],
             ),

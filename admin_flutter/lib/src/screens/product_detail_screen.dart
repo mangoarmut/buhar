@@ -1393,15 +1393,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             margin: const EdgeInsets.only(top: 12),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.info.withOpacity(0.1),
+              color: AppColors.slate50,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.info.withOpacity(0.3)),
+              border: Border.all(color: AppColors.slate200, width: 0.5),
             ),
             child: Row(
               children: [
                 Icon(LucideIcons.info, size: 18, color: AppColors.info),
                 const SizedBox(width: 8),
-                Expanded(child: Text('Salt Likit seçildiğinde otomatik olarak "Salt Likitler" kategorisi önerilir ve yüksek nikotin seçenekleri önceliklendirilir.', style: TextStyle(fontSize: 12, color: AppColors.info))),
+                Expanded(child: Text('Salt Likit seçildiğinde otomatik olarak "Salt Likitler" kategorisi önerilir ve yüksek nikotin seçenekleri önceliklendirilir.', style: TextStyle(fontSize: 12, color: AppColors.slate600))),
               ],
             ),
           ),
@@ -1807,9 +1807,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.blue.withOpacity(0.05),
+                color: AppColors.slate50, // Neutral gray instead of blue
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.blue.withOpacity(0.2)),
+                border: Border.all(color: AppColors.slate200, width: 0.5),
               ),
               child: Column(
                 children: [
@@ -1921,15 +1921,19 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             if (_variants.isNotEmpty)
               Container(
                  padding: const EdgeInsets.all(12),
-                 decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(8)),
+                 decoration: BoxDecoration(
+                   color: AppColors.slate50,
+                   borderRadius: BorderRadius.circular(8),
+                   border: Border.all(color: AppColors.slate200, width: 0.5),
+                 ),
                  child: Row(
                    children: [
-                      const Icon(LucideIcons.alertCircle, color: Colors.orange, size: 20),
+                      Icon(LucideIcons.alertCircle, color: Colors.orange, size: 20),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           'Bu ürünün ${_variants.length} varyasyonu var. Ana stok adedi varyasyonların toplamı (${_calculateTotalStock()}) olarak otomatik güncellenir.', 
-                          style: TextStyle(color: Colors.orange.shade900, fontSize: 13)
+                          style: TextStyle(color: AppColors.slate600, fontSize: 13)
                         )
                       ),
                    ],
@@ -1957,9 +1961,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final theme = Theme.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: theme.cardColor,
+        color: Colors.white, // Pure white instead of theme.cardColor
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.dividerColor),
+        border: Border.all(color: theme.dividerColor, width: 0.5),
       ),
       padding: const EdgeInsets.all(24),
       child: Column(
