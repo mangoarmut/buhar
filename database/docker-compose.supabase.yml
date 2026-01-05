@@ -20,8 +20,8 @@ services:
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - ./volumes/db/data_v2:/var/lib/postgresql/data
-      - ./volumes/db/init:/docker-entrypoint-initdb.d
+      - ./database/volumes/db/data_v2:/var/lib/postgresql/data
+      - ./database/volumes/db/init:/docker-entrypoint-initdb.d
 
   # 2. Studio (Dashboard)
   studio:
@@ -52,7 +52,7 @@ services:
       KONG_DNS_ORDER: LAST,A,CNAME
       KONG_PLUGINS: request-transformer,cors,key-auth,acl
     volumes:
-      - ./volumes/api/kong_config.yml:/var/lib/kong/kong.yml
+      - ./database/volumes/api/kong_config.yml:/var/lib/kong/kong.yml
 
   # 4. Auth (GoTrue)
   auth:
