@@ -12,10 +12,15 @@ RUN flutter pub get
 # Copy the rest of the application code
 COPY . .
 
+# Build args
+ARG SUPABASE_URL
+ARG SUPABASE_ANON_KEY
+
 # Build for web
-# --release is default for build web
-# --web-renderer html can be used for better compatibility or canvaskit for performance
-RUN flutter build web --release --web-renderer html
+# Pass the build args as dart-define
+RUN flutter build web --release --web-renderer html \
+    --dart-define=SUPABASE_URL=$SUPABASE_URL \
+    --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
 
 # Stage 2: Serve with Nginx
 FROM nginx:alpine
