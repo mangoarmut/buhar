@@ -62,4 +62,5 @@ flutter:
 
 dependency_overrides:
   path: ^1.9.0
+  meta: 1.15.0
 
