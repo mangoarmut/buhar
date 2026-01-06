@@ -60,3 +60,6 @@ flutter:
   assets:
     - assets/images/
 
+dependency_overrides:
+  path: ^1.9.0
+
