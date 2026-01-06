@@ -96,6 +96,9 @@ services:
     image: supabase/realtime:v2.25.22
     restart: unless-stopped
     environment:
+      APP_NAME: "realtime"
+      FLY_APP_NAME: "realtime"
+      REGION: "local"
       PORT: 4000
       DB_HOST: db
       DB_PORT: ${POSTGRES_PORT}
