@@ -48,11 +48,12 @@ services:
       - ${KONG_PORT_TLS}:8443
     environment:
       KONG_DATABASE: "off"
-      KONG_DECLARATIVE_CONFIG: /opt/supabase/config/kong_config_v2.yml
+      KONG_DECLARATIVE_CONFIG: /var/lib/kong/kong.yml
       KONG_DNS_ORDER: LAST,A,CNAME
       KONG_PLUGINS: request-transformer,cors,key-auth,acl
-    volumes:
-      - ./database:/opt/supabase/config
+    configs:
+      - source: kong_config
+        target: /var/lib/kong/kong.yml
 
   # 4. Auth (GoTrue)
   auth:
@@ -158,3 +159,44 @@ services:
       PG_META_DB_PASSWORD: ${POSTGRES_PASSWORD}
     depends_on:
       - db
+
+configs:
+  kong_config:
+    content: |
+      _format_version: "2.1"
+      services:
+        - name: rest
+          url: http://rest:3000/
+          routes:
+            - name: rest
+              strip_path: true
+              paths:
+                - /rest/v1/
+        - name: auth
+          url: http://auth:9999/
+          routes:
+            - name: auth
+              strip_path: true
+              paths:
+                - /auth/v1/
+        - name: storage
+          url: http://storage:5000/
+          routes:
+            - name: storage
+              strip_path: true
+              paths:
+                - /storage/v1/
+        - name: realtime
+          url: http://realtime:4000/
+          routes:
+            - name: realtime
+              strip_path: true
+              paths:
+                - /realtime/v1/
+        - name: meta
+          url: http://meta:8080/
+          routes:
+            - name: meta
+              strip_path: true
+              paths:
+                - /pg/
