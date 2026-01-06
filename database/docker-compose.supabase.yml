@@ -20,7 +20,7 @@ services:
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - ./database/volumes/db/data_v2:/var/lib/postgresql/data
+      - db_data:/var/lib/postgresql/data
       - ./database/init_scripts:/docker-entrypoint-initdb.d
 
   # 2. Studio (Dashboard)
@@ -204,3 +204,6 @@ configs:
               strip_path: true
               paths:
                 - /pg/
+
+volumes:
+  db_data:
