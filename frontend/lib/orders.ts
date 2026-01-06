@@ -209,8 +209,8 @@ export async function createOrder(orderData: CreateOrderData): Promise<OrderResu
         unit_price: item.unit_price,
         total_price: item.total_price,
         product_name: item.product_name,
-        variant_name: item.variant_name
-        // variant_id: item.variant_id // Add if schema has it
+        variant_name: item.variant_name,
+        variant_id: item.variant_id // Add if schema has it
     }))
 
     const { error: itemsError } = await supabase
@@ -221,26 +221,8 @@ export async function createOrder(orderData: CreateOrderData): Promise<OrderResu
         console.error('[Create Order Items Error]', itemsError)
         // Order created but items failed. 
         // We should arguably cancel the order here, but for now just logging.
-    } else {
-        // 2. Decrement Stock (Only if items inserted successfully)
-        for (const item of orderItems) {
-            try {
-                const { error: rpcError } = await supabase.rpc('decrement_stock', {
-                    p_product_id: item.product_id,
-                    p_quantity: item.quantity,
-                    p_variant_id: item.variant_id || null
-                })
-                
-                if (rpcError) {
-                    console.error(`[Stock Decrement Error] Item: ${item.product_name}`, rpcError)
-                    // Non-blocking error: Order is real, mostly likely stock was just tight.
-                    // Admin should handle overselling manually if this happens.
-                }
-            } catch (e) {
-                console.error(`[Stock Decrement Exception] Item: ${item.product_name}`, e)
-            }
-        }
-    }
+    } 
+    // Trigger handles stock decrement automatically now.
 
     // Create notification for admin (Internal DB)
     try {

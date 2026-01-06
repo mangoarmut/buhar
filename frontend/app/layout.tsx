@@ -67,6 +67,28 @@ export async function generateMetadata(): Promise<Metadata> {
         title: store.branding?.pwa_short_name || store.name,
         statusBarStyle: 'default',
       },
+      openGraph: {
+        title: store.seo_settings?.meta_title || store.name,
+        description: store.seo_settings?.meta_description || `Welcome to ${store.name}`,
+        url: `https://${domain}`,
+        siteName: store.name,
+        images: [
+          {
+            url: store.branding?.og_image || store.logo_url || '/og-image.jpg', // Fallback needed
+            width: 1200,
+            height: 630,
+            alt: store.name,
+          },
+        ],
+        locale: 'tr_TR',
+        type: 'website',
+      },
+      twitter: {
+        card: 'summary_large_image',
+        title: store.seo_settings?.meta_title || store.name,
+        description: store.seo_settings?.meta_description || `Welcome to ${store.name}`,
+        images: [store.branding?.og_image || store.logo_url || '/og-image.jpg'],
+      },
     }
   } catch (e) {
     console.error('Metadata Error:', e)

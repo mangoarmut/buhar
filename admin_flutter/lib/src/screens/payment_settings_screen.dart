@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 import '../models/payment_method.dart';
+import '../models/store.dart';
 import '../repositories/payment_repository.dart';
+import '../repositories/store_settings_repository.dart';
 import '../theme/theme_provider.dart';
 
 class PaymentSettingsScreen extends StatefulWidget {
@@ -12,27 +15,44 @@ class PaymentSettingsScreen extends StatefulWidget {
 }
 
 class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
-  final PaymentRepository _repository = PaymentRepository();
+  final PaymentRepository _paymentRepository = PaymentRepository();
+  final StoreSettingsRepository _storeSettingsRepository = StoreSettingsRepository();
+  
   List<PaymentMethod> _methods = [];
+  Store? _store;
+  
   bool _isLoading = true;
   String? _error;
+
+  // Iyzico Controllers
+  final _iyzicoApiController = TextEditingController();
+  final _iyzicoSecretController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _loadMethods();
+    _loadData();
   }
 
-  Future<void> _loadMethods() async {
+  Future<void> _loadData() async {
     setState(() {
       _isLoading = true;
       _error = null;
     });
 
     try {
-      final methods = await _repository.getPaymentMethods();
+      final methods = await _paymentRepository.getPaymentMethods();
+      final store = await _storeSettingsRepository.getStoreSettings(); // Gets assigned store
+      
+      if (store != null) {
+        final paymentSettings = store.paymentSettings;
+        _iyzicoApiController.text = paymentSettings['iyzico_api_key'] ?? '';
+        _iyzicoSecretController.text = paymentSettings['iyzico_secret_key'] ?? '';
+      }
+
       setState(() {
         _methods = methods;
+        _store = store;
         _isLoading = false;
       });
     } catch (e) {
@@ -43,23 +63,80 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
     }
   }
 
-  Future<void> _updateMethod(PaymentMethod method) async {
+  Future<void> _updatePaymentMethod(PaymentMethod method) async {
     try {
-      await _repository.updatePaymentMethod(method);
-      // Optimistic update or reload
+      await _paymentRepository.updatePaymentMethod(method);
+      // Optimistic update
       final index = _methods.indexWhere((m) => m.id == method.id);
       if (index != -1) {
         setState(() {
           _methods[index] = method;
         });
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ayarlar kaydedildi')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ödeme yöntemi güncellendi')),
+        );
+      }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Hata: $e')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hata: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _saveIyzicoSettings() async {
+    if (_store == null) return;
+
+    try {
+      final newPaymentSettings = Map<String, dynamic>.from(_store!.paymentSettings);
+      newPaymentSettings['iyzico_api_key'] = _iyzicoApiController.text.trim();
+      newPaymentSettings['iyzico_secret_key'] = _iyzicoSecretController.text.trim();
+      
+      // Toggle logic: If keys exist, enable it? Or explicit toggle?
+      // For now let's add an explicit enabled flag
+      // newPaymentSettings['iyzico_enabled'] = true; // Or toggle
+
+      await _storeSettingsRepository.updateStoreSettings(_store!.id, {
+        'payment_settings': newPaymentSettings,
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Iyzico ayarları kaydedildi ✅')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hata: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _toggleIyzico(bool value) async {
+    if (_store == null) return;
+    try {
+       final newPaymentSettings = Map<String, dynamic>.from(_store!.paymentSettings);
+       newPaymentSettings['iyzico_enabled'] = value;
+       
+       await _storeSettingsRepository.updateStoreSettings(_store!.id, {
+        'payment_settings': newPaymentSettings,
+      });
+
+      setState(() {
+        // Optimistic local update of Store object
+        _store = Store.fromJson({
+             ..._store!.toJson(),
+             'payment_settings': newPaymentSettings
+        });
+      });
+
+    } catch(e) {
+       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e')));
     }
   }
 
@@ -77,13 +154,138 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
       appBar: AppBar(
         title: const Text('Ödeme Ayarları'),
       ),
-      body: ListView.builder(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
-        itemCount: _methods.length,
-        itemBuilder: (context, index) {
-          final method = _methods[index];
-          return _buildMethodCard(method);
-        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 1. Store Specific Integrations (Iyzico)
+            if (_store != null) ...[
+              const Text('Sanal POS Entegrasyonları', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 16),
+              _buildIyzicoCard(),
+              const SizedBox(height: 32),
+            ],
+
+            // 2. Global / Legacy Methods
+            const Text('Diğer Ödeme Yöntemleri', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 16),
+            ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _methods.length,
+              itemBuilder: (context, index) {
+                final method = _methods[index];
+                return _buildMethodCard(method);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildIyzicoCard() {
+    final bool isEnabled = _store?.paymentSettings['iyzico_enabled'] == true;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardTheme.color,
+        border: Border.all(color: isEnabled ? Colors.blue.shade200 : Theme.of(context).dividerColor),
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: isEnabled ? [
+           BoxShadow(color: Colors.blue.withOpacity(0.05), blurRadius: 10, offset: const Offset(0,4))
+        ] : null
+      ),
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.blue.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(LucideIcons.creditCard, color: Colors.blue),
+                  ),
+                  const SizedBox(width: 16),
+                  const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Iyzico (Kredi Kartı)',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                      Text(
+                        'Sanal POS Entegrasyonu',
+                        style: TextStyle(color: Colors.grey, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              Switch(
+                value: isEnabled,
+                onChanged: (val) => _toggleIyzico(val),
+                activeColor: Colors.blue,
+              ),
+            ],
+          ),
+          
+          if (isEnabled) ...[
+             const Divider(height: 32),
+             const Text('API Yapılandırması', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+             const SizedBox(height: 4),
+             const Text(
+               'Iyzico panelinizden alacağınız API ve Secret anahtarlarını giriniz.',
+               style: TextStyle(fontSize: 12, color: Colors.grey),
+             ),
+             const SizedBox(height: 16),
+             
+             // API Key
+             TextField(
+               controller: _iyzicoApiController,
+               decoration: const InputDecoration(
+                 labelText: 'API Key',
+                 border: OutlineInputBorder(),
+                 prefixIcon: Icon(LucideIcons.key, size: 18),
+               ),
+             ),
+             const SizedBox(height: 16),
+             
+             // Secret Key
+             TextField(
+               controller: _iyzicoSecretController,
+               obscureText: true,
+               decoration: const InputDecoration(
+                 labelText: 'Secret Key',
+                 border: OutlineInputBorder(),
+                 prefixIcon: Icon(LucideIcons.lock, size: 18),
+               ),
+             ),
+             const SizedBox(height: 20),
+             
+             SizedBox(
+               width: double.infinity,
+               child: ElevatedButton.icon(
+                 onPressed: _saveIyzicoSettings,
+                 icon: const Icon(LucideIcons.save, size: 18),
+                 label: const Text('Iyzico Ayarlarını Kaydet'),
+                 style: ElevatedButton.styleFrom(
+                   backgroundColor: Colors.blue.shade600,
+                   foregroundColor: Colors.white,
+                   padding: const EdgeInsets.symmetric(vertical: 12),
+                 ),
+               ),
+             ),
+          ]
+        ],
       ),
     );
   }
@@ -110,7 +312,7 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
               Row(
                 children: [
                   Icon(
-                    isCOD ? Icons.local_shipping : Icons.account_balance,
+                    isCOD ? LucideIcons.truck : LucideIcons.banknote,
                     color: AppColors.primary,
                   ),
                   const SizedBox(width: 12),
@@ -136,7 +338,7 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
               Switch(
                 value: method.isActive,
                 onChanged: (val) {
-                  _updateMethod(method.copyWith(isActive: val));
+                  _updatePaymentMethod(method.copyWith(isActive: val));
                 },
                 activeColor: AppColors.primary,
               ),
@@ -172,6 +374,8 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
                 decoration: const InputDecoration(
                   suffixText: 'TL',
                   hintText: '0.00',
+                  border: OutlineInputBorder(),
+                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 ),
               ),
             ),
@@ -179,7 +383,7 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
             ElevatedButton(
               onPressed: () {
                 final fee = double.tryParse(controller.text) ?? 0.0;
-                _updateMethod(method.copyWith(additionalFee: fee));
+                _updatePaymentMethod(method.copyWith(additionalFee: fee));
               },
               child: const Text('Kaydet'),
             ),
@@ -202,17 +406,17 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
         const SizedBox(height: 16),
         TextField(
           controller: bankController,
-          decoration: const InputDecoration(labelText: 'Banka Adı'),
+          decoration: const InputDecoration(labelText: 'Banka Adı', border: OutlineInputBorder()),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: nameController,
-          decoration: const InputDecoration(labelText: 'Hesap Sahibi'),
+          decoration: const InputDecoration(labelText: 'Hesap Sahibi', border: OutlineInputBorder()),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: ibanController,
-          decoration: const InputDecoration(labelText: 'IBAN'),
+          decoration: const InputDecoration(labelText: 'IBAN', border: OutlineInputBorder()),
         ),
         const SizedBox(height: 16),
         Align(
@@ -224,7 +428,7 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
               newDetails['bank_name'] = bankController.text;
               newDetails['account_holder'] = nameController.text;
               
-              _updateMethod(method.copyWith(details: newDetails));
+              _updatePaymentMethod(method.copyWith(details: newDetails));
             },
             child: const Text('Bilgileri Güncelle'),
           ),

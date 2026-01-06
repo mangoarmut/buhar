@@ -72,98 +72,95 @@ export default function CheckoutPage() {
   useEffect(() => {
     const supabase = createClient()
 
-    // Fetch user
-    supabase.auth.getUser().then(({ data: { user } }: { data: { user: any } }) => {
-      if (user) {
-        setUserId(user.id)
-        setUserEmail(user.email || null)
-
-        const fullName = user.user_metadata?.full_name || user.user_metadata?.name || ""
-        const nameParts = fullName.split(" ")
-        const firstName = nameParts[0] || ""
-        const lastName = nameParts.slice(1).join(" ") || ""
-
-        setFormData(prev => ({
-          ...prev,
-          email: user.email || "",
-          firstName: firstName,
-          lastName: lastName,
-        }))
-      }
-    })
-
-    // Fetch Payment Methods
-    const fetchMethods = async () => {
+    const loadData = async () => {
+      setIsLoadingMethods(true)
       try {
-        const { data, error } = await supabase
-          .from('payment_methods')
-          .select('*')
-          .eq('is_active', true)
-          .order('id') // cod, eft (alphabetical or add sort_order later)
+        // Parallel Fetch: User, Payment Methods, Store Settings
+        const [userRes, methodsRes, storeRes] = await Promise.all([
+          supabase.auth.getUser(),
+          supabase.from('payment_methods').select('*').eq('is_active', true).order('id'),
+          supabase.from('stores')
+            .select('theme_config, shipping_settings, payment_settings')
+            .eq('domain', window.location.hostname.replace('www.', ''))
+            .single()
+        ])
 
-        if (error) throw error
-        if (data) {
-          setAvailableMethods(data)
-          // Select first method by default if available
-          if (data.length > 0) {
-            setPaymentMethod(data[0].id)
-          }
+        // 1. Handle User
+        const user = userRes.data.user
+        if (user) {
+          setUserId(user.id)
+          setUserEmail(user.email || null)
+          const fullName = user.user_metadata?.full_name || user.user_metadata?.name || ""
+          const nameParts = fullName.split(" ")
+          setFormData(prev => ({
+            ...prev,
+            email: user.email || "",
+            firstName: nameParts[0] || "",
+            lastName: nameParts.slice(1).join(" ") || "",
+          }))
         }
-      } catch (err) {
-        console.error('Error fetching payment methods:', err)
-        // Fallback? Or just show empty
-      } finally {
-        setIsLoadingMethods(false)
-      }
-    }
 
-    // Fetch Store Settings for checkout rules
-    const fetchStoreSettings = async () => {
-      try {
-        const { data: store } = await supabase
-          .from('stores')
-          .select('theme_config, shipping_settings, payment_settings')
-          .eq('domain', window.location.hostname.replace('www.', ''))
-          .single()
+        // 2. Handle Store Settings
+        const store = storeRes.data
+        let iyzicoEnabled = false
 
         if (store) {
-          // Guest checkout setting
+          // Guest & Courier
           const checkoutSettings = store.theme_config?.checkout_settings || {}
-          const guestAllowed = checkoutSettings.allow_guest_checkout !== false
-          setAllowGuestCheckout(guestAllowed)
+          setAllowGuestCheckout(checkoutSettings.allow_guest_checkout !== false)
 
-          // Courier service settings
           const courierSettings = store.shipping_settings?.courier_service || {}
           setCourierService({
             enabled: courierSettings.enabled || false,
             regions: courierSettings.regions || []
           })
 
-          // COD Payment Settings (Cash & POS)
+          // COD Settings
           setCodCashEnabled(store.payment_settings?.cod_cash_enabled !== false)
           setCodCashFee(store.payment_settings?.cod_cash_fee || 10)
           setCodPosEnabled(store.payment_settings?.cod_pos_enabled || false)
           setCodPosCommission(store.payment_settings?.cod_pos_commission || 3)
+
+          // Iyzico Check
+          iyzicoEnabled = store.payment_settings?.iyzico_enabled === true
+
+          // Check Guest Redirect
+          if (!user && checkoutSettings.allow_guest_checkout === false) {
+            router.push('/giris?redirect=/odeme')
+            return // Stop loading
+          }
         }
-      } catch (err) {
-        console.error('Error fetching store settings:', err)
+
+        // 3. Handle Payment Methods (Combine with Iyzico)
+        let methods = (methodsRes.data || []) as PaymentMethod[]
+
+        // Inject Iyzico if enabled
+        if (iyzicoEnabled) {
+          const iyzicoMethod: PaymentMethod = {
+            id: 'credit_card',
+            title: 'Kredi / Banka Kartı',
+            description: '3D Secure ile güvenli ödeme (Iyzico)',
+            additional_fee: 0,
+            details: {}
+          }
+          // Put it at the top or based on preference? Let's put it at top.
+          methods = [iyzicoMethod, ...methods]
+        }
+
+        setAvailableMethods(methods)
+        if (methods.length > 0) {
+          setPaymentMethod(methods[0].id)
+        }
+
+      } catch (e) {
+        console.error("Load data error:", e)
+      } finally {
+        setIsLoadingMethods(false)
       }
     }
 
-    fetchMethods()
-    fetchStoreSettings()
-
-    // Check guest checkout permission after user state is determined
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      // If no user and guest checkout is not allowed, redirect to login
-      // We need to check this after store settings are loaded
-      setTimeout(() => {
-        if (!user && !allowGuestCheckout) {
-          router.push('/giris?redirect=/odeme')
-        }
-      }, 500)
-    })
-  }, [])
+    loadData()
+  }, [router])
 
   // Scroll to top when order is complete
   useEffect(() => {
@@ -234,6 +231,30 @@ export default function CheckoutPage() {
         throw new Error(data.error || "Sipariş oluşturulurken bir hata oluştu")
       }
 
+      // Handle Credit Card Redirect (Iyzico)
+      if (paymentMethod === 'credit_card') {
+        try {
+          const paymentRes = await fetch('/api/payment/iyzico/init', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ orderId: data.orderId || data.orderNumber }) // Ensure we pass the ID
+          })
+          const paymentData = await paymentRes.json()
+
+          if (paymentData.status === 'success' && paymentData.paymentPageUrl) {
+            window.location.href = paymentData.paymentPageUrl
+            return // Stop execution here
+          } else {
+            throw new Error(paymentData.errorMessage || "Ödeme sayfası oluşturulamadı")
+          }
+        } catch (paymentErr: any) {
+          console.error("Payment init error:", paymentErr)
+          setError(paymentErr.message || "Ödeme başlatılamadı. Lütfen tekrar deneyin.")
+          setIsProcessing(false)
+          return
+        }
+      }
+
       setOrderNumber(data.orderNumber || data.orderId)
       setIsComplete(true)
       clearCart()
@@ -241,7 +262,10 @@ export default function CheckoutPage() {
       console.error("Order error:", err)
       setError(err instanceof Error ? err.message : "Bir hata oluştu")
     } finally {
-      setIsProcessing(false)
+      // Only set false if we didn't redirect (redirect unmounts page anyway)
+      if (paymentMethod !== 'credit_card') {
+        setIsProcessing(false)
+      }
     }
   }
 

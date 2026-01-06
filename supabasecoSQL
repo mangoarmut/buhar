@@ -1,0 +1,619 @@
+-- WARNING: This schema is for context only and is not meant to be run.
+-- Table order and constraints may not be valid for execution.
+
+CREATE TABLE public.admin_notifications (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  title text NOT NULL,
+  message text NOT NULL,
+  type text DEFAULT 'info'::text,
+  is_read boolean DEFAULT false,
+  created_at timestamp with time zone DEFAULT now(),
+  store_id uuid,
+  CONSTRAINT admin_notifications_pkey PRIMARY KEY (id),
+  CONSTRAINT admin_notifications_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id)
+);
+CREATE TABLE public.attribute_values (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  attribute_id uuid,
+  value text NOT NULL,
+  color_hex text,
+  sort_order integer DEFAULT 0,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT attribute_values_pkey PRIMARY KEY (id),
+  CONSTRAINT attribute_values_attribute_id_fkey FOREIGN KEY (attribute_id) REFERENCES public.attributes(id)
+);
+CREATE TABLE public.attributes (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  code text NOT NULL UNIQUE,
+  name text NOT NULL,
+  is_filterable boolean DEFAULT true,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  store_id uuid,
+  CONSTRAINT attributes_pkey PRIMARY KEY (id),
+  CONSTRAINT attributes_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id)
+);
+CREATE TABLE public.blog_comments (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  post_id uuid,
+  user_id uuid,
+  customer_name character varying NOT NULL,
+  customer_email character varying NOT NULL,
+  comment text NOT NULL,
+  is_approved boolean DEFAULT false,
+  admin_reply text,
+  replied_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT blog_comments_pkey PRIMARY KEY (id),
+  CONSTRAINT blog_comments_post_id_fkey FOREIGN KEY (post_id) REFERENCES public.blog_posts(id)
+);
+CREATE TABLE public.blog_posts (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  title character varying NOT NULL,
+  slug character varying NOT NULL UNIQUE,
+  excerpt text,
+  content text NOT NULL,
+  cover_image character varying,
+  author_name character varying DEFAULT 'Admin'::character varying,
+  status character varying DEFAULT 'draft'::character varying CHECK (status::text = ANY (ARRAY['draft'::character varying::text, 'published'::character varying::text])),
+  tags ARRAY,
+  seo_title character varying,
+  seo_description text,
+  view_count integer DEFAULT 0,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  published_at timestamp with time zone,
+  CONSTRAINT blog_posts_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.brands (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  slug text NOT NULL UNIQUE,
+  logo_url text,
+  description text,
+  is_active boolean DEFAULT true,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  seo_title text,
+  seo_description text,
+  store_id uuid,
+  CONSTRAINT brands_pkey PRIMARY KEY (id),
+  CONSTRAINT brands_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id)
+);
+CREATE TABLE public.categories (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  name character varying NOT NULL,
+  slug character varying NOT NULL UNIQUE,
+  description text,
+  parent_id uuid,
+  image_url text,
+  is_active boolean DEFAULT true,
+  sort_order integer DEFAULT 0,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  allowed_roles ARRAY,
+  seo_title text,
+  seo_description text,
+  store_id uuid,
+  CONSTRAINT categories_pkey PRIMARY KEY (id),
+  CONSTRAINT categories_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES public.categories(id),
+  CONSTRAINT categories_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id)
+);
+CREATE TABLE public.contact_messages (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  name character varying NOT NULL,
+  email character varying NOT NULL,
+  phone character varying,
+  subject character varying NOT NULL,
+  message text NOT NULL,
+  status character varying DEFAULT 'new'::character varying CHECK (status::text = ANY (ARRAY['new'::character varying::text, 'read'::character varying::text, 'replied'::character varying::text, 'closed'::character varying::text])),
+  admin_reply text,
+  replied_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now(),
+  user_id uuid,
+  is_read_by_user boolean DEFAULT false,
+  is_read boolean DEFAULT false,
+  store_id uuid,
+  CONSTRAINT contact_messages_pkey PRIMARY KEY (id),
+  CONSTRAINT contact_messages_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id),
+  CONSTRAINT contact_messages_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id)
+);
+CREATE TABLE public.coupons (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  code character varying NOT NULL UNIQUE,
+  description text,
+  discount_type character varying NOT NULL CHECK (discount_type::text = ANY (ARRAY['percentage'::character varying::text, 'fixed_amount'::character varying::text, 'free_shipping'::character varying::text])),
+  discount_value numeric NOT NULL DEFAULT 0,
+  min_purchase_amount numeric,
+  max_discount_amount numeric,
+  start_date timestamp with time zone DEFAULT now(),
+  end_date timestamp with time zone,
+  usage_limit integer,
+  used_count integer DEFAULT 0,
+  is_active boolean DEFAULT true,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  store_id uuid,
+  CONSTRAINT coupons_pkey PRIMARY KEY (id),
+  CONSTRAINT coupons_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id)
+);
+CREATE TABLE public.customers (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  email character varying NOT NULL UNIQUE,
+  first_name character varying,
+  last_name character varying,
+  phone character varying,
+  company character varying,
+  billing_address jsonb,
+  shipping_address jsonb,
+  notes text,
+  total_orders integer DEFAULT 0,
+  total_spent numeric DEFAULT 0,
+  is_active boolean DEFAULT true,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  avatar_url text,
+  store_id uuid,
+  CONSTRAINT customers_pkey PRIMARY KEY (id),
+  CONSTRAINT customers_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id)
+);
+CREATE TABLE public.favorites (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  product_id uuid NOT NULL,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT favorites_pkey PRIMARY KEY (id),
+  CONSTRAINT favorites_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id),
+  CONSTRAINT favorites_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id)
+);
+CREATE TABLE public.inventory (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  warehouse_id uuid,
+  product_id uuid,
+  quantity integer DEFAULT 0 CHECK (quantity >= 0),
+  updated_at timestamp with time zone DEFAULT now(),
+  product_variant_id uuid,
+  CONSTRAINT inventory_pkey PRIMARY KEY (id),
+  CONSTRAINT inventory_warehouse_id_fkey FOREIGN KEY (warehouse_id) REFERENCES public.warehouses(id),
+  CONSTRAINT inventory_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id),
+  CONSTRAINT inventory_product_variant_id_fkey FOREIGN KEY (product_variant_id) REFERENCES public.product_variants(id)
+);
+CREATE TABLE public.login_attempts (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  ip_address text,
+  email text,
+  attempt_count integer DEFAULT 0,
+  last_attempt_at timestamp with time zone DEFAULT now(),
+  locked_until timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT login_attempts_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.notifications (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  title text NOT NULL,
+  message text,
+  type character varying DEFAULT 'info'::character varying,
+  is_read boolean DEFAULT false,
+  user_id uuid,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT notifications_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.order_items (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  order_id uuid NOT NULL,
+  product_id uuid,
+  product_name character varying NOT NULL,
+  variant_name character varying,
+  quantity integer NOT NULL DEFAULT 1,
+  unit_price numeric NOT NULL,
+  total_price numeric NOT NULL,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT order_items_pkey PRIMARY KEY (id),
+  CONSTRAINT fk_order_items_orders FOREIGN KEY (order_id) REFERENCES public.orders(id)
+);
+CREATE TABLE public.orders (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  order_number character varying NOT NULL UNIQUE,
+  customer_name character varying NOT NULL,
+  customer_email character varying NOT NULL,
+  customer_phone character varying NOT NULL,
+  shipping_address jsonb NOT NULL,
+  payment_method character varying NOT NULL DEFAULT 'transfer'::character varying,
+  subtotal numeric NOT NULL,
+  shipping_cost numeric NOT NULL DEFAULT 0,
+  door_fee numeric NOT NULL DEFAULT 0,
+  discount_amount numeric DEFAULT 0,
+  coupon_code character varying,
+  total numeric NOT NULL,
+  status character varying NOT NULL DEFAULT 'pending'::character varying,
+  notes text,
+  user_id uuid,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  customer_id uuid,
+  store_id uuid,
+  CONSTRAINT orders_pkey PRIMARY KEY (id),
+  CONSTRAINT orders_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.customers(id),
+  CONSTRAINT orders_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id)
+);
+CREATE TABLE public.payment_methods (
+  id text NOT NULL,
+  title text NOT NULL,
+  description text,
+  is_active boolean DEFAULT true,
+  additional_fee numeric DEFAULT 0,
+  details jsonb DEFAULT '{}'::jsonb,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT payment_methods_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.product_attributes (
+  product_id uuid NOT NULL,
+  attribute_value_id uuid NOT NULL,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT product_attributes_pkey PRIMARY KEY (product_id, attribute_value_id),
+  CONSTRAINT product_attributes_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id),
+  CONSTRAINT product_attributes_attribute_value_id_fkey FOREIGN KEY (attribute_value_id) REFERENCES public.attribute_values(id)
+);
+CREATE TABLE public.product_categories (
+  product_id uuid NOT NULL,
+  category_id uuid NOT NULL,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT product_categories_pkey PRIMARY KEY (product_id, category_id),
+  CONSTRAINT product_categories_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id),
+  CONSTRAINT product_categories_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.categories(id)
+);
+CREATE TABLE public.product_reviews (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  product_id uuid NOT NULL,
+  customer_name character varying NOT NULL,
+  customer_email character varying NOT NULL,
+  rating integer NOT NULL CHECK (rating >= 1 AND rating <= 5),
+  title character varying,
+  comment text NOT NULL,
+  is_approved boolean DEFAULT false,
+  is_featured boolean DEFAULT false,
+  admin_reply text,
+  replied_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  user_id uuid,
+  store_id uuid,
+  CONSTRAINT product_reviews_pkey PRIMARY KEY (id),
+  CONSTRAINT product_reviews_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id),
+  CONSTRAINT product_reviews_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id)
+);
+CREATE TABLE public.product_variants (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  product_id uuid NOT NULL,
+  name character varying NOT NULL,
+  sku character varying NOT NULL,
+  price numeric,
+  stock_quantity integer DEFAULT 0,
+  stock_status character varying DEFAULT 'in_stock'::character varying CHECK (stock_status::text = ANY (ARRAY['in_stock'::character varying::text, 'out_of_stock'::character varying::text, 'low_stock'::character varying::text])),
+  options jsonb,
+  image_url text,
+  is_active boolean DEFAULT true,
+  sort_order integer DEFAULT 0,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  deleted_at timestamp with time zone,
+  CONSTRAINT product_variants_pkey PRIMARY KEY (id),
+  CONSTRAINT product_variants_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id)
+);
+CREATE TABLE public.products (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  name character varying NOT NULL,
+  slug character varying NOT NULL,
+  sku character varying NOT NULL UNIQUE,
+  description text,
+  short_description text,
+  price numeric NOT NULL DEFAULT 0,
+  compare_price numeric,
+  cost_price numeric,
+  stock_quantity integer DEFAULT 0,
+  stock_status character varying DEFAULT 'in_stock'::character varying CHECK (stock_status::text = ANY (ARRAY['in_stock'::character varying::text, 'out_of_stock'::character varying::text, 'low_stock'::character varying::text])),
+  low_stock_threshold integer DEFAULT 5,
+  category_id uuid,
+  image_url text,
+  gallery_urls ARRAY,
+  weight numeric,
+  dimensions jsonb,
+  is_active boolean DEFAULT true,
+  is_featured boolean DEFAULT false,
+  meta_title character varying,
+  meta_description text,
+  seo_title character varying,
+  seo_description text,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  brand_id uuid,
+  is_new boolean DEFAULT false,
+  is_bestseller boolean DEFAULT false,
+  product_type USER-DEFINED DEFAULT 'standard'::product_type_enum,
+  store_id uuid,
+  deleted_at timestamp with time zone,
+  deleted_by uuid,
+  CONSTRAINT products_pkey PRIMARY KEY (id),
+  CONSTRAINT products_brand_id_fkey FOREIGN KEY (brand_id) REFERENCES public.brands(id),
+  CONSTRAINT products_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.categories(id),
+  CONSTRAINT products_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id)
+);
+CREATE TABLE public.profiles (
+  id uuid NOT NULL,
+  first_name text,
+  last_name text,
+  phone text,
+  address text,
+  city text,
+  postal_code text,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  role USER-DEFINED DEFAULT 'editor'::user_role,
+  full_name text,
+  email text,
+  avatar_url text,
+  assigned_store_id uuid,
+  CONSTRAINT profiles_pkey PRIMARY KEY (id),
+  CONSTRAINT profiles_assigned_store_id_fkey FOREIGN KEY (assigned_store_id) REFERENCES public.stores(id)
+);
+CREATE TABLE public.promotions (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  description text,
+  type USER-DEFINED NOT NULL,
+  config jsonb NOT NULL DEFAULT '{}'::jsonb,
+  start_date timestamp with time zone,
+  end_date timestamp with time zone,
+  is_active boolean DEFAULT true,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  store_id uuid,
+  CONSTRAINT promotions_pkey PRIMARY KEY (id),
+  CONSTRAINT promotions_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id)
+);
+CREATE TABLE public.push_subscriptions (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  user_id uuid,
+  store_id uuid,
+  endpoint text NOT NULL UNIQUE,
+  p256dh text NOT NULL,
+  auth text NOT NULL,
+  user_agent text,
+  created_at timestamp with time zone DEFAULT now(),
+  last_used_at timestamp with time zone,
+  CONSTRAINT push_subscriptions_pkey PRIMARY KEY (id),
+  CONSTRAINT push_subscriptions_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id),
+  CONSTRAINT fk_push_store FOREIGN KEY (store_id) REFERENCES public.stores(id)
+);
+CREATE TABLE public.reviews (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  user_id uuid,
+  product_id uuid NOT NULL,
+  rating integer NOT NULL CHECK (rating >= 1 AND rating <= 5),
+  comment text,
+  status text NOT NULL DEFAULT 'pending'::text CHECK (status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])),
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  store_id uuid,
+  customer_name text,
+  customer_email text,
+  title text,
+  is_featured boolean DEFAULT false,
+  CONSTRAINT reviews_pkey PRIMARY KEY (id),
+  CONSTRAINT reviews_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id),
+  CONSTRAINT reviews_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id)
+);
+CREATE TABLE public.settings (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  key character varying NOT NULL UNIQUE,
+  value jsonb NOT NULL,
+  label character varying,
+  category character varying DEFAULT 'general'::character varying,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT settings_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.shipments (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  order_id uuid NOT NULL,
+  carrier character varying,
+  tracking_number character varying,
+  status character varying DEFAULT 'preparing'::character varying CHECK (status::text = ANY (ARRAY['preparing'::character varying::text, 'shipped'::character varying::text, 'in_transit'::character varying::text, 'delivered'::character varying::text, 'returned'::character varying::text])),
+  shipped_at timestamp with time zone,
+  delivered_at timestamp with time zone,
+  notes text,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT shipments_pkey PRIMARY KEY (id),
+  CONSTRAINT shipments_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id)
+);
+CREATE TABLE public.shipping_companies (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  tracking_url_pattern text,
+  is_active boolean DEFAULT true,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT shipping_companies_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.stock_change_requests (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  product_id uuid,
+  warehouse_id uuid,
+  variant_id uuid,
+  requested_quantity integer NOT NULL,
+  current_quantity integer NOT NULL,
+  reason text,
+  requester_id uuid DEFAULT auth.uid(),
+  status text DEFAULT 'pending'::text CHECK (status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])),
+  store_id uuid,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT stock_change_requests_pkey PRIMARY KEY (id),
+  CONSTRAINT stock_change_requests_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id),
+  CONSTRAINT stock_change_requests_warehouse_id_fkey FOREIGN KEY (warehouse_id) REFERENCES public.warehouses(id),
+  CONSTRAINT stock_change_requests_variant_id_fkey FOREIGN KEY (variant_id) REFERENCES public.product_variants(id),
+  CONSTRAINT stock_change_requests_requester_id_fkey FOREIGN KEY (requester_id) REFERENCES auth.users(id)
+);
+CREATE TABLE public.store_blog_posts (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  store_id uuid NOT NULL,
+  slug text NOT NULL,
+  title text NOT NULL,
+  excerpt text,
+  content_html text,
+  cover_image text,
+  is_published boolean DEFAULT false,
+  published_at timestamp with time zone,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT store_blog_posts_pkey PRIMARY KEY (id),
+  CONSTRAINT store_blog_posts_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id)
+);
+CREATE TABLE public.store_faqs (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  store_id uuid NOT NULL,
+  question text NOT NULL,
+  answer text NOT NULL,
+  display_order integer DEFAULT 0,
+  is_active boolean DEFAULT true,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT store_faqs_pkey PRIMARY KEY (id),
+  CONSTRAINT store_faqs_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id)
+);
+CREATE TABLE public.store_owners (
+  user_id uuid NOT NULL,
+  store_id uuid NOT NULL,
+  created_at timestamp without time zone DEFAULT now(),
+  CONSTRAINT store_owners_pkey PRIMARY KEY (user_id, store_id),
+  CONSTRAINT store_owners_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id),
+  CONSTRAINT store_owners_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id)
+);
+CREATE TABLE public.store_pages (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  store_id uuid NOT NULL,
+  slug text NOT NULL,
+  title text NOT NULL,
+  content_html text,
+  is_published boolean DEFAULT false,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT store_pages_pkey PRIMARY KEY (id),
+  CONSTRAINT store_pages_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id)
+);
+CREATE TABLE public.store_products (
+  store_id uuid NOT NULL,
+  product_id uuid NOT NULL,
+  price numeric,
+  is_active boolean DEFAULT true,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT store_products_pkey PRIMARY KEY (store_id, product_id),
+  CONSTRAINT store_products_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id),
+  CONSTRAINT store_products_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id)
+);
+CREATE TABLE public.store_settings (
+  id integer NOT NULL DEFAULT 1 CHECK (id = 1),
+  member_only_cart boolean DEFAULT false,
+  member_only_checkout boolean DEFAULT false,
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT store_settings_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.store_warehouses (
+  store_id uuid NOT NULL,
+  warehouse_id uuid NOT NULL,
+  is_primary boolean DEFAULT false,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT store_warehouses_pkey PRIMARY KEY (store_id, warehouse_id),
+  CONSTRAINT store_warehouses_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id),
+  CONSTRAINT store_warehouses_warehouse_id_fkey FOREIGN KEY (warehouse_id) REFERENCES public.warehouses(id)
+);
+CREATE TABLE public.stores (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  name text NOT NULL,
+  domain text UNIQUE,
+  slug text NOT NULL UNIQUE,
+  theme_code text DEFAULT 'hlw'::text,
+  settings jsonb DEFAULT '{}'::jsonb,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  onesignal_app_id text,
+  onesignal_api_key text,
+  resend_api_key text,
+  resend_from_email text,
+  social_media jsonb DEFAULT '{}'::jsonb,
+  contact_info jsonb DEFAULT '{}'::jsonb,
+  seo_settings jsonb DEFAULT '{}'::jsonb,
+  working_hours jsonb DEFAULT '{}'::jsonb,
+  logo_url text,
+  maintenance_mode boolean DEFAULT false,
+  min_order_amount numeric DEFAULT 0.0,
+  max_items_per_order integer DEFAULT 100,
+  integrations jsonb DEFAULT '{}'::jsonb,
+  commission_rate numeric DEFAULT 0.0,
+  commission_type text DEFAULT 'percentage'::text,
+  is_suspended boolean DEFAULT false,
+  policy_privacy text,
+  policy_terms text,
+  policy_cancellation text,
+  theme_config jsonb DEFAULT '{}'::jsonb,
+  shipping_settings jsonb DEFAULT '{}'::jsonb,
+  payment_settings jsonb DEFAULT '{}'::jsonb,
+  branding jsonb DEFAULT '{}'::jsonb,
+  r2_bucket_name text,
+  r2_public_url text,
+  CONSTRAINT stores_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.user_addresses (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  title text NOT NULL,
+  first_name text NOT NULL,
+  last_name text NOT NULL,
+  phone text NOT NULL,
+  address_line1 text NOT NULL,
+  address_line2 text,
+  province text,
+  district text,
+  city text NOT NULL,
+  postcode text,
+  country text DEFAULT 'TR'::text,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT user_addresses_pkey PRIMARY KEY (id),
+  CONSTRAINT user_addresses_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)
+);
+CREATE TABLE public.user_invites (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  email text NOT NULL UNIQUE,
+  role USER-DEFINED NOT NULL,
+  assigned_store_id uuid,
+  status text NOT NULL DEFAULT 'pending'::text CHECK (status = ANY (ARRAY['pending'::text, 'accepted'::text, 'expired'::text])),
+  created_by uuid,
+  created_at timestamp with time zone DEFAULT now(),
+  accepted_at timestamp with time zone,
+  CONSTRAINT user_invites_pkey PRIMARY KEY (id),
+  CONSTRAINT user_invites_assigned_store_id_fkey FOREIGN KEY (assigned_store_id) REFERENCES public.stores(id),
+  CONSTRAINT user_invites_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id)
+);
+CREATE TABLE public.user_store_access (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  user_id uuid NOT NULL,
+  store_id uuid NOT NULL,
+  permissions jsonb DEFAULT '{"stock": false, "users": false, "orders": true, "products": true, "settings": false, "customers": true, "dashboard": true, "warehouse": false}'::jsonb,
+  created_at timestamp without time zone DEFAULT now(),
+  updated_at timestamp without time zone DEFAULT now(),
+  CONSTRAINT user_store_access_pkey PRIMARY KEY (id),
+  CONSTRAINT user_store_access_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id),
+  CONSTRAINT user_store_access_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id)
+);
+CREATE TABLE public.warehouses (
+  id uuid NOT NULL DEFAULT uuid_generate_v4(),
+  name text NOT NULL,
+  address text,
+  is_active boolean DEFAULT true,
+  created_at timestamp with time zone DEFAULT now(),
+  store_id uuid,
+  CONSTRAINT warehouses_pkey PRIMARY KEY (id),
+  CONSTRAINT warehouses_store_id_fkey FOREIGN KEY (store_id) REFERENCES public.stores(id)
+);

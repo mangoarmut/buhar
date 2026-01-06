@@ -87,16 +87,32 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         }
     }, [fetchNotifications, supabase])
 
-    // Polling every 30 seconds
+    // Realtime subscription
     useEffect(() => {
         if (!userId) return
 
-        const interval = setInterval(() => {
-            fetchNotifications(userId)
-        }, 30000)
+        const channel = supabase
+            .channel('realtime-notifications')
+            .on(
+                'postgres_changes',
+                {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'notifications',
+                    filter: `user_id=eq.${userId}`,
+                },
+                (payload: any) => {
+                    const newNotification = payload.new as Notification
+                    setNotifications((prev) => [newNotification, ...prev])
+                    setUnreadCount((prev) => prev + 1)
+                }
+            )
+            .subscribe()
 
-        return () => clearInterval(interval)
-    }, [userId, fetchNotifications])
+        return () => {
+            supabase.removeChannel(channel)
+        }
+    }, [userId, supabase])
 
     const markAsRead = useCallback(async (id: string) => {
         if (!userId) return

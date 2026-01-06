@@ -17,8 +17,8 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Load environment variables from build-time constants (--dart-define)
-  const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-  const supabaseKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+  const supabaseUrl = String.fromEnvironment('SUPABASE_URL', defaultValue: 'https://api.buhar.co');
+  const supabaseKey = String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJzdXBhYmFzZSIsImlhdCI6MTc2NzY2MjQ2MCwiZXhwIjo0OTIzMzM2MDYwLCJyb2xlIjoiYW5vbiJ9.oRV5KrO-8-UwckB1ciPj0CHlIImX05RDUwafleR-CRk');
   // Default to localhost for dev if not provided (or error out)
   const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:3000');
 

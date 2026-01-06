@@ -282,7 +282,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         'seo_title': _seoTitleController.text.isEmpty ? null : _seoTitleController.text,
         'seo_description': _seoDescController.text.isEmpty ? null : _seoDescController.text,
         'product_type': _selectedProductType,
-        'store_id': Provider.of<UserProvider>(context, listen: false).assignedStoreId,
+        'store_id': Provider.of<UserProvider>(context, listen: false).currentStoreId,
       };
 
       // Auto update stock status

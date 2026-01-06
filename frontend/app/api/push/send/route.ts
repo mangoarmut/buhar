@@ -40,7 +40,27 @@ interface PushPayload {
  * - url?: string - Click action URL
  * - icon?: string - Notification icon
  */
+/**
+ * Options method for CORS preflight
+ */
+export async function OPTIONS() {
+    return NextResponse.json({}, {
+        headers: {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': 'POST, OPTIONS',
+            'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+        },
+    })
+}
+
 export async function POST(request: NextRequest) {
+    // CORS headers for the response
+    const corsHeaders = {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    }
+
     try {
         // Verify authorization (admin only)
         const authHeader = request.headers.get('authorization')
@@ -49,7 +69,7 @@ export async function POST(request: NextRequest) {
         if (authHeader !== `Bearer ${apiKey}`) {
             return NextResponse.json(
                 { error: 'Unauthorized' },
-                { status: 401 }
+                { status: 401, headers: corsHeaders }
             )
         }
 
@@ -59,7 +79,7 @@ export async function POST(request: NextRequest) {
         if (!title || !messageBody) {
             return NextResponse.json(
                 { error: 'Title and body are required' },
-                { status: 400 }
+                { status: 400, headers: corsHeaders }
             )
         }
 
@@ -75,7 +95,7 @@ export async function POST(request: NextRequest) {
         } else {
             return NextResponse.json(
                 { error: 'Must specify userId, storeId, or endpoint' },
-                { status: 400 }
+                { status: 400, headers: corsHeaders }
             )
         }
 
@@ -85,7 +105,7 @@ export async function POST(request: NextRequest) {
             console.error('Error fetching subscriptions:', error)
             return NextResponse.json(
                 { error: 'Failed to fetch subscriptions' },
-                { status: 500 }
+                { status: 500, headers: corsHeaders }
             )
         }
 
@@ -94,7 +114,7 @@ export async function POST(request: NextRequest) {
                 success: true, 
                 sent: 0, 
                 message: 'No subscriptions found' 
-            })
+            }, { headers: corsHeaders })
         }
 
         // Prepare push payload
@@ -107,6 +127,23 @@ export async function POST(request: NextRequest) {
             tag: `notification-${Date.now()}`,
             data: { url: url || '/' }
         }
+
+        // --- NEW: Persist to 'notifications' table ---
+        if (userId) {
+            try {
+                await supabaseAdmin.from('notifications').insert({
+                    user_id: userId,
+                    title: title,
+                    message: messageBody,
+                    type: 'info', // Default type, could add logic to vary based on context
+                    is_read: false,
+                })
+            } catch (persistError) {
+                console.error('Failed to persist notification:', persistError)
+                // Non-blocking: continue to send push
+            }
+        }
+        // ---------------------------------------------
 
         // Send to all subscriptions
         const results = await Promise.allSettled(
@@ -160,13 +197,17 @@ export async function POST(request: NextRequest) {
             failed,
             expired,
             total: subscriptions.length
-        })
+        }, { headers: corsHeaders })
 
     } catch (error) {
         console.error('Push send error:', error)
         return NextResponse.json(
             { error: 'Internal server error' },
-            { status: 500 }
+            { status: 500, headers: {
+                'Access-Control-Allow-Origin': '*',
+                'Access-Control-Allow-Methods': 'POST, OPTIONS',
+                'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+            } }
         )
     }
 }

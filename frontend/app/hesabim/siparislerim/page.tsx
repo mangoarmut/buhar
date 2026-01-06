@@ -100,6 +100,31 @@ export default function SiparislerimPage() {
         }
 
         fetchData()
+
+        // Realtime subscription for orders
+        const channel = supabase
+            .channel('realtime-orders')
+            .on(
+                'postgres_changes',
+                {
+                    event: 'UPDATE',
+                    schema: 'public',
+                    table: 'orders',
+                    filter: user ? `customer_email=eq.${user.email}` : undefined,
+                },
+                (payload: any) => {
+                    setOrders((prevOrders) =>
+                        prevOrders.map((order) =>
+                            order.id === payload.new.id ? { ...order, ...payload.new } : order
+                        )
+                    )
+                }
+            )
+            .subscribe()
+
+        return () => {
+            supabase.removeChannel(channel)
+        }
     }, [router])
 
     const handleSignOut = async () => {

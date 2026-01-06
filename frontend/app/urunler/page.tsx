@@ -51,7 +51,26 @@ export async function generateMetadata(
     title: `${title} | HLW Likit`,
     description: description,
     openGraph: {
+      title: title,
+      description: description,
+      images: [
+        {
+          url: image,
+          width: 800,
+          height: 800,
+          alt: title,
+        },
+      ],
+      type: 'website',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: title,
+      description: description,
       images: [image],
+    },
+    alternates: {
+      canonical: `/urunler${resolvedSearchParams.kategori ? `?kategori=${resolvedSearchParams.kategori}` : ''}`,
     },
   }
 }

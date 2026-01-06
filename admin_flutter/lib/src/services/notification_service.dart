@@ -18,7 +18,7 @@ class NotificationService {
         return;
       }
 
-      final functionUrl = 'https://ocqekhxodmxaxuueiqcs.supabase.co/functions/v1/send-push'; 
+      final functionUrl = 'https://api.buhar.co/functions/v1/send-push'; 
       print('Sending Push to $userId: $title');
 
       final res = await http.post(

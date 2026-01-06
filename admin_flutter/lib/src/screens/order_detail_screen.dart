@@ -87,62 +87,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     widget.onStatusUpdate?.call(widget.orderId, newStatus);
     await _loadOrder(); // Wait for reload
     
-    print('Checking for Push Notification: Status=$newStatus, UserId=${_order?.userId}');
-
-    // Auto-send notification based on status
-    if (_order?.userId != null) {
-       String? title;
-       String? body;
-
-       switch (newStatus) {
-         case 'confirmed':
-           title = 'Siparişiniz Onaylandı ✅';
-           body = 'Siparişiniz #${_order!.orderNumber} onaylandı. Hazırlanma aşamasına geçilecek.';
-           break;
-         case 'processing':
-           title = 'Siparişiniz Hazırlanıyor ⚙️';
-           body = 'Siparişiniz #${_order!.orderNumber} hazırlanmaya başlandı. En kısa sürede kargoya verilecek.';
-           break;
-         case 'shipped':
-           title = 'Siparişiniz Kargolandı! 📦';
-           body = 'Siparişiniz #${_order!.orderNumber} kargoya verildi. Takip etmek için tıklayın.';
-           break;
-         case 'delivered':
-           title = 'Siparişiniz Teslim Edildi ✅';
-           body = 'Siparişiniz #${_order!.orderNumber} teslim edildi. İyi günlerde kullanın!';
-           break;
-         case 'completed':
-           title = 'Sipariş Tamamlandı 🎉';
-           body = 'Siparişiniz #${_order!.orderNumber} başarıyla tamamlandı. Bizi tercih ettiğiniz için teşekkürler!';
-           break;
-         case 'cancelled':
-           title = 'Sipariş İptal Edildi ❌';
-           body = 'Siparişiniz #${_order!.orderNumber} iptal edildi.';
-           break;
-         case 'refunded':
-           title = 'İade İşlemi Başlatıldı 💸';
-           body = 'Siparişiniz #${_order!.orderNumber} için iade işlemi yapıldı.';
-           break;
-       }
-
-       if (title != null && body != null) {
-         print('Triggering Auto-Notification for $newStatus...');
-         try {
-           await _notificationService.sendPush(
-             userId: _order!.userId!,
-             title: title,
-             body: body,
-           );
-           if (mounted) {
-             ScaffoldMessenger.of(context).showSnackBar(
-               SnackBar(content: Text('Bildirim gönderildi: $title'), backgroundColor: Colors.blue),
-             );
-           }
-         } catch (e) {
-            print('Notification error: $e');
-         }
-       }
-    }
+    print('Status updated to $newStatus');
+    // Notification handled by Repository
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -205,14 +151,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   _loadOrder();
                   widget.onStatusUpdate?.call(widget.orderId, 'shipped');
                   
-                  // Auto-send notification
-                  if (_order?.userId != null) {
-                     _notificationService.sendPush(
-                       userId: _order!.userId!,
-                       title: 'Siparişiniz Kargolandı! 📦',
-                       body: 'Siparişiniz #${_order!.orderNumber} kargoya verildi. Takip no: ${trackingController.text}',
-                     ).catchError((e) => print('Notify Error: $e'));
-                  }
+                  // Notification handled by Repository
 
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kargo bilgisi kaydedildi ve bildirim gönderildi.'), backgroundColor: Colors.green));
                 } catch (e) {

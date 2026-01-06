@@ -127,7 +127,7 @@ export async function generateMetadata(
   // For now simple double query or optimized separate simple query
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resolvedParams.id)
 
-  let query = supabase.from('products').select('name, description, short_description, seo_title, seo_description, image_url')
+  let query = supabase.from('products').select('slug, name, description, short_description, seo_title, seo_description, image_url')
 
   if (isUuid) {
     query = query.eq('id', resolvedParams.id)
@@ -152,7 +152,27 @@ export async function generateMetadata(
     title: `${title} | HLW Likit`,
     description: description,
     openGraph: {
+      title: title,
+      description: description,
+      // url: ... (Next.js auto-resolves canonical if using metadataBase, or we can leave empty to auto-fill)
+      images: [
+        {
+          url: data.image_url || '/placeholder.png',
+          width: 800,
+          height: 800,
+          alt: title,
+        },
+      ],
+      type: 'website', // or 'product' but 'website' is often safer for general parsers
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: title,
+      description: description,
       images: [data.image_url || '/placeholder.png'],
+    },
+    alternates: {
+      canonical: isUuid ? `/urun/${data.slug || resolvedParams.id}` : `/urun/${resolvedParams.id}`,
     },
   }
 }

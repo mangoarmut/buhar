@@ -1,10 +1,106 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/order.dart';
 
 class OrderRepository {
   final SupabaseClient _client = Supabase.instance.client;
+  
+  // Debounce map: "orderId:status" -> DateTime
+  static final Map<String, DateTime> _lastNotification = {};
 
-  /// Get paginated orders with items
+  // ... (existing methods)
+
+  /// Update order status and send notification
+  Future<void> updateStatus(String id, String status) async {
+    // 1. Update Database
+    await _client.from('orders').update({
+      'status': status,
+      'updated_at': DateTime.now().toIso8601String(),
+    }).eq('id', id);
+
+    // 2. Trigger Notification (Fire & Forget)
+    _sendOrderNotification(id, status).catchError((e) {
+      print('Notification Error: $e');
+    });
+  }
+
+  Future<void> _sendOrderNotification(String orderId, String status) async {
+    // Debounce check
+    final debounceKey = '$orderId:$status';
+    final lastTime = _lastNotification[debounceKey];
+    if (lastTime != null && DateTime.now().difference(lastTime).inSeconds < 10) {
+      print('Notification Skipped (Debounce): Duplicate call for $debounceKey');
+      return;
+    }
+    _lastNotification[debounceKey] = DateTime.now();
+
+    try {
+      // Fetch Order to get user_id and store_id
+      final orderData = await _client.from('orders').select('user_id, store_id, order_number').eq('id', orderId).single();
+      final userId = orderData['user_id'] as String?;
+      final storeId = orderData['store_id'] as String?;
+      final orderNumber = orderData['order_number'] as String;
+
+      if (userId == null) {
+        print('Notification Skipped: Order $orderNumber has no User ID (Guest?)');
+        return;
+      }
+      if (storeId == null) {
+        print('Notification Skipped: Order $orderNumber has no Store ID');
+        return;
+      }
+
+      // Fetch Store Settings (Not strictly needed for VAPID if we use the default secret, but good for future)
+      // For VAPID, we don't need OneSignal keys.
+      
+      // Prepare Message
+      String title = 'Sipariş Durumu Güncellendi';
+      String message = 'Siparişiniz #$orderNumber güncellendi: $status';
+
+      switch (status) {
+        case 'processing':
+          message = '📦 Siparişiniz #$orderNumber hazırlanıyor.';
+          break;
+        case 'shipped':
+          message = '🚚 Siparişiniz #$orderNumber kargoya verildi!';
+          break;
+        case 'delivered':
+          message = '🎉 Siparişiniz #$orderNumber teslim edildi.';
+          break;
+        case 'cancelled':
+          message = '❌ Siparişiniz #$orderNumber iptal edildi.';
+          break;
+      }
+
+      // Dynamic URL: Localhost for Debug, Live for Release
+      final proxyUrl = Uri.parse(kReleaseMode 
+          ? 'https://hlwlikit.com/api/push/send' 
+          : 'http://localhost:3001/api/push/send');
+      // Ideally this should be in secure storage or headers
+      const pushSecret = 'hlwlikit-push-secret'; 
+
+      final headers = {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Authorization': 'Bearer $pushSecret',
+      };
+      
+      final body = jsonEncode({
+        'userId': userId,
+        'title': title,
+        'body': message,
+        // 'url': '/account/orders/$orderId', // Deep link
+      });
+
+      print('Sending Push to $proxyUrl for User $userId');
+      final response = await http.post(proxyUrl, headers: headers, body: body);
+      print('Push Response: ${response.statusCode} - ${response.body}');
+      
+    } catch (e) {
+      print('Error sending notification: $e');
+    }
+  }
   Future<List<Order>> getOrders({
     int page = 1,
     int limit = 10,
@@ -128,13 +224,7 @@ class OrderRepository {
     return response.count;
   }
 
-  /// Update order status
-  Future<void> updateStatus(String id, String status) async {
-    await _client.from('orders').update({
-      'status': status,
-      'updated_at': DateTime.now().toIso8601String(),
-    }).eq('id', id);
-  }
+
 
   /// Update order notes
   Future<void> updateNotes(String id, String? notes) async {
