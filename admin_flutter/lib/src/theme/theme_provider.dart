@@ -1,19 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'fuse_typography.dart';
 import 'app_colors.dart';
 export 'app_colors.dart';
 
 class ThemeProvider extends ChangeNotifier {
-  // Config
+  // ... (keep existing properties)
   ThemeMode _themeMode = ThemeMode.light;
-  Color _primaryColor = const Color(0xFF0EA5E9); // Sky Blue (softer, professional)
+  Color _primaryColor = const Color(0xFF0EA5E9); 
 
-  // Getters
+  // ... (keep getters and methods)
   ThemeMode get themeMode => _themeMode;
   Color get primaryColor => _primaryColor;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
 
-  // Methods
   void setPrimaryColor(Color color) {
     _primaryColor = color;
     notifyListeners();
@@ -24,7 +23,6 @@ class ThemeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Helper to parse Hex
   static Color parseColor(String hex) {
     hex = hex.replaceAll('#', '');
     if (hex.length == 6) {
@@ -33,11 +31,10 @@ class ThemeProvider extends ChangeNotifier {
     try {
       return Color(int.parse('0x$hex'));
     } catch (e) {
-      return const Color(0xFF0EA5E9); // Sky Blue fallback
+      return const Color(0xFF0EA5E9);
     }
   }
 
-  // Theme Generation
   ThemeData get lightTheme {
     final base = ThemeData.light();
     return _buildTheme(base, Brightness.light);
@@ -51,20 +48,22 @@ class ThemeProvider extends ChangeNotifier {
   ThemeData _buildTheme(ThemeData base, Brightness brightness) {
     final isDark = brightness == Brightness.dark;
     
-    // Use new premium color palette
     final bg = isDark ? AppColors.darkBg : AppColors.lightBg;
     final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
     final surfaceHover = isDark ? AppColors.darkSurfaceHover : AppColors.lightSurfaceHover;
     final text = isDark ? AppColors.darkText : AppColors.lightText;
     final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final borderHover = isDark ? AppColors.darkBorderHover : AppColors.lightBorderHover;
 
     return base.copyWith(
       useMaterial3: true,
       brightness: brightness,
       primaryColor: _primaryColor,
       scaffoldBackgroundColor: bg,
+      canvasColor: bg,
+      cardColor: surface,
+      dividerColor: border, // Ultra-light border for table dividers
+      
       colorScheme: ColorScheme.fromSeed(
         seedColor: _primaryColor,
         brightness: brightness,
@@ -73,14 +72,15 @@ class ThemeProvider extends ChangeNotifier {
         onSurface: text,
         outline: border,
         surfaceContainerHighest: surfaceHover,
+        error: AppColors.error,
       ),
-      textTheme: GoogleFonts.interTextTheme(base.textTheme).apply(
-        bodyColor: text,
-        displayColor: text,
-      ),
+      
+      textTheme: FuseTypography.buildTextTheme(text),
+      
       appBarTheme: AppBarTheme(
         backgroundColor: surface,
         foregroundColor: text,
+        surfaceTintColor: Colors.transparent, // Fix pink tint
         elevation: 0,
         scrolledUnderElevation: 0,
         iconTheme: IconThemeData(color: textSecondary),
@@ -92,11 +92,13 @@ class ThemeProvider extends ChangeNotifier {
         ),
         shape: Border(bottom: BorderSide(color: border, width: 1)),
       ),
+      
       dividerTheme: DividerThemeData(
         color: border,
         thickness: 1,
         space: 1,
       ),
+      
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: surface,
@@ -111,13 +113,15 @@ class ThemeProvider extends ChangeNotifier {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppTheme.radius),
-          borderSide: BorderSide(color: _primaryColor, width: 2),
+          borderSide: BorderSide(color: _primaryColor, width: 1.5),
         ),
         hoverColor: surfaceHover,
         labelStyle: TextStyle(color: textSecondary),
         hintStyle: TextStyle(color: textSecondary.withOpacity(0.6)),
       ),
+      
       iconTheme: IconThemeData(color: textSecondary),
+      
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: _primaryColor,
@@ -135,6 +139,7 @@ class ThemeProvider extends ChangeNotifier {
           ),
         ),
       ),
+      
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: text,
@@ -150,20 +155,35 @@ class ThemeProvider extends ChangeNotifier {
           ),
         ),
       ),
+      
       cardTheme: CardThemeData(
         color: surface,
+        surfaceTintColor: Colors.transparent, // Fix pink tint
         elevation: 0,
-        shadowColor: Colors.transparent,
+        shadowColor: Colors.black.withOpacity(0.04),
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radius),
+          borderRadius: BorderRadius.circular(16), // Match Marka & PWA reference
           side: BorderSide(color: border, width: 1),
         ),
       ),
+      
       drawerTheme: DrawerThemeData(
         backgroundColor: surface,
+        surfaceTintColor: Colors.transparent, // Fix pink tint
         elevation: 0,
         shape: const RoundedRectangleBorder(),
+      ),
+      
+      dialogTheme: DialogThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent, // Fix pink tint
+      ),
+      
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent, // Fix pink tint
+        modalBackgroundColor: surface,
       ),
     );
   }

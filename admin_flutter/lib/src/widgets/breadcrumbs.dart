@@ -55,6 +55,8 @@ class Breadcrumbs extends StatelessWidget {
     // YONETIM
     if (index == 0) return ['Yönetim', 'Genel Bakış'];
     if (index == 1) return ['Yönetim', 'Analitik'];
+    if (index == 17) return ['Yönetim', 'Platform Dashboard'];
+    if (index == 23) return ['Yönetim', 'Finans'];
 
     // E-TICARET
     if ([2,3,10,11,4,5,21,18,15,13,16].contains(index)) {
@@ -80,13 +82,14 @@ class Breadcrumbs extends StatelessWidget {
     }
 
     // AYARLAR
-    if ([6,7,8,12,14].contains(index)) {
+    if ([6,7,8,12,14,22].contains(index)) {
       group = 'Ayarlar';
       if (index == 6) page = 'Mağaza Ayarları';
       if (index == 12) page = 'Ödeme Yöntemleri';
       if (index == 14) page = 'Kargo Firmaları';
       if (index == 7) page = 'Kullanıcılar';
       if (index == 8) page = 'Bildirimler';
+      if (index == 22) page = 'Marka Görünümü';
     }
 
     // DESTEK

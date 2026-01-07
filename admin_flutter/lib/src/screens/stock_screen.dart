@@ -8,9 +8,11 @@ import '../repositories/warehouse_repository.dart';
 import '../repositories/inventory_repository.dart';
 
 import '../widgets/widgets.dart';
-import '../widgets/stock_table_view.dart';
+import '../widgets/inventory_table_view.dart';
 import '../widgets/header_v2.dart';
 import '../widgets/modern_card.dart';
+import '../widgets/fuse_cards.dart';
+import '../widgets/bulk_price_update_dialog.dart';
 import 'package:provider/provider.dart';
 import '../providers/user_provider.dart';
 import '../theme/theme_provider.dart';
@@ -31,8 +33,12 @@ class _StockScreenState extends State<StockScreen> {
   List<Product> _products = [];
   int _totalCount = 0;
   int _currentPage = 1;
-  final int _pageSize = 10;
-  String _activeStatus = 'out_of_stock'; // 'out_of_stock', 'low_stock', 'in_stock'
+  int _pageSize = 25; // Default 25, options: 25, 50, 100
+  String? _activeStatus; // null = all, 'out_of_stock', 'low_stock', 'in_stock'
+  
+  // Selection for bulk operations
+  Set<String> _selectedProductIds = {};
+  bool get _allSelected => _products.isNotEmpty && _selectedProductIds.length == _products.length;
   
   List<Warehouse> _warehouses = [];
   Warehouse? _selectedWarehouse; // null = Global View
@@ -74,11 +80,15 @@ class _StockScreenState extends State<StockScreen> {
   Future<void> _loadProducts() async {
     setState(() => _isLoading = true);
     try {
-      final storeId = Provider.of<UserProvider>(context, listen: false).assignedStoreId;
+      final storeId = Provider.of<UserProvider>(context, listen: false).currentStoreId;
       print('DEBUG: Loading products for Store ID: $storeId with Status: $_activeStatus');
       List<Product> fetchedProducts = [];
       int count = 0;
 
+      // Map sortBy to actual column names
+      String orderByColumn = _sortBy.split('_')[0];
+      if (orderByColumn == 'stock') orderByColumn = 'stock_quantity';
+      
       if (_selectedWarehouse == null) {
         // Global View
         // Fetch paginated products with status filter
@@ -90,7 +100,7 @@ class _StockScreenState extends State<StockScreen> {
           search: _searchQuery.isNotEmpty ? _searchQuery : null,
           brandId: _selectedBrandId,
           categoryId: _selectedCategoryId,
-          orderBy: _sortBy.split('_')[0], // 'stock', 'name', 'price'
+          orderBy: orderByColumn,
           ascending: _sortBy.split('_')[1] == 'asc',
         );
         
@@ -242,11 +252,9 @@ class _StockScreenState extends State<StockScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
           // Header
           Container(
             height: 64,
@@ -259,85 +267,93 @@ class _StockScreenState extends State<StockScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('STOK YÖNETİMİ', 
-                         style: theme.textTheme.labelSmall?.copyWith(color: Colors.orange.shade400, fontWeight: FontWeight.bold)),
-                    Row(
-                      children: [
-                        Text('Stok Durumu', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-                        const SizedBox(width: 16),
-                        // Warehouse Dropdown
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                          decoration: BoxDecoration(
-                            color: theme.cardColor,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: theme.dividerColor),
-                          ),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<Warehouse>(
-                              value: _selectedWarehouse,
-                              dropdownColor: theme.cardColor,
-                              hint: Text('Tüm Depolar (Genel)', style: theme.textTheme.bodyMedium),
-                              icon: Icon(LucideIcons.chevronDown, size: 16, color: theme.iconTheme.color),
-                              items: [
-                                DropdownMenuItem<Warehouse>(
-                                  value: null,
-                                  child: Text('Tüm Depolar (Genel)', style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold)),
-                                ),
-                                ..._warehouses.map((w) {
-                                  return DropdownMenuItem(
-                                    value: w,
-                                    child: Text(w.name, style: theme.textTheme.bodyMedium),
-                                  );
-                                }),
-                              ],
-                              onChanged: (Warehouse? newValue) {
-                                setState(() {
-                                  _selectedWarehouse = newValue;
-                                });
-                                _loadProducts();
-                              },
-                            ),
+                Flexible(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('STOK YÖNETİMİ', 
+                               style: theme.textTheme.labelSmall?.copyWith(color: theme.primaryColor, fontWeight: FontWeight.bold, fontSize: 10, letterSpacing: 0.5)),
+                          Text('Stok Durumu', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                      const SizedBox(width: 16),
+                      // Warehouse Dropdown
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: theme.cardColor,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: theme.dividerColor),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<Warehouse>(
+                            value: _selectedWarehouse,
+                            dropdownColor: theme.cardColor,
+                            isDense: true,
+                            hint: Text('Tüm Depolar', style: theme.textTheme.bodySmall),
+                            icon: Icon(LucideIcons.chevronDown, size: 14, color: theme.iconTheme.color),
+                            items: [
+                              DropdownMenuItem<Warehouse>(
+                                value: null,
+                                child: Text('Tüm Depolar', style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
+                              ),
+                              ..._warehouses.map((w) {
+                                return DropdownMenuItem(
+                                  value: w,
+                                  child: Text(w.name, style: theme.textTheme.bodySmall),
+                                );
+                              }),
+                            ],
+                            onChanged: (Warehouse? newValue) {
+                              setState(() {
+                                _selectedWarehouse = newValue;
+                              });
+                              _loadProducts();
+                            },
                           ),
                         ),
-                      ],
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
                 // Search Bar
-                SizedBox(
-                  width: 300,
-                  child: TextField(
-                    onChanged: (value) {
-                      setState(() => _searchQuery = value);
-                    },
-                    decoration: InputDecoration(
-                      hintText: 'Ürün ara (isim, SKU)...',
-                      prefixIcon: Icon(LucideIcons.search, size: 18, color: theme.hintColor),
-                      suffixIcon: _searchQuery.isNotEmpty
-                          ? IconButton(
-                              icon: Icon(LucideIcons.x, size: 16, color: theme.hintColor),
-                              onPressed: () => setState(() => _searchQuery = ''),
-                            )
-                          : null,
-                      filled: true,
-                      fillColor: Colors.white,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: theme.dividerColor),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: theme.dividerColor),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: theme.primaryColor),
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 300, minWidth: 150),
+                    child: TextField(
+                      onChanged: (value) {
+                        setState(() => _searchQuery = value);
+                      },
+                      decoration: InputDecoration(
+                        hintText: 'Ürün ara...',
+                        hintStyle: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor),
+                        prefixIcon: Icon(LucideIcons.search, size: 18, color: theme.hintColor),
+                        suffixIcon: _searchQuery.isNotEmpty
+                            ? IconButton(
+                                icon: Icon(LucideIcons.x, size: 16, color: theme.hintColor),
+                                onPressed: () => setState(() => _searchQuery = ''),
+                              )
+                            : null,
+                        filled: true,
+                        fillColor: theme.cardColor,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(color: theme.dividerColor),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(color: theme.dividerColor),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(color: theme.primaryColor),
+                        ),
                       ),
                     ),
                   ),
@@ -347,46 +363,71 @@ class _StockScreenState extends State<StockScreen> {
                   icon: const Icon(LucideIcons.refreshCw),
                   onPressed: _loadProducts,
                   tooltip: 'Yenile',
+                  color: theme.iconTheme.color,
                 ),
               ],
             ),
           ),
 
-          // Stats Cards
+          // Stats Cards - Fixed height to constrain FuseStatCard's Spacer
           Padding(
             padding: const EdgeInsets.all(24),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _buildModernStatCard(
-                    'Stok Yok',
-                    '-', // Future: _outOfStockCount
-                    LucideIcons.alertTriangle,
-                    Colors.red,
-                    'Tükendi',
+            child: SizedBox(
+              height: 120,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: FuseStatCard(
+                      title: 'Stok Yok',
+                      value: '-', 
+                      subtitle: 'Tükendi',
+                      icon: LucideIcons.alertTriangle,
+                      color: Colors.red,
+                      onTap: () {
+                         setState(() {
+                           _activeStatus = 'out_of_stock';
+                           _currentPage = 1;
+                         });
+                         _loadProducts();
+                      },
+                    ),
                   ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: _buildModernStatCard(
-                    'Kritik Stok',
-                    '-', // Future: _lowStockCount
-                    LucideIcons.alertCircle,
-                    Colors.orange,
-                    '< 10 Adet',
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: FuseStatCard(
+                      title: 'Kritik Stok',
+                      value: '-', 
+                      subtitle: '< 10 Adet',
+                      icon: LucideIcons.alertCircle,
+                      color: Colors.orange,
+                      onTap: () {
+                         setState(() {
+                           _activeStatus = 'low_stock';
+                           _currentPage = 1;
+                         });
+                         _loadProducts();
+                      },
+                    ),
                   ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: _buildModernStatCard(
-                    'Yeterli Stok',
-                    '-', // Future: _sufficientStockCount
-                    LucideIcons.packageCheck,
-                    Colors.green,
-                    'Sorunsuz',
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: FuseStatCard(
+                      title: 'Yeterli Stok',
+                      value: '-',
+                      subtitle: 'Sorunsuz',
+                      icon: LucideIcons.packageCheck,
+                      color: Colors.green,
+                      onTap: () {
+                         setState(() {
+                           _activeStatus = 'in_stock';
+                           _currentPage = 1;
+                         });
+                         _loadProducts();
+                      },
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
 
@@ -399,7 +440,7 @@ class _StockScreenState extends State<StockScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: theme.cardColor,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: theme.dividerColor, width: 0.5),
                   ),
@@ -410,19 +451,20 @@ class _StockScreenState extends State<StockScreen> {
                         children: [
                           Icon(LucideIcons.tag, size: 16, color: theme.hintColor),
                           const SizedBox(width: 8),
-                          Text('Tüm Markalar', style: TextStyle(fontSize: 13, color: theme.hintColor)),
+                          Text('Tüm Markalar', style: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor)),
                         ],
                       ),
                       icon: Icon(LucideIcons.chevronDown, size: 16, color: theme.iconTheme.color),
+                      dropdownColor: theme.cardColor,
                       items: [
                         DropdownMenuItem<String?>(
                           value: null,
-                          child: Text('Tüm Markalar', style: const TextStyle(fontSize: 13)),
+                          child: Text('Tüm Markalar', style: theme.textTheme.bodyMedium),
                         ),
                         ..._brands.map((brand) {
                           return DropdownMenuItem<String?>(
                             value: brand.id,
-                            child: Text(brand.name, style: const TextStyle(fontSize: 13)),
+                            child: Text(brand.name, style: theme.textTheme.bodyMedium),
                           );
                         }),
                       ],
@@ -437,7 +479,7 @@ class _StockScreenState extends State<StockScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: theme.cardColor,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: theme.dividerColor, width: 0.5),
                   ),
@@ -448,19 +490,20 @@ class _StockScreenState extends State<StockScreen> {
                         children: [
                           Icon(LucideIcons.folderTree, size: 16, color: theme.hintColor),
                           const SizedBox(width: 8),
-                          Text('Tüm Kategoriler', style: TextStyle(fontSize: 13, color: theme.hintColor)),
+                          Text('Tüm Kategoriler', style: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor)),
                         ],
                       ),
                       icon: Icon(LucideIcons.chevronDown, size: 16, color: theme.iconTheme.color),
+                      dropdownColor: theme.cardColor,
                       items: [
                         DropdownMenuItem<String?>(
                           value: null,
-                          child: Text('Tüm Kategoriler', style: const TextStyle(fontSize: 13)),
+                          child: Text('Tüm Kategoriler', style: theme.textTheme.bodyMedium),
                         ),
                         ..._categories.map((category) {
                           return DropdownMenuItem<String?>(
                             value: category.id,
-                            child: Text(category.name, style: const TextStyle(fontSize: 13)),
+                            child: Text(category.name, style: theme.textTheme.bodyMedium),
                           );
                         }),
                       ],
@@ -475,7 +518,7 @@ class _StockScreenState extends State<StockScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: theme.cardColor,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: theme.dividerColor, width: 0.5),
                   ),
@@ -483,14 +526,15 @@ class _StockScreenState extends State<StockScreen> {
                     child: DropdownButton<String>(
                       value: _sortBy,
                       icon: Icon(LucideIcons.chevronDown, size: 16, color: theme.iconTheme.color),
-                      items: const [
+                      dropdownColor: theme.cardColor,
+                      items: [
                         DropdownMenuItem(
                           value: 'stock_asc',
                           child: Row(
                             children: [
-                              Icon(LucideIcons.arrowUp, size: 14),
-                              SizedBox(width: 8),
-                              Text('Stok: Az → Çok', style: TextStyle(fontSize: 13)),
+                              const Icon(LucideIcons.arrowUp, size: 14),
+                              const SizedBox(width: 8),
+                              Text('Stok: Az → Çok', style: theme.textTheme.bodyMedium),
                             ],
                           ),
                         ),
@@ -498,9 +542,9 @@ class _StockScreenState extends State<StockScreen> {
                           value: 'stock_desc',
                           child: Row(
                             children: [
-                              Icon(LucideIcons.arrowDown, size: 14),
-                              SizedBox(width: 8),
-                              Text('Stok: Çok → Az', style: TextStyle(fontSize: 13)),
+                              const Icon(LucideIcons.arrowDown, size: 14),
+                              const SizedBox(width: 8),
+                              Text('Stok: Çok → Az', style: theme.textTheme.bodyMedium),
                             ],
                           ),
                         ),
@@ -508,9 +552,9 @@ class _StockScreenState extends State<StockScreen> {
                           value: 'name_asc',
                           child: Row(
                             children: [
-                              Icon(LucideIcons.arrowUp, size: 14),
-                              SizedBox(width: 8),
-                              Text('İsim: A → Z', style: TextStyle(fontSize: 13)),
+                              const Icon(LucideIcons.arrowUp, size: 14),
+                              const SizedBox(width: 8),
+                              Text('İsim: A → Z', style: theme.textTheme.bodyMedium),
                             ],
                           ),
                         ),
@@ -518,9 +562,9 @@ class _StockScreenState extends State<StockScreen> {
                           value: 'name_desc',
                           child: Row(
                             children: [
-                              Icon(LucideIcons.arrowDown, size: 14),
-                              SizedBox(width: 8),
-                              Text('İsim: Z → A', style: TextStyle(fontSize: 13)),
+                              const Icon(LucideIcons.arrowDown, size: 14),
+                              const SizedBox(width: 8),
+                              Text('İsim: Z → A', style: theme.textTheme.bodyMedium),
                             ],
                           ),
                         ),
@@ -528,9 +572,9 @@ class _StockScreenState extends State<StockScreen> {
                           value: 'price_asc',
                           child: Row(
                             children: [
-                              Icon(LucideIcons.arrowUp, size: 14),
-                              SizedBox(width: 8),
-                              Text('Fiyat: Ucuz → Pahalı', style: TextStyle(fontSize: 13)),
+                              const Icon(LucideIcons.arrowUp, size: 14),
+                              const SizedBox(width: 8),
+                              Text('Fiyat: Ucuz → Pahalı', style: theme.textTheme.bodyMedium),
                             ],
                           ),
                         ),
@@ -538,9 +582,9 @@ class _StockScreenState extends State<StockScreen> {
                           value: 'price_desc',
                           child: Row(
                             children: [
-                              Icon(LucideIcons.arrowDown, size: 14),
-                              SizedBox(width: 8),
-                              Text('Fiyat: Pahalı → Ucuz', style: TextStyle(fontSize: 13)),
+                              const Icon(LucideIcons.arrowDown, size: 14),
+                              const SizedBox(width: 8),
+                              Text('Fiyat: Pahalı → Ucuz', style: theme.textTheme.bodyMedium),
                             ],
                           ),
                         ),
@@ -578,16 +622,127 @@ class _StockScreenState extends State<StockScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 16),
                       
-                      // Table
+                      // Bulk Actions Bar
+                      Container(
+                        margin: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: _selectedProductIds.isNotEmpty 
+                              ? theme.primaryColor.withOpacity(0.08) 
+                              : theme.cardColor,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: _selectedProductIds.isNotEmpty 
+                                ? theme.primaryColor.withOpacity(0.3) 
+                                : theme.dividerColor,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            // Select All Checkbox
+                            Checkbox(
+                              value: _allSelected,
+                              tristate: _selectedProductIds.isNotEmpty && !_allSelected,
+                              onChanged: (v) {
+                                setState(() {
+                                  if (_allSelected) {
+                                    _selectedProductIds.clear();
+                                  } else {
+                                    _selectedProductIds = _products.map((p) => p.id).toSet();
+                                  }
+                                });
+                              },
+                            ),
+                            Text(
+                              _selectedProductIds.isEmpty 
+                                  ? 'Tümünü Seç' 
+                                  : '${_selectedProductIds.length} ürün seçili',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: _selectedProductIds.isNotEmpty ? FontWeight.bold : null,
+                              ),
+                            ),
+                            const Spacer(),
+                            // Bulk Price Update Button
+                            ElevatedButton.icon(
+                              onPressed: () {
+                                final selectedProducts = _products
+                                    .where((p) => _selectedProductIds.contains(p.id))
+                                    .toList();
+                                    
+                                BulkPriceUpdateDialog.show(
+                                  context,
+                                  products: selectedProducts,
+                                  filteredCount: _totalCount,
+                                  allStoreCount: _totalCount, // Could be separate total if needed
+                                  loadFilteredProducts: () async {
+                                    // Load all filtered products (not just current page)
+                                    final storeId = Provider.of<UserProvider>(context, listen: false).currentStoreId;
+                                    return await _productRepo.getProducts(
+                                      page: 1,
+                                      limit: 1000,
+                                      stockStatus: _activeStatus,
+                                      storeId: storeId,
+                                      search: _searchQuery.isNotEmpty ? _searchQuery : null,
+                                      brandId: _selectedBrandId,
+                                      categoryId: _selectedCategoryId,
+                                    );
+                                  },
+                                  loadAllProducts: () async {
+                                    final storeId = Provider.of<UserProvider>(context, listen: false).currentStoreId;
+                                    return await _productRepo.getProducts(
+                                      page: 1,
+                                      limit: 5000,
+                                      storeId: storeId,
+                                    );
+                                  },
+                                  onUpdate: (products, newPrice) async {
+                                    for (final product in products) {
+                                      await _productRepo.update(product.id, {'price': newPrice});
+                                    }
+                                    _loadProducts();
+                                    setState(() => _selectedProductIds.clear());
+                                  },
+                                );
+                              },
+                              icon: const Icon(LucideIcons.tag, size: 16),
+                              label: Text(_selectedProductIds.isEmpty 
+                                  ? 'Toplu Fiyat Güncelle' 
+                                  : 'Toplu Fiyat (${_selectedProductIds.length})'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: theme.primaryColor,
+                                foregroundColor: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton(
+                              onPressed: () => setState(() => _selectedProductIds.clear()),
+                              icon: const Icon(LucideIcons.x, size: 18),
+                              tooltip: 'Seçimi Temizle',
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
                       Expanded(
-                        child: StockTableView(
+                        child: InventoryTableView(
                           products: _products,
                           categoryMap: {for (var c in _categories) c.id: c.name},
+                          brandMap: {for (var b in _brands) b.id: b.name},
                           onEdit: (product) => _openProductDetail(product),
                           onUpdateStock: (product, qty) => _updateStock(product.id, qty),
                           onUpdateVariantStock: (variant, qty) => _updateVariantStock(variant.productId, variant.id, qty),
+                          isLoading: _isLoading,
+                          selectedIds: _selectedProductIds,
+                          onSelectionChanged: (productId, isSelected) {
+                            setState(() {
+                              if (isSelected) {
+                                _selectedProductIds.add(productId);
+                              } else {
+                                _selectedProductIds.remove(productId);
+                              }
+                            });
+                          },
                         ),
                       ),
                       
@@ -595,21 +750,52 @@ class _StockScreenState extends State<StockScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: theme.cardColor,
                           border: Border(top: BorderSide(color: theme.dividerColor)),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Toplam: $_totalCount ürün',
-                              style: TextStyle(color: theme.hintColor, fontSize: 13),
+                            // Page Size Selector
+                            Row(
+                              children: [
+                                Text('Göster: ', style: theme.textTheme.bodySmall),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                                  decoration: BoxDecoration(
+                                    border: Border.all(color: theme.dividerColor),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: DropdownButtonHideUnderline(
+                                    child: DropdownButton<int>(
+                                      value: _pageSize,
+                                      isDense: true,
+                                      items: [25, 50, 100].map((size) => DropdownMenuItem(
+                                        value: size,
+                                        child: Text('$size', style: theme.textTheme.bodySmall),
+                                      )).toList(),
+                                      onChanged: (value) {
+                                        setState(() {
+                                          _pageSize = value!;
+                                          _currentPage = 1;
+                                        });
+                                        _loadProducts();
+                                      },
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Text(
+                                  'Toplam: $_totalCount ürün',
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ],
                             ),
                             Row(
                               children: [
                                 Text(
-                                  'Sayfa $_currentPage',
-                                  style: const TextStyle(fontWeight: FontWeight.bold),
+                                  'Sayfa $_currentPage / ${(_totalCount / _pageSize).ceil()}',
+                                  style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold),
                                 ),
                                 const SizedBox(width: 16),
                                 IconButton(
@@ -623,7 +809,7 @@ class _StockScreenState extends State<StockScreen> {
                                 ),
                                 IconButton(
                                   icon: const Icon(LucideIcons.chevronRight),
-                                  onPressed: (_products.length >= _pageSize) // Simple check, better to use totalCount / pageSize
+                                  onPressed: (_products.length >= _pageSize) 
                                       ? () {
                                           setState(() => _currentPage++);
                                           _loadProducts();
@@ -639,8 +825,7 @@ class _StockScreenState extends State<StockScreen> {
                   ),
           ),
         ],
-      ),
-    );
+      );
   }
 
   Future<void> _updateVariantStock(String productId, String variantId, int newStock) async {

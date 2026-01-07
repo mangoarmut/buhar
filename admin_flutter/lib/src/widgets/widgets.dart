@@ -8,3 +8,7 @@ export 'product_variation_generator.dart';
 export 'admin_list_tile.dart';
 export 'breadcrumb.dart';
 export 'theme_toggle.dart';
+export 'modern_card.dart';
+export 'standard_widgets.dart'; // SectionCard, PageHeader, FormSection, etc.
+export 'responsive_layout.dart'; // Breakpoints, ResponsiveRow, ResponsiveGrid
+export 'modern_charts.dart'; // ModernLineChart, ModernBarChart, SparklineCard, DonutRow

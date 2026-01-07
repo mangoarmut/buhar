@@ -1,4 +1,5 @@
 import '../widgets/widgets.dart';
+import '../theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/models.dart';
@@ -172,7 +173,7 @@ class _AttributeListScreenState extends State<AttributeListScreen> {
                             decoration: BoxDecoration(
                               color: isSelected ? AppColors.primary.withOpacity(0.05) : Colors.white,
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: isSelected ? AppColors.primary : Colors.grey.shade200),
+                              border: Border.all(color: isSelected ? AppColors.primary : AppColors.lightBorder),
                               boxShadow: [
                                 BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4)),
                               ],
@@ -216,7 +217,7 @@ class _AttributeListScreenState extends State<AttributeListScreen> {
                                         decoration: BoxDecoration(
                                           color: Colors.grey.shade50,
                                           borderRadius: BorderRadius.circular(6),
-                                          border: Border.all(color: Colors.grey.shade200),
+                                          border: Border.all(color: AppColors.lightBorder),
                                         ),
                                         child: Text(v.value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                                       )).toList(),
@@ -360,7 +361,7 @@ class _AttributeSidePanelState extends State<_AttributeSidePanel> {
              padding: const EdgeInsets.all(24),
              decoration: BoxDecoration(
                color: Colors.white,
-               border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
+               border: Border(bottom: BorderSide(color: AppColors.lightBorder)),
              ),
              child: Row(
                children: [
@@ -443,7 +444,7 @@ class _AttributeSidePanelState extends State<_AttributeSidePanel> {
                           return Container(
                             decoration: BoxDecoration(
                               color: Colors.grey.shade50,
-                              border: Border.all(color: Colors.grey.shade200),
+                              border: Border.all(color: AppColors.lightBorder),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: ListTile(
@@ -467,7 +468,7 @@ class _AttributeSidePanelState extends State<_AttributeSidePanel> {
           // Footer
           Container(
              padding: const EdgeInsets.all(24),
-             decoration: BoxDecoration(border: Border(top: BorderSide(color: Colors.grey.shade200))),
+             decoration: BoxDecoration(border: Border(top: BorderSide(color: AppColors.lightBorder))),
              child: Row(
                children: [
                  Expanded(child: OutlinedButton(onPressed: widget.onClose, child: const Text('İptal'))),

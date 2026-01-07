@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../../models/cms.dart';
 import '../../repositories/cms_repository.dart';
@@ -303,7 +304,7 @@ class _SimpleMdEditorState extends State<_SimpleMdEditor> {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: AppColors.lightBorder),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
@@ -167,7 +168,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(LucideIcons.bellOff, size: 64, color: Colors.grey.shade300),
+                        Icon(LucideIcons.bellOff, size: 64, color: AppColors.lightBorder),
                         const SizedBox(height: 16),
                         Text('Bildiriminiz yok', style: TextStyle(color: Colors.grey.shade500)),
                       ],

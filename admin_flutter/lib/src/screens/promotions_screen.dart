@@ -1,4 +1,5 @@
 
+import '../theme/app_colors.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart'; // Already imported but ensuring top
@@ -659,7 +660,7 @@ class _CreatePromotionDrawerState extends State<CreatePromotionDrawer> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: const BorderRadius.only(topLeft: Radius.circular(16)),
-                border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
+                border: Border(bottom: BorderSide(color: AppColors.lightBorder)),
               ),
               child: Row(
                 children: [
@@ -808,7 +809,7 @@ class _CreatePromotionDrawerState extends State<CreatePromotionDrawer> {
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
-                border: Border(top: BorderSide(color: Colors.grey.shade200)),
+                border: Border(top: BorderSide(color: AppColors.lightBorder)),
               ),
               child: Row(
                 children: [
@@ -828,7 +829,7 @@ class _CreatePromotionDrawerState extends State<CreatePromotionDrawer> {
                       onPressed: _isSaving ? null : _save,
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
-                        backgroundColor: Colors.purple.shade600,
+                        backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
                       ),
                       child: Text(_isSaving ? 'Kaydediliyor...' : (widget.promotion == null ? '✨ Oluştur' : '💾 Güncelle')),
@@ -862,7 +863,7 @@ class _CreatePromotionDrawerState extends State<CreatePromotionDrawer> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey.shade300),
+          border: Border.all(color: AppColors.lightBorder),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Row(
@@ -949,16 +950,16 @@ class _CreatePromotionDrawerState extends State<CreatePromotionDrawer> {
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.purple.shade50,
+          color: AppColors.primary.withOpacity(0.05),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.purple.shade200),
+          border: Border.all(color: AppColors.primary.withOpacity(0.2)),
         ),
         child: Row(
           children: [
-            Icon(LucideIcons.truck, color: Colors.purple.shade600),
+            Icon(LucideIcons.truck, color: AppColors.primary),
             const SizedBox(width: 12),
             Expanded(
-              child: Text('Kargo ücreti otomatik sıfırlanır', style: TextStyle(color: Colors.purple.shade700)),
+              child: Text('Kargo ücreti otomatik sıfırlanır', style: TextStyle(color: AppColors.primary)),
             ),
           ],
         ),

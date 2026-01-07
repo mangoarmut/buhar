@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import '../theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:lucide_icons/lucide_icons.dart';
@@ -98,7 +99,7 @@ class _CommonImagePickerState extends State<CommonImagePicker> {
             decoration: BoxDecoration(
               color: Colors.grey.shade100,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey.shade300, style: BorderStyle.solid),
+              border: Border.all(color: AppColors.lightBorder, style: BorderStyle.solid),
               image: _currentUrl != null 
                   ? DecorationImage(
                       image: NetworkImage(_currentUrl!), 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 // import 'package:html_editor_enhanced/html_editor.dart';
 import '../../models/cms.dart';
@@ -287,7 +288,7 @@ class _BlogScreenState extends State<BlogScreen> {
                       child: ListTile(
                         leading: Container(
                           width: 50, height: 50,
-                          decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(8)),
+                          decoration: BoxDecoration(color: AppColors.lightBorder, borderRadius: BorderRadius.circular(8)),
                           child: post.coverImage != null && post.coverImage!.isNotEmpty
                               ?  ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(post.coverImage!, fit: BoxFit.cover, errorBuilder: (_,__,___) => const Icon(LucideIcons.image)))
                               : const Icon(LucideIcons.fileText),
@@ -334,7 +335,7 @@ class _SimpleMdEditorState extends State<_SimpleMdEditor> {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: AppColors.lightBorder),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(

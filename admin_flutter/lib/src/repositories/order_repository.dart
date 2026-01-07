@@ -310,6 +310,125 @@ class OrderRepository {
       ..sort((a, b) => (a['date'] as String).compareTo(b['date'] as String));
   }
 
+  /// Get weekly sales (last 7 days) as simple list for sparkline
+  Future<List<double>> getWeeklySales({String? storeId}) async {
+    final dailySales = await getDailySales(days: 7, storeId: storeId);
+    return dailySales.map((e) => (e['total'] as num).toDouble()).toList();
+  }
+
+  /// Get monthly sales for the last 12 months
+  Future<List<Map<String, dynamic>>> getMonthlySales({String? storeId}) async {
+    final now = DateTime.now();
+    final startDate = DateTime(now.year - 1, now.month, 1);
+    
+    var query = _client
+        .from('orders')
+        .select('total, created_at')
+        .gte('created_at', startDate.toIso8601String());
+
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
+    }
+
+    final response = await query
+        .neq('status', 'cancelled')
+        .neq('status', 'refunded')
+        .order('created_at');
+
+    // Group by month
+    final Map<String, double> monthlyTotals = {};
+    
+    // Initialize last 12 months with 0
+    for (int i = 0; i < 12; i++) {
+      final date = DateTime(now.year, now.month - i, 1);
+      final monthKey = "${date.year}-${date.month.toString().padLeft(2, '0')}";
+      monthlyTotals[monthKey] = 0.0;
+    }
+
+    for (final row in response as List) {
+      final createdAt = DateTime.parse(row['created_at']);
+      final monthKey = "${createdAt.year}-${createdAt.month.toString().padLeft(2, '0')}";
+      final total = (row['total'] as num).toDouble();
+      
+      if (monthlyTotals.containsKey(monthKey)) {
+        monthlyTotals[monthKey] = (monthlyTotals[monthKey] ?? 0) + total;
+      }
+    }
+
+    // Convert to list for chart (oldest first)
+    final entries = monthlyTotals.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    
+    return entries.map((e) => {
+      'month': e.key,
+      'total': e.value,
+    }).toList();
+  }
+
+  /// Get monthly sales as simple list for chart
+  Future<List<double>> getMonthlyRevenue({String? storeId}) async {
+    final monthlySales = await getMonthlySales(storeId: storeId);
+    return monthlySales.map((e) => (e['total'] as num).toDouble()).toList();
+  }
+
+  /// Get revenue for a specific period
+  Future<double> getRevenueByPeriod({
+    required DateTime startDate,
+    required DateTime endDate,
+    String? storeId,
+  }) async {
+    var query = _client
+        .from('orders')
+        .select('total')
+        .gte('created_at', startDate.toIso8601String())
+        .lte('created_at', endDate.toIso8601String());
+    
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
+    }
+
+    final response = await query
+        .neq('status', 'cancelled')
+        .neq('status', 'refunded');
+
+    double total = 0;
+    for (final row in response as List) {
+      total += (row['total'] as num).toDouble();
+    }
+    return total;
+  }
+
+  /// Get this month's revenue
+  Future<double> getThisMonthRevenue({String? storeId}) async {
+    final now = DateTime.now();
+    final startOfMonth = DateTime(now.year, now.month, 1);
+    return getRevenueByPeriod(startDate: startOfMonth, endDate: now, storeId: storeId);
+  }
+
+  /// Get order count by period
+  Future<int> getOrderCountByPeriod({
+    required DateTime startDate,
+    required DateTime endDate,
+    String? storeId,
+  }) async {
+    var query = _client
+        .from('orders')
+        .select('id')
+        .gte('created_at', startDate.toIso8601String())
+        .lte('created_at', endDate.toIso8601String());
+    
+    if (storeId != null) {
+      query = query.eq('store_id', storeId);
+    }
+
+    final response = await query
+        .neq('status', 'cancelled')
+        .neq('status', 'refunded');
+
+    return (response as List).length;
+  }
+
+
   /// Get top selling products (calculated from last 100 orders)
   Future<List<Map<String, dynamic>>> getTopSellingProducts({int limit = 5, String? storeId}) async {
     // Fetch last 100 orders with items

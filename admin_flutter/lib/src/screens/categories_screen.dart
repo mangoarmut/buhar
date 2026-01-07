@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -211,8 +212,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 prefixIcon: Icon(LucideIcons.search, size: 20, color: Colors.grey.shade400),
                 filled: true,
                 fillColor: Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade200)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade200)),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppColors.lightBorder)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppColors.lightBorder)),
                 focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.primary, width: 2)),
                 contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
               ),
@@ -239,7 +240,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                       decoration: BoxDecoration(
                         color: isSelected ? AppColors.primary.withOpacity(0.05) : Colors.white,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: isSelected ? AppColors.primary : Colors.grey.shade200),
+                        border: Border.all(color: isSelected ? AppColors.primary : AppColors.lightBorder),
                         boxShadow: [
                            BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4)),
                         ],
@@ -262,13 +263,13 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                             const SizedBox(width: 8),
                             Container(
                               width: 48, height: 48,
-                              decoration: BoxDecoration(color: Colors.grey.shade50, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.grey.shade200)),
+                              decoration: BoxDecoration(color: Colors.grey.shade50, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.lightBorder)),
                               child: cat.imageUrl != null 
                                 ? ClipRRect(
                                     borderRadius: BorderRadius.circular(10),
                                     child: Image.network(cat.imageUrl!, fit: BoxFit.cover, errorBuilder: (_,__,___) => Icon(LucideIcons.image, size: 20, color: Colors.grey.shade400))
                                   )
-                                : Icon(LucideIcons.layers, size: 24, color: Colors.grey.shade300),
+                                : Icon(LucideIcons.layers, size: 24, color: AppColors.lightBorder),
                             ),
                           ],
                         ),

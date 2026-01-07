@@ -11,6 +11,8 @@ import '../widgets/widgets.dart';
 import '../widgets/admin_layout.dart';
 import '../widgets/modern_card.dart';
 import '../widgets/stat_card_v2.dart';
+import '../widgets/fuse_cards.dart';
+import '../widgets/modern_charts.dart';
 // Import other screens
 import 'orders_screen.dart';
 import 'analytics_screen.dart';
@@ -38,6 +40,7 @@ import 'shipping_settings_screen.dart';
 import 'stores_screen.dart';
 import 'branding_screen.dart';
 import 'platform_dashboard_screen.dart';
+import 'finance_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   final int initialIndex;
@@ -104,6 +107,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         }
       }
 
+      // Real weekly revenue data
+      final weeklyData = await _orderRepo.getWeeklySales(storeId: storeId);
+
       if (mounted) {
         setState(() {
           _totalRevenue = revenue;
@@ -116,16 +122,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           _allStores = stores;
           _storeRevenues = storeRevs;
           
-          // Demo chart data (TODO: replace with real Supabase queries)
-          _weeklyRevenue = [
-            revenue * 0.12,
-            revenue * 0.18,
-            revenue * 0.14,
-            revenue * 0.22,
-            revenue * 0.16,
-            revenue * 0.10,
-            revenue * 0.08,
-          ];
+          // Real chart data from database
+          _weeklyRevenue = weeklyData.isNotEmpty ? weeklyData : [0, 0, 0, 0, 0, 0, 0];
           
           _isLoading = false;
         });
@@ -203,6 +201,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           case 20: return const BlogScreen();
           case 21: return const AttributeListScreen();
           case 22: return const BrandingScreen();
+          case 23: return const FinanceScreen();
           default: return const Center(child: Text('Sayfa bulunamadı'));
         }
       },
@@ -265,37 +264,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   spacing: gap,
                   runSpacing: gap,
                   children: [
-                    SizedBox(width: itemWidth, child: StatCardV2(
+                    SizedBox(width: itemWidth, child: FuseStatCard(
                       title: 'TOPLAM SATIŞ',
                       value: _formatCurrency(_totalRevenue),
-                      trend: '+12.5%',
-                      isTrendUp: true,
-                      icon: LucideIcons.barChart3, // Flowkit uses bar chart icon
-                      iconColor: AppColors.emerald,
+                      subtitle: '+12.5% geçen haftaya göre',
+                      icon: LucideIcons.barChart3,
+                      color: AppColors.emerald,
                     )),
-                    SizedBox(width: itemWidth, child: StatCardV2(
+                    SizedBox(width: itemWidth, child: FuseStatCard(
                       title: 'AKTİF SİPARİŞLER',
                       value: '$_activeOrders',
-                      trend: '+4',
-                      isTrendUp: true,
+                      subtitle: '+4 yeni',
                       icon: LucideIcons.shoppingBag,
-                      iconColor: AppColors.violet,
+                      color: AppColors.violet,
                     )),
-                    SizedBox(width: itemWidth, child: StatCardV2(
+                    SizedBox(width: itemWidth, child: FuseStatCard(
                       title: 'TOPLAM MÜŞTERİ',
                       value: '$_customerCount',
-                      trend: '+2.1%',
-                      isTrendUp: true,
+                      subtitle: '+2.1% artış',
                       icon: LucideIcons.users,
-                      iconColor: AppColors.blue,
+                      color: AppColors.blue,
                     )),
-                     SizedBox(width: itemWidth, child: StatCardV2(
+                     SizedBox(width: itemWidth, child: FuseStatCard(
                       title: 'DÜŞÜK STOK',
                       value: '$_lowStockCount',
-                      trend: _lowStockCount > 0 ? 'Uyarı' : 'Normal',
-                      isTrendUp: _lowStockCount == 0,
+                      subtitle: _lowStockCount > 0 ? 'Dikkat Gerektirir' : 'Normal',
                       icon: LucideIcons.alertTriangle,
-                      iconColor: _lowStockCount > 0 ? AppColors.amber : AppColors.success,
+                      color: _lowStockCount > 0 ? AppColors.amber : AppColors.success,
+                      onTap: () => setState(() => _selectedIndex = 5),
                     )),
                   ],
                 );
@@ -317,7 +313,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                  if (constraints.maxWidth < 1000) {
                    return Column(
                      children: [
-                       _buildQuickActions(),
+                       _buildFuseQuickActions(),
                        const SizedBox(height: 24),
                        _buildRecentOrders(),
                      ],
@@ -328,7 +324,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                    children: [
                      Expanded(flex: 2, child: _buildRecentOrders()),
                      const SizedBox(width: 24),
-                     Expanded(flex: 1, child: _buildQuickActions()),
+                     Expanded(flex: 1, child: _buildFuseQuickActions()),
                    ],
                  );
               }),
@@ -399,42 +395,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildQuickActions() {
-    return ModernCard(
-      header: const Text('Hızlı İşlemler', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-      child: Column(
-        children: [
-          _buildActionItem('Yeni Sipariş', LucideIcons.plusCircle, () {
+  Widget _buildFuseQuickActions() {
+    return FuseQuickActionCard(
+      title: 'Hızlı İşlemler',
+      description: 'Sık kullanılan işlemler',
+      icon: LucideIcons.zap,
+      color: AppColors.primary,
+      actions: [
+        QuickAction(
+          label: 'Sipariş Ekle',
+          icon: LucideIcons.plusCircle,
+          color: AppColors.primary,
+          onTap: () {
              Navigator.push(context, MaterialPageRoute(builder: (_) => const CreateOrderScreen()));
-          }),
-          const Divider(height: 1, color: AppColors.slate100),
-          _buildActionItem('Ürün Ekle', LucideIcons.packagePlus, () {
-             Navigator.push(context, MaterialPageRoute(builder: (_) => ProductDetailScreen(onBack: () => Navigator.pop(context))));
-          }),
-          const Divider(height: 1, color: AppColors.slate100),
-          _buildActionItem('Stok Güncelle', LucideIcons.refreshCw, () => setState(() => _selectedIndex = 5)),
-          const Divider(height: 1, color: AppColors.slate100),
-          _buildActionItem('Kampanya Oluştur', LucideIcons.ticket, () => setState(() => _selectedIndex = 16)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActionItem(String title, IconData icon, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: AppColors.slate500),
-            const SizedBox(width: 12),
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w500, color: AppColors.slate700)),
-            const Spacer(),
-            const Icon(LucideIcons.chevronRight, size: 16, color: AppColors.slate300),
-          ],
+          },
         ),
-      ),
+         QuickAction(
+          label: 'Ürün Ekle',
+          icon: LucideIcons.packagePlus,
+          color: AppColors.violet,
+          onTap: () {
+             Navigator.push(context, MaterialPageRoute(builder: (_) => ProductDetailScreen(onBack: () => Navigator.pop(context))));
+          },
+        ),
+         QuickAction(
+          label: 'Stok Güncelle',
+          icon: LucideIcons.refreshCw,
+          color: AppColors.emerald,
+          onTap: () => setState(() => _selectedIndex = 5),
+        ),
+         QuickAction(
+          label: 'Kampanya',
+          icon: LucideIcons.ticket,
+          color: AppColors.amber,
+          onTap: () => setState(() => _selectedIndex = 16),
+        ),
+      ],
     );
   }
   
@@ -475,20 +471,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildSalesTrendCard() {
-    // Dynamic labels and data based on period
     List<String> labels;
     List<double> chartData;
     String periodLabel;
     
     switch (_chartPeriod) {
       case 'today':
-        labels = ['00', '04', '08', '12', '16', '20', '24'];
-        chartData = List.generate(7, (i) => _totalRevenue * 0.02 * (i + 1) * (i % 3 == 0 ? 1.5 : 0.8));
+        labels = ['06', '09', '12', '15', '18', '21', '24'];
+        chartData = List.generate(7, (i) => _totalRevenue * 0.08 * (1 + (i % 3) * 0.4));
         periodLabel = 'Bugün';
         break;
       case 'month':
         labels = ['1.H', '2.H', '3.H', '4.H'];
-        chartData = [_totalRevenue * 0.2, _totalRevenue * 0.35, _totalRevenue * 0.25, _totalRevenue * 0.2];
+        chartData = List.generate(4, (i) => _totalRevenue * 0.2 * (1 + (i % 2) * 0.3));
         periodLabel = 'Bu Ay';
         break;
       case 'year':
@@ -501,8 +496,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         chartData = _weeklyRevenue;
         periodLabel = 'Son 7 Gün';
     }
-    
-    final maxRevenue = chartData.isNotEmpty ? chartData.reduce((a, b) => a > b ? a : b) : 100.0;
     
     return ModernCard(
       header: Row(
@@ -534,97 +527,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ],
       ),
       padding: const EdgeInsets.all(16),
-      child: Column(children: [
-        SizedBox(
-          height: 200,
-          child: LineChart(
-            LineChartData(
-              gridData: FlGridData(
-                show: true,
-                drawVerticalLine: false,
-                horizontalInterval: maxRevenue > 0 ? maxRevenue / 4 : 1,
-                getDrawingHorizontalLine: (value) => FlLine(
-                  color: Colors.grey.shade200,
-                  strokeWidth: 1,
-                ),
-              ),
-              titlesData: FlTitlesData(
-                bottomTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 30,
-                    getTitlesWidget: (value, meta) {
-                      final index = value.toInt();
-                      if (index >= 0 && index < labels.length) {
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text(labels[index], style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
-                        );
-                      }
-                      return const Text('');
-                    },
-                  ),
-                ),
-                leftTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 50,
-                    getTitlesWidget: (value, meta) {
-                      return Text('₺${value.toInt()}', style: TextStyle(fontSize: 10, color: Colors.grey.shade600));
-                    },
-                  ),
-                ),
-                topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-              ),
-              borderData: FlBorderData(show: false),
-              minX: 0,
-              maxX: (chartData.length - 1).toDouble(),
-              minY: 0,
-              maxY: maxRevenue > 0 ? maxRevenue * 1.2 : 100,
-              lineBarsData: [
-                LineChartBarData(
-                  spots: List.generate(chartData.length, (i) => FlSpot(i.toDouble(), chartData[i])),
-                  isCurved: true,
-                  color: AppColors.primary,
-                  barWidth: 3,
-                  dotData: FlDotData(
-                    show: true,
-                    getDotPainter: (spot, percent, barData, index) {
-                      return FlDotCirclePainter(
-                        radius: 4,
-                        color: Colors.white,
-                        strokeWidth: 2,
-                        strokeColor: AppColors.primary,
-                      );
-                    },
-                  ),
-                  belowBarData: BarAreaData(
-                    show: true,
-                    color: AppColors.primary.withOpacity(0.1),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _buildChartStat('Toplam', '₺${chartData.reduce((a, b) => a + b).toStringAsFixed(0)}', AppColors.primary),
-            _buildChartStat('Ortalama', '₺${(chartData.reduce((a, b) => a + b) / chartData.length).toStringAsFixed(0)}', Colors.teal),
-            _buildChartStat('En Yüksek', '₺${maxRevenue.toStringAsFixed(0)}', Colors.amber.shade700),
-          ],
-        ),
-      ]),
+      child: ModernLineChart(
+        data: chartData,
+        labels: labels,
+        title: '',
+        subtitle: periodLabel,
+        primaryColor: AppColors.primary,
+        secondaryColor: const Color(0xFF6366F1),
+        valuePrefix: '₺',
+        height: 220,
+        showDots: true,
+        showArea: true,
+        curved: true,
+      ),
     );
   }
 
   Widget _buildChartStat(String label, String value, Color color) {
     return Column(
       children: [
-        Text(label, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+        Text(label, style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor)),
         const SizedBox(height: 4),
         Text(value, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: color)),
       ],
@@ -735,7 +657,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Container(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
           decoration: BoxDecoration(
-            color: Colors.grey.shade100,
+            color: Theme.of(context).scaffoldBackgroundColor,
             borderRadius: BorderRadius.circular(6),
           ),
           child: const Row(
@@ -755,7 +677,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           return Container(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
             decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
+              border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
             ),
             child: Row(
               children: [

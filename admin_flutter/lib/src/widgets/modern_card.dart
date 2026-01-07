@@ -28,14 +28,14 @@ class ModernCard extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: Colors.white, // Pure white instead of theme.cardColor (purple)
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.dividerColor, width: 0.5),
+        color: theme.cardColor, // Use theme card color (white in light mode)
+        borderRadius: BorderRadius.circular(16), // Match Marka & PWA radius
+        border: Border.all(color: AppColors.lightBorder, width: 1), // Consistent 1px border
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            color: Colors.black.withOpacity(0.04), // Slightly more visible
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),

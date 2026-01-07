@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import '../theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -51,10 +52,10 @@ class _BrandingScreenState extends State<BrandingScreen> {
   Future<void> _loadBranding() async {
     try {
       final userProvider = Provider.of<UserProvider>(context, listen: false);
-      _storeId = userProvider.assignedStoreId;
+      _storeId = userProvider.currentStoreId; // Changed to currentStoreId
       
       if (_storeId == null) {
-        setState(() => _isLoading = false);
+        if (mounted) setState(() => _isLoading = false);
         return;
       }
 
@@ -232,7 +233,7 @@ class _BrandingScreenState extends State<BrandingScreen> {
     }
 
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
@@ -244,17 +245,17 @@ class _BrandingScreenState extends State<BrandingScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: [Colors.purple.shade400, Colors.purple.shade600]),
+                    color: Theme.of(context).primaryColor,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(LucideIcons.palette, color: Colors.white, size: 24),
                 ),
                 const SizedBox(width: 16),
-                const Column(
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Marka & PWA Ayarları', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                    Text('Logo, ikonlar ve uygulama görünümü', style: TextStyle(color: Colors.grey)),
+                    Text('Marka & PWA Ayarları', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
+                    Text('Logo, ikonlar ve uygulama görünümü', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).hintColor)),
                   ],
                 ),
                 const Spacer(),
@@ -263,7 +264,7 @@ class _BrandingScreenState extends State<BrandingScreen> {
                   icon: const Icon(LucideIcons.save),
                   label: const Text('Kaydet'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.purple,
+                    backgroundColor: Theme.of(context).primaryColor,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                   ),
@@ -288,7 +289,7 @@ class _BrandingScreenState extends State<BrandingScreen> {
                         decoration: BoxDecoration(
                           color: Colors.grey.shade100,
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Colors.grey.shade300),
+                          border: Border.all(color: AppColors.lightBorder),
                         ),
                         child: _branding['logo_url'] != null
                             ? ClipRRect(
@@ -406,7 +407,7 @@ class _BrandingScreenState extends State<BrandingScreen> {
                         decoration: BoxDecoration(
                           color: _parseColor(_bgColorController.text),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Colors.grey.shade300),
+                          border: Border.all(color: AppColors.lightBorder),
                         ),
                         child: Column(
                           children: [
@@ -416,7 +417,7 @@ class _BrandingScreenState extends State<BrandingScreen> {
                               width: 64,
                               height: 64,
                               decoration: BoxDecoration(
-                                color: Colors.grey.shade200,
+                                color: AppColors.lightBorder,
                                 borderRadius: BorderRadius.circular(16),
                               ),
                               child: _branding['logo_url'] != null
@@ -465,10 +466,11 @@ class _BrandingScreenState extends State<BrandingScreen> {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.lightBorder, width: 1), // Consistent 1px border
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4)),
+          BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 12, offset: const Offset(0, 4)),
         ],
       ),
       child: Column(
@@ -476,7 +478,7 @@ class _BrandingScreenState extends State<BrandingScreen> {
         children: [
           Row(
             children: [
-              Icon(icon, color: Colors.purple.shade600),
+              Icon(icon, color: Theme.of(context).primaryColor),
               const SizedBox(width: 8),
               Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             ],
@@ -497,7 +499,7 @@ class _BrandingScreenState extends State<BrandingScreen> {
           decoration: BoxDecoration(
             color: Colors.grey.shade100,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.grey.shade300),
+            border: Border.all(color: AppColors.lightBorder),
           ),
           child: url != null
               ? ClipRRect(
@@ -533,7 +535,7 @@ class _BrandingScreenState extends State<BrandingScreen> {
           decoration: BoxDecoration(
             color: _parseColor(controller.text),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.grey.shade300),
+            border: Border.all(color: AppColors.lightBorder),
           ),
         ),
         const SizedBox(width: 12),

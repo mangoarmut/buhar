@@ -19,9 +19,9 @@ class AppColors {
   static const lightTextSecondary = Color(0xFF737373); // Medium gray
   static const lightTextTertiary = Color(0xFFA3A3A3);  // Light gray
   
-  // Borders
-  static const lightBorder = Color(0xFFE5E5E5);    // Subtle border
-  static const lightBorderHover = Color(0xFFD4D4D4); // Hover state
+  // Borders (Ultra-light like Marka & PWA reference)
+  static const lightBorder = Color(0xFFF1F5F9);    // Slate-100, barely visible
+  static const lightBorderHover = Color(0xFFE2E8F0); // Slate-200, hover state
   
   // ============ DARK MODE (Antigravity) ============
   // Backgrounds

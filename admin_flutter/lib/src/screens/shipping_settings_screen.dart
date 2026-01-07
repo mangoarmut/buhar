@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/shipping_company.dart';
 import '../repositories/shipping_repository.dart';
@@ -199,7 +200,7 @@ class _ShippingSettingsScreenState extends State<ShippingSettingsScreen> {
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
               color: Colors.white,
-              border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
+              border: Border(bottom: BorderSide(color: AppColors.lightBorder)),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -241,7 +242,7 @@ class _ShippingSettingsScreenState extends State<ShippingSettingsScreen> {
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.grey.shade200),
+                          border: Border.all(color: AppColors.lightBorder),
                           boxShadow: [
                             BoxShadow(
                               color: Colors.black.withOpacity(0.02),

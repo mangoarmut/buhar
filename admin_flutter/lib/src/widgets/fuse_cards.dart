@@ -30,11 +30,11 @@ class FuseStatCard extends StatelessWidget {
       elevation: 0,
       color: Theme.of(context).cardTheme.color,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: Theme.of(context).dividerColor),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -47,9 +47,8 @@ class FuseStatCard extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: TextStyle(
-                      color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7),
-                      fontSize: 14,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: Theme.of(context).textTheme.bodySmall?.color,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -68,20 +67,18 @@ class FuseStatCard extends StatelessWidget {
               // Large Value
               Text(
                 value,
-                style: TextStyle(
+                style: Theme.of(context).textTheme.displayMedium?.copyWith(
                   color: color,
-                  fontSize: 28, // Fix overflow
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: -1.0,
-                  height: 1,
+                  height: 1.1,
                 ),
               ),
               
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               
               // Subtitle
               if (subtitle != null)
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Container(
                       width: 6,
@@ -94,9 +91,9 @@ class FuseStatCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     Text(
                       subtitle!,
-                      style: TextStyle(
-                        color: Theme.of(context).textTheme.bodySmall?.color,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontSize: 12,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
@@ -132,7 +129,7 @@ class FuseQuickActionCard extends StatelessWidget {
       elevation: 0,
       color: Theme.of(context).cardTheme.color,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: Theme.of(context).dividerColor),
       ),
       child: Padding(

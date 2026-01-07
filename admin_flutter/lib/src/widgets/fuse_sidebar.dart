@@ -39,18 +39,19 @@ class FuseSidebar extends StatelessWidget {
       width: 280,
       decoration: BoxDecoration(
         color: sidebarColor,
-        border: Border(right: BorderSide(color: borderColor)),
+        border: Border(right: BorderSide(color: borderColor.withOpacity(0.5), width: 0.5)),
       ),
       child: Column(
         children: [
-          // Süper Mağaza Branding Header
+          // Süper Mağaza Branding Header (64px to match top navbar)
           Container(
-            padding: const EdgeInsets.all(20),
+            height: 64,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Colors.blue.shade600, Colors.blue.shade800],
+                colors: [theme.primaryColor, theme.primaryColorDark],
               ),
             ),
             child: Row(
@@ -64,140 +65,36 @@ class FuseSidebar extends StatelessWidget {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: Image.network(
-                      'https://admin-59b98.web.app/icons/super_store_logo.png',
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const Icon(LucideIcons.shoppingCart, color: Colors.blue),
-                    ),
+                    child: userProvider.storeLogoUrl != null 
+                        ? Image.network(
+                            userProvider.storeLogoUrl!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Icon(LucideIcons.shoppingBag, color: theme.primaryColor),
+                          )
+                        : Icon(LucideIcons.shoppingBag, color: theme.primaryColor),
                   ),
                 ),
                 const SizedBox(width: 12),
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Süper Mağaza',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      'Admin Paneli',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          // Profile Section V2 (Cleaner)
-          Container(
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              children: [
-                // Avatar - Google Photo or Initials (Clickable)
-                PopupMenuButton<String>(
-                  tooltip: 'Profil Ayarları',
-                  offset: const Offset(0, 50),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  onSelected: (value) async {
-                    if (value == 'upload') {
-                      await _uploadProfilePhoto(context, userProvider);
-                    } else if (value == 'settings') {
-                      // Navigate to profile settings
-                      Navigator.of(context).pushNamed('/profile-settings');
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                      value: 'upload',
-                      child: Row(
-                        children: [
-                          Icon(LucideIcons.camera, size: 18, color: Colors.grey.shade600),
-                          const SizedBox(width: 12),
-                          const Text('Fotoğraf Yükle'),
-                        ],
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'remove',
-                      child: Row(
-                        children: [
-                          Icon(LucideIcons.trash2, size: 18, color: Colors.red.shade400),
-                          const SizedBox(width: 12),
-                          Text('Fotoğrafı Kaldır', style: TextStyle(color: Colors.red.shade400)),
-                        ],
-                      ),
-                    ),
-                  ],
-                  child: Stack(
-                    children: [
-                      Container(
-                        width: 48, 
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: AppColors.slate100,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: AppColors.slate200, width: 2),
-                        ),
-                        child: avatarUrl != null && avatarUrl.isNotEmpty
-                            ? ClipRRect(
-                                borderRadius: BorderRadius.circular(24),
-                                child: Image.network(
-                                  avatarUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => _buildInitials(name),
-                                ),
-                              )
-                            : _buildInitials(name),
-                      ),
-                      // Edit Badge
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: Container(
-                          width: 18,
-                          height: 18,
-                          decoration: BoxDecoration(
-                            color: Colors.blue,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 2),
-                          ),
-                          child: const Icon(LucideIcons.pencil, size: 10, color: Colors.white),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
+                Expanded( // Added Expanded to prevent overflow
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        name,
-                        style: TextStyle(
-                          color: textColor,
+                        userProvider.currentStoreName ?? 'Mağaza Seçilmedi',
+                        style: const TextStyle(
+                          color: Colors.white,
                           fontSize: 16,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.bold,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 2),
                       Text(
-                        email,
-                        style: TextStyle(
-                          color: subTextColor,
-                          fontSize: 13,
+                        userProvider.isSuperAdmin ? 'Platform Admin' : 'Yönetim Paneli',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 11,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
@@ -205,8 +102,7 @@ class FuseSidebar extends StatelessWidget {
               ],
             ),
           ),
-
-          const Divider(height: 1, color: AppColors.slate200),
+          // User profile section removed - moved to header
 
           // Menu Groups
           Expanded(
@@ -246,6 +142,7 @@ class FuseSidebar extends StatelessWidget {
                   _buildMenuGroup(context, userProvider.isSuperAdmin ? 'DASHBOARD' : 'YÖNETİM', [
                     if (!userProvider.isSuperAdmin) _MenuItem(0, 'Genel Bakış', LucideIcons.layoutDashboard),
                     _MenuItem(1, 'Analitik', LucideIcons.barChart3),
+                    _MenuItem(23, 'Finans', LucideIcons.wallet),
                   ]),
 
                   const SizedBox(height: 24),
@@ -259,7 +156,7 @@ class FuseSidebar extends StatelessWidget {
                     _MenuItem(4, 'Müşteriler', LucideIcons.users),
                     _MenuItem(5, 'Stok Yönetimi', LucideIcons.warehouse),
                      _MenuItem(21, 'Özellikler', LucideIcons.list),
-                    if (userProvider.isSuperAdmin || userProvider.isStoreAdmin) 
+                    if (userProvider.isSuperAdmin || userProvider.isStoreOwner || userProvider.isStoreAdmin) 
                       _MenuItem(18, 'Stok Talepleri', LucideIcons.clipboardList),
                     _MenuItem(15, 'Değerlendirmeler', LucideIcons.star),
                     _MenuItem(13, 'Kuponlar', LucideIcons.ticket),
@@ -309,14 +206,14 @@ class FuseSidebar extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           child: Text(
             title,
-            style: const TextStyle(
-              color: AppColors.slate400,
+            style: TextStyle(
               fontSize: 10,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1.0,
+              color: AppColors.slate400.withOpacity(0.8),
+              fontWeight: FontWeight.w600,
+              letterSpacing: 1.5,
             ),
           ),
         ),
@@ -326,76 +223,80 @@ class FuseSidebar extends StatelessWidget {
   }
 
   Widget _buildMenuItem(BuildContext context, _MenuItem item) {
-    final isSelected = selectedIndex == item.index;
-    
-    // Get badge count based on index
-    int badgeCount = 0;
-    try {
-      final badges = Provider.of<BadgeProvider>(context);
-      if (item.index == 2) badgeCount = badges.pendingOrders;
-      if (item.index == 15) badgeCount = badges.pendingReviews;
-      if (item.index == 9) badgeCount = badges.unreadMessages;
-    } catch (_) {}
+  final isSelected = selectedIndex == item.index;
+  
+  // Get badge count based on index
+  int badgeCount = 0;
+  try {
+    final badges = Provider.of<BadgeProvider>(context);
+    if (item.index == 2) badgeCount = badges.pendingOrders; // Orders
+    if (item.index == 15) badgeCount = badges.pendingReviews; // Reviews
+    if (item.index == 9) badgeCount = badges.unreadMessages; // Messages
+  } catch (_) {}
 
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    
-    // Derived colors logic
-    final selectedTextColor = theme.textTheme.bodyLarge?.color; 
-    final unselectedTextColor = theme.textTheme.bodyMedium?.color ?? AppColors.slate500;
-    
-    final textColor = isSelected ? selectedTextColor : unselectedTextColor;
-    final bgColor = isSelected ? (isDark ? AppColors.slate800 : AppColors.slate100) : Colors.transparent;
-    final iconColor = isSelected ? theme.primaryColor : unselectedTextColor;
+  final theme = Theme.of(context);
+  
+  // Premium sidebar colors
+  final selectedTextColor = theme.primaryColor; 
+  final unselectedTextColor = AppColors.slate500;
+  final textColor = isSelected ? selectedTextColor : unselectedTextColor;
+  final iconColor = isSelected ? theme.primaryColor : AppColors.slate400;
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      child: Material(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(8), 
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: () => onItemSelected(item.index),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), // More spacious
-            child: Row(
-              children: [
-                Icon(item.icon, size: 20, color: iconColor), // Bigger icon
-                const SizedBox(width: 14),
-                Expanded(
+  return Container(
+    margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    child: Material(
+      color: Colors.transparent, // No background box
+      borderRadius: BorderRadius.circular(6),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        hoverColor: theme.dividerColor.withOpacity(0.3),
+        onTap: () => onItemSelected(item.index),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            // Vertical accent line on left for active item
+            border: isSelected
+                ? Border(left: BorderSide(color: theme.primaryColor, width: 2.5))
+                : null,
+          ),
+          child: Row(
+            children: [
+              Icon(item.icon, size: 18, color: iconColor),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  item.label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: textColor,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                    letterSpacing: -0.1,
+                  ),
+                ),
+              ),
+              if (badgeCount > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: theme.primaryColor,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   child: Text(
-                    item.label,
-                    style: TextStyle(
-                      color: textColor,
-                      fontWeight: FontWeight.w500, // Consistent weight
-                      fontSize: 14, // Clean readable size
-                      letterSpacing: 0.1,
+                    '$badgeCount',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
-                if (badgeCount > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '$badgeCount',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+            ],
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}    
 }
 
 class _MenuItem {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import '../theme/theme_provider.dart';
@@ -263,20 +264,100 @@ class _SettingsScreenState extends State<SettingsScreen> {
                  key: ValueKey(_homepageSections[i]['id'] ?? i), // Ensure key
                  margin: const EdgeInsets.only(bottom: 8),
                  child: ListTile(
-                   leading: Icon(LucideIcons.layout, color: Colors.grey),
+                   leading: const Icon(LucideIcons.layout, color: Colors.grey),
                    title: Text(_homepageSections[i]['title'] ?? 'İsimsiz'),
                    subtitle: Text('Tip: ${_homepageSections[i]['type']} ${_homepageSections[i]['data'] != null ? '(${_homepageSections[i]['data']})' : ''}'),
-                   trailing: IconButton(
-                     icon: const Icon(LucideIcons.trash2, color: Colors.red),
-                     onPressed: () {
-                        setState(() => _homepageSections.removeAt(i));
-                     },
+                   trailing: Row(
+                     mainAxisSize: MainAxisSize.min,
+                     children: [
+                       IconButton(
+                         icon: const Icon(LucideIcons.pencil, size: 18, color: Colors.blue),
+                         onPressed: () => _editHomepageSection(i),
+                       ),
+                       IconButton(
+                         icon: const Icon(LucideIcons.trash2, size: 18, color: Colors.red),
+                         onPressed: () {
+                            setState(() => _homepageSections.removeAt(i));
+                         },
+                       ),
+                     ],
                    ),
                  ),
                )
           ],
         ),
       ],
+    );
+  }
+
+  void _editHomepageSection(int index) {
+    if (index < 0 || index >= _homepageSections.length) return;
+    
+    final section = _homepageSections[index];
+    String type = section['type'] ?? 'featured';
+    final titleController = TextEditingController(text: section['title'] ?? '');
+    String? selectedCategoryId = section['data'];
+    
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setStateDialog) => AlertDialog(
+          title: const Text('Bölümü Düzenle'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+               DropdownButtonFormField<String>(
+                 value: type,
+                 decoration: const InputDecoration(labelText: 'Bölüm Tipi'),
+                 items: const [
+                   DropdownMenuItem(value: 'featured', child: Text('Öne Çıkan Ürünler')),
+                   DropdownMenuItem(value: 'newest', child: Text('Yeni Gelenler')),
+                   DropdownMenuItem(value: 'bestseller', child: Text('En Çok Satanlar')),
+                   DropdownMenuItem(value: 'category', child: Text('Kategori Bazlı')),
+                 ],
+                 onChanged: (val) => setStateDialog(() => type = val!),
+               ),
+               const SizedBox(height: 16),
+               TextField(
+                 controller: titleController,
+                 decoration: const InputDecoration(labelText: 'Bölüm Başlığı'),
+               ),
+               if (type == 'category') ...[
+                 const SizedBox(height: 16),
+                 DropdownButtonFormField<String>(
+                   value: selectedCategoryId,
+                   decoration: const InputDecoration(labelText: 'Kategori Seçin'),
+                   items: _availableCategories.map((c) => DropdownMenuItem(
+                     value: c.slug, 
+                     child: Text(c.name),
+                   )).toList(),
+                   onChanged: (val) => setStateDialog(() => selectedCategoryId = val),
+                 ),
+               ]
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('İptal'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                setState(() {
+                  _homepageSections[index] = {
+                    'id': section['id'], // Keep ID
+                    'type': type,
+                    'title': titleController.text,
+                    'data': type == 'category' ? selectedCategoryId : null,
+                  };
+                });
+                Navigator.pop(ctx);
+              },
+              child: const Text('Kaydet'),
+            ),
+          ],
+        ),
+      ),
     );
   }
   
@@ -769,12 +850,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                    const SizedBox(height: 24),
                    
                    // =================== CHECKOUT AYARLARI (NEW) ===================
-                   _buildHighlightedSection(context, 'Checkout & Ödeme Ayarları', LucideIcons.shoppingCart, Colors.purple, [
+                   _buildHighlightedSection(context, 'Checkout & Ödeme Ayarları', LucideIcons.shoppingCart, Theme.of(context).primaryColor, [
                       SwitchListTile(
                         title: const Text('Misafir Checkout İzin Ver', style: TextStyle(fontWeight: FontWeight.w500)),
                         subtitle: const Text('Giriş yapmadan alışveriş yapılabilsin', style: TextStyle(color: Colors.grey, fontSize: 12)),
                         value: _allowGuestCheckout,
-                        activeColor: Colors.purple,
+                        activeColor: Theme.of(context).primaryColor,
                         onChanged: (val) => setState(() => _allowGuestCheckout = val),
                       ),
                       const Divider(),
@@ -1031,7 +1112,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     decoration: BoxDecoration(
                                       color: _useCustomColor ? _parseColor(_themePrimaryColorController.text) : Colors.grey,
                                       shape: BoxShape.circle,
-                                      border: Border.all(color: Colors.grey.shade300)
+                                      border: Border.all(color: AppColors.lightBorder)
                                     ),
                                   ),
                                   const SizedBox(width: 12),
@@ -1471,7 +1552,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       decoration: BoxDecoration(
         color: Colors.grey.shade50,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: AppColors.lightBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

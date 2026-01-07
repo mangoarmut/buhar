@@ -188,7 +188,7 @@ class _ProductVariationGeneratorState extends State<ProductVariationGenerator> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: AppColors.lightBorder),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -221,7 +221,7 @@ class _ProductVariationGeneratorState extends State<ProductVariationGenerator> {
                decoration: BoxDecoration(
                  color: Colors.grey.shade50,
                  borderRadius: BorderRadius.circular(8),
-                 border: Border.all(color: Colors.grey.shade200),
+                 border: Border.all(color: AppColors.lightBorder),
                ),
                child: Column(
                  crossAxisAlignment: CrossAxisAlignment.start,
@@ -258,7 +258,7 @@ class _ProductVariationGeneratorState extends State<ProductVariationGenerator> {
                          label: Text(val),
                          onDeleted: () => _removeValue(index, val),
                          backgroundColor: Colors.white,
-                         side: BorderSide(color: Colors.grey.shade300),
+                         side: BorderSide(color: AppColors.lightBorder),
                        )),
                        Row(
                          children: [
@@ -392,7 +392,7 @@ class _ProductVariationGeneratorState extends State<ProductVariationGenerator> {
             const SizedBox(height: 12),
             Container(
               decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey.shade300),
+                border: Border.all(color: AppColors.lightBorder),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Column(
@@ -401,7 +401,7 @@ class _ProductVariationGeneratorState extends State<ProductVariationGenerator> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade100,
+                      color: AppColors.lightBorder.withOpacity(0.5),
                       borderRadius: const BorderRadius.only(
                         topLeft: Radius.circular(8),
                         topRight: Radius.circular(8),
@@ -422,7 +422,7 @@ class _ProductVariationGeneratorState extends State<ProductVariationGenerator> {
                     return Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                       decoration: BoxDecoration(
-                        border: Border(top: BorderSide(color: Colors.grey.shade200)),
+                        border: Border(top: BorderSide(color: AppColors.lightBorder)),
                       ),
                       child: Row(
                         children: [

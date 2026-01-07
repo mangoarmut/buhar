@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:image_picker/image_picker.dart';
 import '../repositories/repositories.dart';
@@ -673,7 +674,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     tooltip: 'Otomatik Oluştur',
                     style: IconButton.styleFrom(
                       backgroundColor: Colors.grey.shade100,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: Colors.grey.shade300)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: AppColors.lightBorder)),
                     ),
                   ),
                 )
@@ -801,7 +802,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.grey.shade200),
+                            border: Border.all(color: AppColors.lightBorder),
                           ),
                           child: const Center(
                             child: Text('Galeri boş. "Ekle" ile görsel yükleyin.', style: TextStyle(color: Colors.grey, fontSize: 11)),
@@ -843,7 +844,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                   margin: const EdgeInsets.only(right: 8),
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: Colors.grey.shade300),
+                                    border: Border.all(color: AppColors.lightBorder),
                                   ),
                                   child: Stack(
                                     fit: StackFit.expand,
@@ -1000,7 +1001,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               // Inline Editable Variant Table
               Container(
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.shade300),
+                  border: Border.all(color: AppColors.lightBorder),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Column(
@@ -1033,7 +1034,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
-                          border: Border(top: BorderSide(color: Colors.grey.shade200)),
+                          border: Border(top: BorderSide(color: AppColors.lightBorder)),
                         ),
                         child: Row(
                           children: [
@@ -1046,7 +1047,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                     decoration: BoxDecoration(
                                       color: Color(int.parse('0xFF${colorHex.replaceAll('#', '')}')),
                                       borderRadius: BorderRadius.circular(4),
-                                      border: Border.all(color: Colors.grey.shade300),
+                                      border: Border.all(color: AppColors.lightBorder),
                                     ),
                                   )
                                 : const SizedBox.shrink(),
@@ -1733,15 +1734,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   // Parse hex color string to Color for inline preview
   Color _parseColorHex(String hex) {
-    if (hex.isEmpty) return Colors.grey.shade200;
+    if (hex.isEmpty) return AppColors.lightBorder;
     try {
       final cleanHex = hex.replaceAll('#', '').trim();
       if (cleanHex.length == 6) {
         return Color(int.parse('0xFF$cleanHex'));
       }
-      return Colors.grey.shade200;
+      return AppColors.lightBorder;
     } catch (_) {
-      return Colors.grey.shade200;
+      return AppColors.lightBorder;
     }
   }
 
@@ -1858,7 +1859,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                width: double.infinity,
                constraints: const BoxConstraints(maxHeight: 200),
                decoration: BoxDecoration(
-                 border: Border.all(color: Colors.grey.shade300),
+                 border: Border.all(color: AppColors.lightBorder),
                  borderRadius: BorderRadius.circular(8),
                ),
                child: _categories.isEmpty

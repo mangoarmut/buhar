@@ -1,4 +1,5 @@
 
+import '../theme/app_colors.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
@@ -155,7 +156,7 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
                             child: ListTile(
                               leading: Container(
                                 width: 40, height: 40,
-                                color: Colors.grey.shade200,
+                                color: AppColors.lightBorder,
                                 child: (p.imageUrl != null) 
                                   ? Image.network(p.imageUrl!, fit: BoxFit.cover)
                                   : const Icon(LucideIcons.image),

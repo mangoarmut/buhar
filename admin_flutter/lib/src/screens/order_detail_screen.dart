@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart'; // Added
@@ -326,7 +327,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                  final isCurrent = index == currentIndex;
                  final isLast = index == steps.length - 1;
                  
-                 final color = isCompleted ? AppColors.primary : Colors.grey.shade300;
+                 final color = isCompleted ? AppColors.primary : AppColors.lightBorder;
                  final textColor = isCurrent ? AppColors.primary : (isCompleted ? Colors.black87 : Colors.grey.shade400);
 
                  return Expanded(
@@ -335,7 +336,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                        // Icon & Line
                        Row(
                          children: [
-                           Expanded(child: Container(height: 2, color: index == 0 ? Colors.transparent : (isCompleted ? AppColors.primary : Colors.grey.shade200))),
+                           Expanded(child: Container(height: 2, color: index == 0 ? Colors.transparent : (isCompleted ? AppColors.primary : AppColors.lightBorder))),
                            Container(
                              width: 32, height: 32,
                              decoration: BoxDecoration(
@@ -343,9 +344,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                                border: Border.all(color: color, width: 2),
                                shape: BoxShape.circle,
                              ),
-                             child: Icon(step['icon'] as IconData, size: 14, color: isCompleted ? Colors.white : Colors.grey.shade300),
+                             child: Icon(step['icon'] as IconData, size: 14, color: isCompleted ? Colors.white : AppColors.lightBorder),
                            ),
-                           Expanded(child: Container(height: 2, color: isLast ? Colors.transparent : (index < currentIndex ? AppColors.primary : Colors.grey.shade200))),
+                           Expanded(child: Container(height: 2, color: isLast ? Colors.transparent : (index < currentIndex ? AppColors.primary : AppColors.lightBorder))),
                          ],
                        ),
                        const SizedBox(height: 8),
@@ -858,6 +859,8 @@ Tel: ${_order!.customerPhone}
         const SizedBox(width: 12),
         PopupMenuButton<String>(
           offset: const Offset(0, 48),
+          color: Theme.of(context).cardColor, // Clean white/card background
+          surfaceTintColor: Colors.transparent, // Remove M3 tint
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
@@ -873,14 +876,17 @@ Tel: ${_order!.customerPhone}
             ),
           ),
           onSelected: _updateStatus,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          elevation: 4,
+          shadowColor: Colors.black26,
           itemBuilder: (context) => [
-            const PopupMenuItem(value: 'processing', child: Text('📦 Hazırla')),
-            const PopupMenuItem(value: 'shipped', child: Text('🚚 Kargola')),
-            const PopupMenuItem(value: 'delivered', child: Text('✅ Teslim edildi')),
-            const PopupMenuItem(value: 'completed', child: Text('🎉 Tamamla')),
+            PopupMenuItem(value: 'processing', child: Row(children: [Icon(LucideIcons.package, size: 16, color: Colors.blueGrey), const SizedBox(width: 12), const Text('Hazırla')])),
+            PopupMenuItem(value: 'shipped', child: Row(children: [Icon(LucideIcons.truck, size: 16, color: Colors.blueGrey), const SizedBox(width: 12), const Text('Kargola')])),
+            PopupMenuItem(value: 'delivered', child: Row(children: [Icon(LucideIcons.checkCircle, size: 16, color: Colors.blueGrey), const SizedBox(width: 12), const Text('Teslim Edildi')])),
+            PopupMenuItem(value: 'completed', child: Row(children: [Icon(LucideIcons.checkCheck, size: 16, color: Colors.blueGrey), const SizedBox(width: 12), const Text('Tamamla')])),
             const PopupMenuDivider(),
-            const PopupMenuItem(value: 'cancelled', child: Text('❌ İptal et')),
-            const PopupMenuItem(value: 'refunded', child: Text('💸 İade et')),
+            PopupMenuItem(value: 'cancelled', child: Row(children: [Icon(LucideIcons.xCircle, size: 16, color: Colors.red.shade300), const SizedBox(width: 12), Text('İptal Et', style: TextStyle(color: Colors.red.shade400))])),
+            PopupMenuItem(value: 'refunded', child: Row(children: [Icon(LucideIcons.undo2, size: 16, color: Colors.orange.shade300), const SizedBox(width: 12), Text('İade Et', style: TextStyle(color: Colors.orange.shade400))])),
           ],
         ),
      ];
@@ -939,6 +945,8 @@ Tel: ${_order!.customerPhone}
               ),
               if (_order != null)
                 PopupMenuButton<String>(
+                  color: Theme.of(context).cardColor,
+                  surfaceTintColor: Colors.transparent,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
@@ -957,16 +965,19 @@ Tel: ${_order!.customerPhone}
                     if (val == 'print') _printInvoice();
                     else _updateStatus(val);
                   },
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  elevation: 4,
+                  shadowColor: Colors.black26,
                   itemBuilder: (context) => [
-                    const PopupMenuItem(value: 'print', child: Text('🖨️ Fatura Yazdır')),
+                    PopupMenuItem(value: 'print', child: Row(children: [Icon(LucideIcons.printer, size: 16, color: Colors.blueGrey), const SizedBox(width: 12), const Text('Fatura Yazdır')])),
                     const PopupMenuDivider(),
-                    const PopupMenuItem(value: 'processing', child: Text('📦 Hazırla')),
-                    const PopupMenuItem(value: 'shipped', child: Text('🚚 Kargola')),
-                    const PopupMenuItem(value: 'delivered', child: Text('✅ Teslim edildi')),
-                    const PopupMenuItem(value: 'completed', child: Text('🎉 Tamamla')),
+                    PopupMenuItem(value: 'processing', child: Row(children: [Icon(LucideIcons.package, size: 16, color: Colors.blueGrey), const SizedBox(width: 12), const Text('Hazırla')])),
+                    PopupMenuItem(value: 'shipped', child: Row(children: [Icon(LucideIcons.truck, size: 16, color: Colors.blueGrey), const SizedBox(width: 12), const Text('Kargola')])),
+                    PopupMenuItem(value: 'delivered', child: Row(children: [Icon(LucideIcons.checkCircle, size: 16, color: Colors.blueGrey), const SizedBox(width: 12), const Text('Teslim Edildi')])),
+                    PopupMenuItem(value: 'completed', child: Row(children: [Icon(LucideIcons.checkCheck, size: 16, color: Colors.blueGrey), const SizedBox(width: 12), const Text('Tamamla')])),
                     const PopupMenuDivider(),
-                    const PopupMenuItem(value: 'cancelled', child: Text('❌ İptal et')),
-                    const PopupMenuItem(value: 'refunded', child: Text('💸 İade et')),
+                    PopupMenuItem(value: 'cancelled', child: Row(children: [Icon(LucideIcons.xCircle, size: 16, color: Colors.red), const SizedBox(width: 12), Text('İptal Et', style: TextStyle(color: Colors.red.shade400))])),
+                    PopupMenuItem(value: 'refunded', child: Row(children: [Icon(LucideIcons.undo2, size: 16, color: Colors.orange), const SizedBox(width: 12), Text('İade Et', style: TextStyle(color: Colors.orange.shade400))])),
                   ],
                 ),
             ],

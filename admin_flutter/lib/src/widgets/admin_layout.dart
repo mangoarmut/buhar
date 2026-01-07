@@ -156,13 +156,17 @@ class _AdminLayoutState extends State<AdminLayout> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            border: Border.all(color: AppColors.slate300),
+            color: Theme.of(context).cardColor,
+            border: Border.all(color: AppColors.slate200),
             borderRadius: BorderRadius.circular(8),
           ),
           child: DropdownButton<String>(
             value: userProvider.currentStoreId,
             underline: const SizedBox(),
-            icon: const Icon(LucideIcons.chevronDown, size: 16),
+            isDense: true,
+            dropdownColor: Theme.of(context).cardColor, // Clean white background
+            icon: const Icon(LucideIcons.chevronDown, size: 14, color: AppColors.slate500),
+            borderRadius: BorderRadius.circular(12),
             items: userProvider.accessibleStores.map((store) {
               return DropdownMenuItem(
                 value: store.storeId,
@@ -173,7 +177,7 @@ class _AdminLayoutState extends State<AdminLayout> {
                     const SizedBox(width: 8),
                     Text(
                       store.storeName,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -220,49 +224,137 @@ class _AdminLayoutState extends State<AdminLayout> {
       const SizedBox(width: 8),
       // Theme Toggle
       const ThemeToggle(),
-      const SizedBox(width: 8),
-      // Profile Avatar (Visible on both, but differently styled on V2 if needed)
+      const SizedBox(width: 12),
+      // Enhanced Profile Menu with user info
       PopupMenuButton<String>(
         onSelected: (value) {
           if (value == 'logout') _handleLogout(context);
+          if (value == 'settings') widget.onDestinationSelected(15); // Settings
         },
-        itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-          const PopupMenuItem<String>(
-            value: 'profile',
-            child: Row(
-              children: [
-                Icon(LucideIcons.user, size: 18, color: AppColors.slate500),
-                SizedBox(width: 12),
-                Text('Profilim'),
-              ],
+        offset: const Offset(0, 50),
+        color: Theme.of(context).cardColor,
+        surfaceTintColor: Colors.transparent,
+        elevation: 4,
+        shadowColor: Colors.black26,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        itemBuilder: (BuildContext context) {
+          final user = Provider.of<UserProvider>(context, listen: false);
+          final name = user.fullName ?? user.email?.split('@').first ?? 'Admin';
+          final email = user.email ?? '';
+          final avatarUrl = user.avatarUrl;
+          
+          return <PopupMenuEntry<String>>[
+            // User info header
+            PopupMenuItem<String>(
+              enabled: false,
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppColors.slate100,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: avatarUrl != null && avatarUrl.isNotEmpty
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(20),
+                            child: Image.network(avatarUrl, fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Center(
+                                    child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'A',
+                                        style: const TextStyle(fontWeight: FontWeight.bold)))),
+                          )
+                        : Center(
+                            child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'A',
+                                style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.slate700))),
+                  ),
+                  const SizedBox(width: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                      Text(email, style: TextStyle(color: AppColors.slate500, fontSize: 12)),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-          const PopupMenuItem<String>(
-            value: 'settings',
-            child: Row(
-              children: [
-                Icon(LucideIcons.settings, size: 18, color: AppColors.slate500),
-                SizedBox(width: 12),
-                Text('Ayarlar'),
-              ],
+            const PopupMenuDivider(),
+            const PopupMenuItem<String>(
+              value: 'profile',
+              child: Row(
+                children: [
+                  Icon(LucideIcons.user, size: 18, color: AppColors.slate500),
+                  SizedBox(width: 12),
+                  Text('Profilim'),
+                ],
+              ),
             ),
-          ),
-          const PopupMenuDivider(),
-          const PopupMenuItem<String>(
-            value: 'logout',
-            child: Row(
-              children: [
-                Icon(LucideIcons.logOut, size: 18, color: AppColors.rose),
-                SizedBox(width: 12),
-                Text('Çıkış Yap', style: TextStyle(color: AppColors.rose)),
-              ],
+            const PopupMenuItem<String>(
+              value: 'settings',
+              child: Row(
+                children: [
+                  Icon(LucideIcons.settings, size: 18, color: AppColors.slate500),
+                  SizedBox(width: 12),
+                  Text('Ayarlar'),
+                ],
+              ),
             ),
-          ),
-        ],
-        child: const CircleAvatar(
-          radius: 16,
-          backgroundColor: AppColors.primary,
-          child: Icon(LucideIcons.user, size: 16, color: Colors.white),
+            const PopupMenuDivider(),
+            const PopupMenuItem<String>(
+              value: 'logout',
+              child: Row(
+                children: [
+                  Icon(LucideIcons.logOut, size: 18, color: AppColors.rose),
+                  SizedBox(width: 12),
+                  Text('Çıkış Yap', style: TextStyle(color: AppColors.rose)),
+                ],
+              ),
+            ),
+          ];
+        },
+        child: Builder(
+          builder: (context) {
+            final user = Provider.of<UserProvider>(context);
+            final avatarUrl = user.avatarUrl;
+            final name = user.fullName ?? user.email?.split('@').first ?? 'A';
+            
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.lightBorder),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: avatarUrl != null && avatarUrl.isNotEmpty
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: Image.network(avatarUrl, fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Center(
+                                    child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'A',
+                                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)))),
+                          )
+                        : Center(
+                            child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'A',
+                                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold))),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(name.split(' ').first, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
+                  const SizedBox(width: 4),
+                  const Icon(LucideIcons.chevronDown, size: 14),
+                ],
+              ),
+            );
+          },
         ),
       ),
       const SizedBox(width: 8),

@@ -1,4 +1,5 @@
 
+import '../theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/models.dart';
@@ -196,7 +197,7 @@ class _AttributeDetailScreenState extends State<AttributeDetailScreen> {
                   padding: const EdgeInsets.all(32),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey.shade300),
+                    border: Border.all(color: AppColors.lightBorder),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Text('Henüz değer eklenmemiş.', style: TextStyle(color: Colors.grey)),
@@ -217,7 +218,7 @@ class _AttributeDetailScreenState extends State<AttributeDetailScreen> {
                             decoration: BoxDecoration(
                               color: _parseColor(val.hex!),
                               shape: BoxShape.circle,
-                              border: Border.all(color: Colors.grey.shade300),
+                              border: Border.all(color: AppColors.lightBorder),
                             ),
                           )
                         : const Icon(LucideIcons.circle, size: 12),

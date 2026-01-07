@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -404,7 +405,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 width: 40, 
                 height: 4, 
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300, 
+                  color: AppColors.lightBorder, 
                   borderRadius: BorderRadius.circular(2)
                 )
               ),

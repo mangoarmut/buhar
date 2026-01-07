@@ -1,4 +1,5 @@
 import '../widgets/widgets.dart';
+import '../theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/review.dart';
@@ -209,7 +210,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
                  children: List.generate(5, (i) => Icon(
                    LucideIcons.star,
                    size: 14,
-                   color: i < review.rating ? Colors.amber : Colors.grey.shade300,
+                   color: i < review.rating ? Colors.amber : AppColors.lightBorder,
                  )),
                ),
                if (review.comment != null && review.comment!.isNotEmpty) ...[

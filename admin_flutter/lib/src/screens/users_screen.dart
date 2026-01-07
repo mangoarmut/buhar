@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../repositories/repositories.dart';
@@ -223,7 +224,7 @@ class _UsersScreenState extends State<UsersScreen> {
                     height: 48,
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     decoration: BoxDecoration(
-                      border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
+                      border: Border(bottom: BorderSide(color: AppColors.lightBorder)),
                     ),
                     child: TabBar(
                       isScrollable: true,
@@ -273,11 +274,11 @@ class _UsersScreenState extends State<UsersScreen> {
                                   prefixIcon: const Icon(LucideIcons.search, size: 20),
                                   border: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(12),
-                                    borderSide: BorderSide(color: Colors.grey.shade300),
+                                    borderSide: BorderSide(color: AppColors.lightBorder),
                                   ),
                                   enabledBorder: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(12),
-                                    borderSide: BorderSide(color: Colors.grey.shade300),
+                                    borderSide: BorderSide(color: AppColors.lightBorder),
                                   ),
                                   filled: true,
                                   fillColor: Colors.white,
@@ -319,7 +320,7 @@ class _UsersScreenState extends State<UsersScreen> {
                                      decoration: BoxDecoration(
                                         color: Colors.white,
                                         borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(color: Colors.grey.shade200),
+                                        border: Border.all(color: AppColors.lightBorder),
                                         boxShadow: [
                                           BoxShadow(
                                             color: Colors.black.withOpacity(0.02),
@@ -385,7 +386,7 @@ class _UsersScreenState extends State<UsersScreen> {
       checkmarkColor: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: isSelected ? Colors.transparent : Colors.grey.shade300),
+        side: BorderSide(color: isSelected ? Colors.transparent : AppColors.lightBorder),
       ),
     );
   }
@@ -395,7 +396,7 @@ class _UsersScreenState extends State<UsersScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: AppColors.lightBorder),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.02),

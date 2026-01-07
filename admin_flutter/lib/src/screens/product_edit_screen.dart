@@ -207,7 +207,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(color: Colors.grey.shade200, height: 1),
+          child: Container(color: AppColors.lightBorder, height: 1),
         ),
       ),
       body: Center(
@@ -320,7 +320,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
           Container(
              height: 200,
              decoration: BoxDecoration(
-               border: Border.all(color: Colors.grey.shade300),
+               border: Border.all(color: AppColors.lightBorder),
                borderRadius: BorderRadius.circular(8),
              ),
              child: TextField(
@@ -355,7 +355,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                decoration: BoxDecoration(
                  color: Colors.grey.shade50,
                  borderRadius: BorderRadius.circular(8),
-                 border: Border.all(color: Colors.grey.shade200),
+                 border: Border.all(color: AppColors.lightBorder),
                ),
                child: Stack(
                  children: [
@@ -390,7 +390,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                 decoration: BoxDecoration(
                   color: Colors.grey.shade50,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.grey.shade300, style: BorderStyle.solid), // Dashed border would be nice
+                  border: Border.all(color: AppColors.lightBorder, style: BorderStyle.solid), // Dashed border would be nice
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -515,7 +515,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                      return Container(
                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                        decoration: BoxDecoration(
-                         border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
+                         border: Border(bottom: BorderSide(color: AppColors.lightBorder)),
                        ),
                        child: Row(
                          children: [
@@ -881,7 +881,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                                   decoration: BoxDecoration(
                                     color: Color(int.parse('0xFF${v.colorHex!.replaceAll('#', '')}')),
                                     borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(color: Colors.grey.shade300),
+                                    border: Border.all(color: AppColors.lightBorder),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -913,7 +913,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
               decoration: BoxDecoration(
                 color: Colors.grey.shade50,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.grey.shade200),
+                border: Border.all(color: AppColors.lightBorder),
               ),
               child: const Center(
                 child: Text('Henüz özellik eklenmedi. Yukarıdaki "Ekle" butonuna tıklayın.', 
@@ -1091,11 +1091,11 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
             hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: Colors.grey.shade300),
+              borderSide: BorderSide(color: AppColors.lightBorder),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: Colors.grey.shade300),
+              borderSide: BorderSide(color: AppColors.lightBorder),
             ),
             focusedBorder: const OutlineInputBorder(
               borderRadius: BorderRadius.all(Radius.circular(8)),

@@ -138,16 +138,17 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   }
 
   Widget _buildHeader() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Column(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isMobile = constraints.maxWidth < 600;
+        
+        final titleSection = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'Analitik',
               style: TextStyle(
-                fontSize: 32,
+                fontSize: isMobile ? 24 : 32,
                 fontWeight: FontWeight.w800,
                 color: Theme.of(context).textTheme.headlineMedium?.color,
                 letterSpacing: -0.5,
@@ -157,14 +158,18 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             Text(
               'Mağaza performansına genel bakış',
               style: TextStyle(
-                fontSize: 16,
+                fontSize: isMobile ? 13 : 16,
                 color: Colors.blueGrey.shade400,
                 fontWeight: FontWeight.w500,
               ),
             ),
           ],
-        ),
-        Row(
+        );
+        
+        final actionsSection = Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          alignment: isMobile ? WrapAlignment.start : WrapAlignment.end,
           children: [
             // Date Filter
             Container(
@@ -191,26 +196,43 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 ),
               ),
             ),
-            const SizedBox(width: 16),
             ElevatedButton.icon(
               onPressed: _exportData,
               icon: const Icon(LucideIcons.download, size: 18),
-              label: const Text('Dışa Aktar'),
+              label: Text(isMobile ? 'Dışa Aktar' : 'Dışa Aktar'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.green,
                 foregroundColor: Colors.white,
                 elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 20, vertical: isMobile ? 12 : 16),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
             ),
-             const SizedBox(width: 16),
-             IconButton(onPressed: load, icon: const Icon(LucideIcons.refreshCw)),
+            IconButton(onPressed: load, icon: const Icon(LucideIcons.refreshCw)),
           ],
-        ),
-      ],
+        );
+        
+        if (isMobile) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              titleSection,
+              const SizedBox(height: 16),
+              actionsSection,
+            ],
+          );
+        }
+        
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            titleSection,
+            actionsSection,
+          ],
+        );
+      },
     );
   }
 

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:csv/csv.dart';
@@ -198,7 +199,7 @@ class _UniversalImportDialogState extends State<UniversalImportDialog> {
   Widget _buildHeader() {
     return Row(
       children: [
-        const Icon(LucideIcons.wand2, size: 28, color: Colors.purple),
+        Icon(LucideIcons.wand2, size: 28, color: Theme.of(context).primaryColor),
         const SizedBox(width: 12),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -269,7 +270,7 @@ class _UniversalImportDialogState extends State<UniversalImportDialog> {
           width: 400,
           height: 300,
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.grey.shade300, width: 2),
+            border: Border.all(color: AppColors.lightBorder, width: 1),
             borderRadius: BorderRadius.circular(16),
             color: Colors.grey.shade50,
           ),
@@ -432,7 +433,7 @@ class _UniversalImportDialogState extends State<UniversalImportDialog> {
             icon: const Icon(LucideIcons.download),
             label: const Text('İçe Aktarımı Başlat'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.purple,
+              backgroundColor: Theme.of(context).primaryColor,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16)
             ),
