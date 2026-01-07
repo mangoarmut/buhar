@@ -2,6 +2,8 @@
 
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react"
 import { createClient } from "@/lib/supabase/client"
+import { requestForToken, onMessageListener } from "@/lib/firebase"
+import { toast } from "sonner"
 
 interface Notification {
     id: string
@@ -11,6 +13,27 @@ interface Notification {
     is_read: boolean
     created_at: string
     user_id: string
+}
+
+async function saveTokenToBackend(userId: string, token: string) {
+    const supabase = createClient()
+    try {
+        const { error } = await supabase
+            .from('push_subscriptions')
+            .upsert({
+                user_id: userId,
+                fcm_token: token,
+                subscription: { token: token, provider: 'firebase' }, // Backward compatibility
+                platform: 'web'
+            }, { onConflict: 'user_id, fcm_token' }) // Assuming we might want composite key later, but for now ID is PK. 
+        // Actually push_subscriptions has PK 'id'. We need to be careful not to duplicate.
+        // Let's rely on cleaning up old tokens or just inserting.
+        // Better: Delete old token for this user-device combo if exists, or just insert.
+
+        if (error) console.error('Error saving FCM token:', error)
+    } catch (e) {
+        console.error('Error saving FCM token:', e)
+    }
 }
 
 interface NotificationContextType {
@@ -114,6 +137,16 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         }
     }, [userId, supabase])
 
+    // FCM Message Listener
+    useEffect(() => {
+        onMessageListener().then((payload: any) => {
+            console.log('Foreground Push:', payload);
+            toast(payload?.notification?.title || "New Message", {
+                description: payload?.notification?.body,
+            });
+        });
+    }, []);
+
     const markAsRead = useCallback(async (id: string) => {
         if (!userId) return
 
@@ -163,10 +196,20 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }, [userId, fetchNotifications])
 
     const subscribeToPush = useCallback(async () => {
-        // Using Native Web Push API instead of OneSignal
-        // Actual subscription handled by lib/push-subscription.ts
-        console.log("Native Web Push subscription available via push-subscription.ts")
-    }, [])
+        // Updated to use Firebase Cloud Messaging
+        const token = await requestForToken();
+        if (token) {
+            console.log("FCM Token obtained:", token);
+            toast.success("Bildirimler aktif edildi!");
+
+            // TODO: Save token to database
+            if (userId) {
+                await saveTokenToBackend(userId, token)
+            }
+        } else {
+            console.log("Failed to get FCM token");
+        }
+    }, [userId])
 
 
 

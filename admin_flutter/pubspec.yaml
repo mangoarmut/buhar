@@ -29,6 +29,11 @@ dependencies:
   
   # Navigation & Routing
   go_router: ^13.0.0
+
+  # Firebase
+  firebase_core: ^4.3.0
+  firebase_messaging: ^16.1.0
+  flutter_local_notifications: ^16.3.0
   
   # Networking
   

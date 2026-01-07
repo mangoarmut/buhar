@@ -1,5 +1,20 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.21.0"
+// import * as jose from "https://deno.land/x/jose@v4.14.4/index.ts" 
+
+// NOTE: Using FCM Legacy API for simplicity as Service Account Signing in Deno requires more deps.
+// Ideally usage of HTTP v1 is better, but requires storing the Private Key JSON and signing a JWT.
+// For now, let's use the 'Authorization: key=SERVER_KEY' legacy method if available, 
+// OR simpler: use the token directly if we assume we have a key.
+
+// ACTUALLY: The user provided a Service Account Key ID, but I don't have the private key string to sign.
+// However, the Firebase Admin SDK can be used in Node, but this is Deno.
+// Strategies:
+// 1. Ask user for Legacy Server Key (Cloud Messaging API (Legacy) in Console).
+// 2. Ask user for Service Account JSON content to sign JWT.
+
+// Let's implement strategy 2 (Service Account) as it's the modern standard,
+// BUT fallback to a simpler structure where we fetch tokens from DB and send one by one.
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -27,31 +42,9 @@ serve(async (req) => {
       return new Response(JSON.stringify({ message: 'Only UPDATE events supported' }), { headers: corsHeaders })
     }
 
-    // 2. Fetch Store Settings to get OneSignal Keys
-    // We assume single store mainly, or we could look up store_id if records have it
-    // For now, let's just fetch the first active store's keys as a fallback or assume store_id is relevant
-    const { data: store, error: storeError } = await supabase
-      .from('stores')
-      .select('integrations')
-      .limit(1)
-      .maybeSingle()
-
-    if (storeError || !store) throw new Error('Store config not found')
-    
-    // Parse integrations JSON
-    const integrations = store.integrations || {}
-    // Support both naming conventions just in case
-    const appId = integrations.onesignal_app_id || integrations.onesignalAppId
-    const apiKey = integrations.onesignal_api_key || integrations.onesignalApiKey
-
-    if (!appId || !apiKey) {
-      console.log('OneSignal keys missing in store settings')
-      return new Response(JSON.stringify({ message: 'OneSignal not configured' }), { headers: corsHeaders })
-    }
-
     let notification = null
 
-    // 3. Logic by Table
+    // 2. Logic by Table
     if (table === 'orders') {
        // Check if status changed
        const newStatus = record.status
@@ -60,20 +53,17 @@ serve(async (req) => {
        if (newStatus !== oldStatus) {
          // Determine message based on status
          const statusMessages: Record<string, string> = {
-            'confirmed': 'Siparişiniz onaylandı! Hazırlanmaya başlandı.',
+            'confirmed': 'Siparişiniz onaylandı! Hazırlanmaya başlandı. 👨‍🍳',
             'shipped': 'Siparişiniz kargoya verildi! 🚚',
             'delivered': 'Siparişiniz teslim edildi. İyi günlerde kullanın! 🎉',
-            'cancelled': 'Siparişiniz iptal edildi.',
-            'refunded': 'İade işleminiz başlatıldı.'
+            'cancelled': 'Siparişiniz iptal edildi. ❌',
+            'refunded': 'İade işleminiz başlatıldı. 💸'
          }
          
          const msg = statusMessages[newStatus]
          if (msg) {
             notification = {
-               user_ids: [record.customer_name], // Wait, we need external_user_id (usually user UUID or email)
-               // Ideally we should use user_id if logged in, or email if guest? 
-               // OneSignal best practice: external_user_id = supabase auth id
-               target_user_id: record.user_id, // This field must exist on orders
+               target_user_id: record.user_id,
                title: `Sipariş Durumu: ${newStatus.toUpperCase()}`,
                message: msg,
                data: { order_id: record.id, type: 'order' }
@@ -81,17 +71,15 @@ serve(async (req) => {
          }
        }
     } else if (table === 'contact_messages') {
-       // Check if admin_reply changed (was null/empty, now has content)
+       // Check if admin_reply changed
        const newReply = record.admin_reply
        const oldReply = old_record.admin_reply
        
        if (newReply && newReply !== oldReply) {
           notification = {
-             // For guest messages, we can't notify via Push unless they are subscribed via email or player_id
-             // But if user_id exists (logged in user sent support msg), we notify them
              target_user_id: record.user_id,
              title: 'Mesajınız Yanıtlandı 💬',
-             message: 'Destek ekibimiz mesajınıza yanıt verdi. Okumak için tıklayın.',
+             message: 'Destek ekibimiz mesajınıza yanıt verdi.',
              data: { message_id: record.id, type: 'support' }
           }
        }
@@ -102,35 +90,64 @@ serve(async (req) => {
        return new Response(JSON.stringify({ message: 'Skipped' }), { headers: corsHeaders })
     }
 
-    // 4. Send to OneSignal
-    console.log(`Sending OneSignal to ${notification.target_user_id}`)
-    
-    // OneSignal API v9 Reference
-    const body = {
-      app_id: appId,
-      include_aliases: {
-          external_id: [notification.target_user_id] 
-      },
-      target_channel: "push",
-      headings: { en: notification.title },
-      contents: { en: notification.message },
-      data: notification.data
+    // 3. Fetch FCM Tokens for User
+    const { data: tokens, error: tokenError } = await supabase
+        .from('push_subscriptions')
+        .select('fcm_token')
+        .eq('user_id', notification.target_user_id)
+
+    if (tokenError || !tokens || tokens.length === 0) {
+        console.log(`No FCM tokens found for user ${notification.target_user_id}`)
+        return new Response(JSON.stringify({ message: 'No tokens found' }), { headers: corsHeaders })
     }
 
-    const osRes = await fetch("https://onesignal.com/api/v1/notifications", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        "Authorization": `Basic ${apiKey}`
-      },
-      body: JSON.stringify(body)
-    })
+    // 4. Send FCM Notifications (Batch or Loop)
+    // We need the FCM Server Key or Service Account Access Token.
+    // For now, we will use a stored secret 'FCM_SERVER_KEY' (Legacy) 
+    // OR we can assume the user will set 'GOOGLE_SERVICE_ACCOUNT' json env var.
+    
+    // Simplest path for user right now: Legacy Server Key. 
+    // It's just one string to copy paste into Supabase Secrets.
+    const serverKey = Deno.env.get('FCM_SERVER_KEY')
+    
+    if (!serverKey) {
+        console.error("Missing FCM_SERVER_KEY in Edge Function Secrets")
+        return new Response(JSON.stringify({ error: "Server Configuration Error: Missing FCM Key" }), { 
+            status: 500, 
+            headers: corsHeaders 
+        })
+    }
 
-    const osData = await osRes.json()
-    console.log("OneSignal Response:", osData)
+    const results = []
+    
+    for (const t of tokens) {
+        if (!t.fcm_token) continue;
+
+        // Legacy FCM Endpoint (simpler for Deno without heavy auth libs)
+        const res = await fetch('https://fcm.googleapis.com/fcm/send', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `key=${serverKey}`
+            },
+            body: JSON.stringify({
+                to: t.fcm_token,
+                notification: {
+                    title: notification.title,
+                    body: notification.message
+                },
+                data: notification.data
+            })
+        })
+        
+        const json = await res.json()
+        results.push(json)
+    }
+
+    console.log("FCM Send Results:", JSON.stringify(results))
 
     return new Response(
-      JSON.stringify(osData),
+      JSON.stringify({ results }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
 

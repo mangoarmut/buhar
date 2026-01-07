@@ -10,6 +10,8 @@ import 'src/screens/login_screen.dart';
 import 'src/theme/theme_provider.dart';
 import 'src/providers/badge_provider.dart';
 import 'src/providers/user_provider.dart';
+import 'src/services/notification_service.dart';
+import 'firebase_options.dart';
 
 import 'dart:ui';
 
@@ -28,6 +30,12 @@ void main() async {
   }
 
   debugPrint('Initializing Supabase...');
+  
+  // Initialize Notification Service (FCM)
+  // We don't await this to block app startup, but we start it early.
+  NotificationService().initialize(
+    webOptions: DefaultFirebaseOptions.currentPlatform,
+  );
   
   // Catch Flutter framework errors
   FlutterError.onError = (FlutterErrorDetails details) {
