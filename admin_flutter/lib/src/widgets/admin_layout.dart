@@ -11,6 +11,8 @@ import '../theme/theme_provider.dart';
 import 'fuse_sidebar.dart';
 import 'header_v2.dart';
 import 'theme_toggle.dart';
+import '../providers/notification_provider.dart'; // Import Provider
+import '../screens/notification_center_screen.dart'; // Import Screen
 
 class AdminLayout extends StatefulWidget {
   final Widget body;
@@ -196,25 +198,38 @@ class _AdminLayoutState extends State<AdminLayout> {
         const SizedBox(width: 16),
       ],
       
-      StreamBuilder(
-        stream: Supabase.instance.client
-            .from('admin_notifications')
-            .stream(primaryKey: ['id'])
-            .eq('is_read', false),
-        builder: (context, snapshot) {
-          final count = snapshot.hasData ? snapshot.data!.length : 0;
+      // Notification Bell with Provider
+      Consumer<NotificationProvider>(
+        builder: (context, provider, child) {
           return Stack(
             children: [
-               IconButton(icon: const Icon(LucideIcons.bell), onPressed: _showNotifications),
-               if (count > 0)
+               IconButton(
+                 icon: const Icon(LucideIcons.bell), 
+                 onPressed: () {
+                    // Navigate to Notification Center
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => const NotificationCenterScreen()),
+                    );
+                 },
+               ),
+               if (provider.unreadCount > 0)
                  Positioned(
                    right: 8,
                    top: 8,
                    child: Container(
                      padding: const EdgeInsets.all(4),
-                     decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                     decoration: const BoxDecoration(
+                       color: Colors.red, 
+                       shape: BoxShape.circle,
+                       boxShadow: [BoxShadow(color: Colors.redAccent, blurRadius: 4)], // Glow
+                     ),
                      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                     child: Text('$count', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+                     child: Text(
+                       '${provider.unreadCount}', 
+                       style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold), 
+                       textAlign: TextAlign.center
+                     ),
                    ),
                  ),
             ],

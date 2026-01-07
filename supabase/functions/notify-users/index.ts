@@ -263,10 +263,53 @@ serve(async (req) => {
         results.push(json)
     }
 
+    // 5. INSERT into In-App Notifications Table (Persistence)
+    const notificationsToInsert = [];
+    
+    // For single target (Customer or Support Reply)
+    if (notification.target_user_id) {
+        notificationsToInsert.push({
+            user_id: notification.target_user_id,
+            store_id: record.store_id || null,
+            title: notification.title,
+            body: notification.message,
+            type: notification.data?.type || 'info',
+            data: notification.data || {},
+            is_read: false
+        });
+    }
+
+    // For multiple targets (Admins)
+    if (notification.target_user_ids && notification.target_user_ids.length > 0) {
+        for (const uid of notification.target_user_ids) {
+            notificationsToInsert.push({
+                user_id: uid,
+                store_id: record.store_id || null,
+                title: notification.title,
+                body: notification.message,
+                type: notification.data?.type || 'info',
+                data: notification.data || {},
+                is_read: false
+            });
+        }
+    }
+
+    if (notificationsToInsert.length > 0) {
+        const { error: insertError } = await supabase
+            .from('in_app_notifications')
+            .insert(notificationsToInsert);
+        
+        if (insertError) {
+            console.error("Error inserting in-app notifications:", insertError);
+        } else {
+            console.log(`Inserted ${notificationsToInsert.length} in-app notifications.`);
+        }
+    }
+
     console.log("FCM Send Results:", JSON.stringify(results))
 
     return new Response(
-      JSON.stringify({ results }),
+      JSON.stringify({ results, inserted: notificationsToInsert.length }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
 

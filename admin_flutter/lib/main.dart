@@ -10,6 +10,7 @@ import 'src/screens/login_screen.dart';
 import 'src/theme/theme_provider.dart';
 import 'src/providers/badge_provider.dart';
 import 'src/providers/user_provider.dart';
+import 'src/providers/notification_provider.dart';
 import 'src/services/notification_service.dart';
 import 'firebase_options.dart';
 
@@ -82,8 +83,9 @@ void main() async {
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => BadgeProvider()..loadCounts()),
-        ChangeNotifierProvider(create: (_) => UserProvider()), // RBAC State
-        Provider<String>(create: (_) => apiBaseUrl), // Make API URL available
+        ChangeNotifierProvider(create: (_) => UserProvider()),
+        ChangeNotifierProvider(create: (_) => NotificationProvider()), // New Provider
+        Provider<String>(create: (_) => apiBaseUrl),
       ],
       child: const MyApp(),
     ),
