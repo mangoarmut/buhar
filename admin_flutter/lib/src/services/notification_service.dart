@@ -3,7 +3,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'; // Add Supabase import
 // Top-level function for background handling (Mobile only mainly, Web uses SW)
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -114,11 +115,36 @@ class NotificationService {
       
       log('FCM Token: $fcmToken');
       
-      // TODO: Save this token to your backend (Supabase) linked to the user.
+      log('FCM Token: $fcmToken');
+      
+      if (fcmToken != null) {
+        await _saveTokenToDatabase(fcmToken);
+      }
 
       _isInitialized = true;
     } catch (e) {
       log('Error initializing NotificationService: $e');
+    }
+  }
+
+  Future<void> _saveTokenToDatabase(String token) async {
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) {
+         log('User not logged in, skipping token save');
+         return;
+      }
+
+      await Supabase.instance.client.from('push_subscriptions').upsert({
+        'user_id': user.id,
+        'fcm_token': token,
+        'platform': kIsWeb ? 'web' : 'mobile', // Simple distinction
+        'updated_at': DateTime.now().toIso8601String(),
+         // subscription: {} // No web push object for FCM, using fcm_token column
+      });
+      log('FCM Token saved to Supabase for user: ${user.id}');
+    } catch (e) {
+      log('Error saving FCM token to database: $e');
     }
   }
 

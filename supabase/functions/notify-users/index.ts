@@ -38,8 +38,9 @@ serve(async (req) => {
 
     const { type, table, record, old_record } = payload
 
-    if (type !== 'UPDATE') {
-      return new Response(JSON.stringify({ message: 'Only UPDATE events supported' }), { headers: corsHeaders })
+    // Allow INSERT for orders (to notify admin)
+    if (type !== 'UPDATE' && !(table === 'orders' && type === 'INSERT')) {
+      return new Response(JSON.stringify({ message: 'Only UPDATE events supported (except orders INSERT)' }), { headers: corsHeaders })
     }
 
 
@@ -64,6 +65,7 @@ serve(async (req) => {
            }
        }
        
+       
        if (newStatus !== oldStatus) {
          // Determine message based on status
          const statusMessages: Record<string, string> = {
@@ -79,26 +81,48 @@ serve(async (req) => {
          if (msg) {
              notification = {
                 target_user_id: record.user_id,
-                title: storeName ? `${storeName}: Sipariş Durumu` : `Sipariş Durumu: ${newStatus.toUpperCase()}`,
-                message: storeName ? `${msg}` : msg, 
-                // Better: "Buhar.co: Siparişiniz kargolandı"
-                // Title: Buhar.co
-                // Body: Siparişiniz kargolandı...
-                
-                // Let's refine:
-                // Title: storeName OR "Sipariş Güncellemesi"
-                // Body: msg
-             }
-             
-             // Final Decision:
-             notification = {
-                target_user_id: record.user_id,
                 title: storeName ? `${storeName}` : `Sipariş Durumu`,
                 message: `${msg}`,
                 data: { order_id: record.id, type: 'order' }
              }
          }
        }
+    } else if (table === 'orders' && type === 'INSERT') {
+           // --- NEW ORDER NOTIFICATION FOR ADMINS ---
+           console.log("New Order Inserted - Notifying Admins for Store:", record.store_id);
+           
+           const adminUserIds = new Set<string>();
+
+           // A. Get Super Admins
+           const { data: superAdmins } = await supabase.from('profiles').select('id').eq('role', 'super_admin');
+           superAdmins?.forEach(u => adminUserIds.add(u.id));
+
+           if (record.store_id) {
+               // B. Get Store Owners
+               const { data: owners } = await supabase.from('store_owners').select('user_id').eq('store_id', record.store_id);
+               owners?.forEach(u => adminUserIds.add(u.user_id));
+
+               // C. Get Staff with permission
+               const { data: staff } = await supabase.from('user_store_access').select('user_id, permissions').eq('store_id', record.store_id);
+               
+               if (staff) {
+                   for (const s of staff) {
+                       // Check permissions
+                       if (s.permissions && s.permissions.orders === true) {
+                           adminUserIds.add(s.user_id);
+                       }
+                   }
+               }
+           }
+           
+           if (adminUserIds.size > 0) {
+               notification = {
+                   target_user_ids: Array.from(adminUserIds),
+                   title: storeName ? `${storeName}: Yeni Sipariş! 💰` : 'Yeni Sipariş! 💰',
+                   message: `Sipariş #${record.order_number} alındı. Tutar: ${record.total} TL`,
+                   data: { order_id: record.id, type: 'admin_order' }
+               }
+           }
     } else if (table === 'contact_messages') {
        // Check if admin_reply changed
        const newReply = record.admin_reply
@@ -114,21 +138,30 @@ serve(async (req) => {
        }
     }
 
-    if (!notification || !notification.target_user_id) {
+    if (!notification || (!notification.target_user_id && (!notification.target_user_ids || notification.target_user_ids.length === 0))) {
        console.log("No notification to send or no target user id")
        return new Response(JSON.stringify({ message: 'Skipped' }), { headers: corsHeaders })
     }
 
-    // 3. Fetch FCM Tokens for User
+    // 3. Fetch FCM Tokens for User(s)
+    let targetUserIds = [];
+    if (notification.target_user_ids) {
+        targetUserIds = notification.target_user_ids;
+    } else {
+        targetUserIds = [notification.target_user_id];
+    }
+
     const { data: tokens, error: tokenError } = await supabase
         .from('push_subscriptions')
-        .select('fcm_token')
-        .eq('user_id', notification.target_user_id)
+        .select('fcm_token, user_id')
+        .in('user_id', targetUserIds) // Use IN for multiple users
 
     if (tokenError || !tokens || tokens.length === 0) {
-        console.log(`No FCM tokens found for user ${notification.target_user_id}. Attempting Email Fallback...`)
-        
-        // --- EMAIL FALLBACK (Resend) ---
+        // Fallback Logic (Only for Customer Single Target)
+        if (notification.target_user_id) {
+             console.log(`No FCM tokens found for user ${notification.target_user_id}. Attempting Email Fallback...`)
+             // ... existing email fallback logic ...
+              // --- EMAIL FALLBACK (Resend) ---
         // 1. Get Store Email Settings
         let resendApiKey = null
         let resendFromEmail = null
@@ -180,6 +213,10 @@ serve(async (req) => {
 
         } else {
              return new Response(JSON.stringify({ message: 'No tokens found and Email Email not configured' }), { headers: corsHeaders })
+        }
+        } else {
+             console.log(`No tokens found for any admins.`)
+             return new Response(JSON.stringify({ message: 'No tokens found for admins' }), { headers: corsHeaders })
         }
     }
 
