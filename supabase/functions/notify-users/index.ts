@@ -126,8 +126,61 @@ serve(async (req) => {
         .eq('user_id', notification.target_user_id)
 
     if (tokenError || !tokens || tokens.length === 0) {
-        console.log(`No FCM tokens found for user ${notification.target_user_id}`)
-        return new Response(JSON.stringify({ message: 'No tokens found' }), { headers: corsHeaders })
+        console.log(`No FCM tokens found for user ${notification.target_user_id}. Attempting Email Fallback...`)
+        
+        // --- EMAIL FALLBACK (Resend) ---
+        // 1. Get Store Email Settings
+        let resendApiKey = null
+        let resendFromEmail = null
+        
+        if (record.store_id) {
+             const { data: storeConfig } = await supabase
+               .from('stores')
+               .select('integrations')
+               .eq('id', record.store_id)
+               .single()
+             
+             if (storeConfig?.integrations) {
+                 resendApiKey = storeConfig.integrations.resend_api_key
+                 resendFromEmail = storeConfig.integrations.resend_from_email
+             }
+        }
+
+        // 2. Check if we have an email address
+        // Orders have 'customer_email', 'contact_messages' usually don't need this fallback or have email field
+        const customerEmail = record.customer_email || record.email // contact_messages might use 'email' column
+
+        if (resendApiKey && resendFromEmail && customerEmail) {
+            console.log(`Sending Email to ${customerEmail} via Resend...`)
+            
+            const emailRes = await fetch('https://api.resend.com/emails', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${resendApiKey}`
+                },
+                body: JSON.stringify({
+                    from: resendFromEmail,
+                    to: [customerEmail],
+                    subject: notification.title, // e.g. "Buhar.co: Siparişiniz Tamamlandı"
+                    html: `
+                        <div style="font-family: sans-serif; padding: 20px;">
+                            <h2>${notification.title}</h2>
+                            <p>${notification.message}</p>
+                            <hr style="margin: 20px 0; border: 0; border-top: 1px solid #eee;">
+                            <p style="color: #666; font-size: 14px;">Bu bilgilendirme mesajıdır.</p>
+                        </div>
+                    `
+                })
+            })
+            
+            const emailResult = await emailRes.json()
+            console.log("Resend Result:", JSON.stringify(emailResult))
+            return new Response(JSON.stringify({ message: 'Email sent (Fallback)', result: emailResult }), { headers: corsHeaders })
+
+        } else {
+             return new Response(JSON.stringify({ message: 'No tokens found and Email Email not configured' }), { headers: corsHeaders })
+        }
     }
 
     // 4. Send FCM Notifications (Batch or Loop)
