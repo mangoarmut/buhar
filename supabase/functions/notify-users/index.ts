@@ -71,7 +71,8 @@ serve(async (req) => {
             'shipped': 'Siparişiniz kargoya verildi! 🚚',
             'delivered': 'Siparişiniz teslim edildi. İyi günlerde kullanın! 🎉',
             'cancelled': 'Siparişiniz iptal edildi. ❌',
-            'refunded': 'İade işleminiz başlatıldı. 💸'
+            'refunded': 'İade işleminiz başlatıldı. 💸',
+            'completed': 'Siparişiniz tamamlandı. ✅'
          }
          
          const msg = statusMessages[newStatus]

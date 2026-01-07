@@ -14,14 +14,55 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
+// Custom Background Message Handling
+// We disable default handling by not passing arguments to onBackgroundMessage (just logging), 
+// OR we let Firebase handle the display but we handle the CLICK.
+// However, Firebase SDK often takes over click handling if we let it show the notification.
+// Be safer: Handle display AND click manually.
+
 messaging.onBackgroundMessage(function (payload) {
     console.log('[firebase-messaging-sw.js] Received background message ', payload);
-    // Customize notification here
-    const notificationTitle = payload.notification.title;
+
+    const notificationTitle = payload.notification?.title || 'Yeni Bildirim';
     const notificationOptions = {
-        body: payload.notification.body,
-        icon: '/icon-192x192.png' // Make sure this icon exists or change it
+        body: payload.notification?.body,
+        icon: '/icon-192x192.png',
+        data: payload.data // Pass data (order_id, type) to the notification
     };
 
-    self.registration.showNotification(notificationTitle, notificationOptions);
+    return self.registration.showNotification(notificationTitle, notificationOptions);
+});
+
+self.addEventListener('notificationclick', function (event) {
+    console.log('[firebase-messaging-sw.js] Notification click Received.', event.notification.data);
+
+    event.notification.close(); // Close the notification
+
+    // Data from payload
+    const data = event.notification.data;
+    let urlToOpen = '/'; // Default to homepage
+
+    // Determine URL based on data
+    if (data && data.order_id) {
+        urlToOpen = `/hesabim/siparislerim/${data.order_id}`;
+    } else if (data && data.type === 'support') {
+        urlToOpen = '/hesabim/mesajlarim';
+    }
+
+    // Open URL
+    event.waitUntil(
+        clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windowClients => {
+            // Check if there is already a window/tab open with the target URL
+            for (var i = 0; i < windowClients.length; i++) {
+                var client = windowClients[i];
+                if (client.url.includes(urlToOpen) && 'focus' in client) {
+                    return client.focus();
+                }
+            }
+            // If not, open a new window
+            if (clients.openWindow) {
+                return clients.openWindow(urlToOpen);
+            }
+        })
+    );
 });
