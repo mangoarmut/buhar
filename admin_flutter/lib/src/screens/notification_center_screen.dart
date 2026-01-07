@@ -130,12 +130,11 @@ class NotificationCenterScreen extends StatelessWidget {
             },
           );
         },
-      ),
-        ), // Consumer
-      ), // Expanded
-    ], // children
-  ), // Column
-); // Container
+      ), // End of Consumer
+    ), // End of Expanded
+  ], // End of children
+), // End of Column
+    ); // End of Container
   }
 
   Widget _buildIcon(String type) {
