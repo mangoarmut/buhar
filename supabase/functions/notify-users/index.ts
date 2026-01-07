@@ -42,13 +42,27 @@ serve(async (req) => {
       return new Response(JSON.stringify({ message: 'Only UPDATE events supported' }), { headers: corsHeaders })
     }
 
+
     let notification = null
+    let storeName = ""
 
     // 2. Logic by Table
     if (table === 'orders') {
        // Check if status changed
        const newStatus = record.status
        const oldStatus = old_record.status
+       
+       // Optimization: Fetch store name if available in record
+       if (record.store_id) {
+           const { data: storeData } = await supabase
+               .from('stores')
+               .select('name')
+               .eq('id', record.store_id)
+               .single()
+           if (storeData) {
+               storeName = storeData.name
+           }
+       }
        
        if (newStatus !== oldStatus) {
          // Determine message based on status
@@ -62,12 +76,26 @@ serve(async (req) => {
          
          const msg = statusMessages[newStatus]
          if (msg) {
-            notification = {
-               target_user_id: record.user_id,
-               title: `Sipariş Durumu: ${newStatus.toUpperCase()}`,
-               message: msg,
-               data: { order_id: record.id, type: 'order' }
-            }
+             notification = {
+                target_user_id: record.user_id,
+                title: storeName ? `${storeName}: Sipariş Durumu` : `Sipariş Durumu: ${newStatus.toUpperCase()}`,
+                message: storeName ? `${msg}` : msg, 
+                // Better: "Buhar.co: Siparişiniz kargolandı"
+                // Title: Buhar.co
+                // Body: Siparişiniz kargolandı...
+                
+                // Let's refine:
+                // Title: storeName OR "Sipariş Güncellemesi"
+                // Body: msg
+             }
+             
+             // Final Decision:
+             notification = {
+                target_user_id: record.user_id,
+                title: storeName ? `${storeName}` : `Sipariş Durumu`,
+                message: `${msg}`,
+                data: { order_id: record.id, type: 'order' }
+             }
          }
        }
     } else if (table === 'contact_messages') {
