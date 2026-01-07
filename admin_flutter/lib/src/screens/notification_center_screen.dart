@@ -9,37 +9,49 @@ class NotificationCenterScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Register custom turkish messages for timeago if needed
     // timeago.setLocaleMessages('tr', timeago.TrMessages());
     
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Bildirim Merkezi'),
-        actions: [
-          Consumer<NotificationProvider>(
-            builder: (context, provider, child) {
-               return IconButton(
-                 icon: Icon(provider.isSoundEnabled ? Icons.volume_up : Icons.volume_off),
-                 tooltip: provider.isSoundEnabled ? 'Sesi Kapat' : 'Sesi Aç',
-                 onPressed: () => provider.toggleSound(!provider.isSoundEnabled),
-               );
-            },
+    return Container(
+      color: Colors.white, // Or theme background
+      child: Column(
+        children: [
+          // Custom Header for Content Area
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Bildirim Merkezi', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                Row(
+                  children: [
+                    Consumer<NotificationProvider>(
+                      builder: (context, provider, child) {
+                         return IconButton(
+                           icon: Icon(provider.isSoundEnabled ? Icons.volume_up : Icons.volume_off),
+                           tooltip: provider.isSoundEnabled ? 'Sesi Kapat' : 'Sesi Aç',
+                           onPressed: () => provider.toggleSound(!provider.isSoundEnabled),
+                         );
+                      },
+                    ),
+                    Consumer<NotificationProvider>(
+                      builder: (context, provider, child) {
+                         return TextButton.icon(
+                           onPressed: provider.unreadCount > 0 
+                              ? () => provider.markAllAsRead() 
+                              : null,
+                           icon: const Icon(Icons.done_all),
+                           label: const Text('Tümünü Okundu İşaretle'),
+                         );
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-          Consumer<NotificationProvider>(
-            builder: (context, provider, child) {
-               return TextButton.icon(
-                 onPressed: provider.unreadCount > 0 
-                    ? () => provider.markAllAsRead() 
-                    : null,
-                 icon: const Icon(Icons.done_all),
-                 label: const Text('Tümünü Okundu İşaretle'),
-               );
-            },
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: Consumer<NotificationProvider>(
+          const Divider(height: 1),
+          Expanded(
+            child: Consumer<NotificationProvider>(
         builder: (context, provider, child) {
           if (provider.isLoading && provider.notifications.isEmpty) {
             return const Center(child: CircularProgressIndicator());
@@ -118,6 +130,8 @@ class NotificationCenterScreen extends StatelessWidget {
             },
           );
         },
+      ),
+        ),
       ),
     );
   }

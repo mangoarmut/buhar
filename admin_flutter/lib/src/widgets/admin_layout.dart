@@ -206,11 +206,8 @@ class _AdminLayoutState extends State<AdminLayout> {
                IconButton(
                  icon: const Icon(LucideIcons.bell), 
                  onPressed: () {
-                    // Navigate to Notification Center
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context) => const NotificationCenterScreen()),
-                    );
+                    // Navigate to Notification Center (Index 8)
+                    widget.onDestinationSelected(8);
                  },
                ),
                if (provider.unreadCount > 0)

@@ -32,7 +32,7 @@ import 'product_detail_screen.dart';
 import 'stock_requests_screen.dart';
 
 import 'users_screen.dart';
-import 'notifications_screen.dart';
+import 'notification_center_screen.dart';
 import 'coupons_screen.dart';
 import 'promotions_screen.dart';
 import 'payment_settings_screen.dart';
@@ -186,7 +186,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           case 5: return const StockScreen();
           case 6: return SettingsScreen();
           case 7: return UsersScreen();
-          case 8: return const NotificationsScreen(); 
+          case 8: return const NotificationCenterScreen(); 
           case 9: return MessagesScreen();
           case 10: return const BrandsScreen();
           case 11: return const CategoriesScreen();
