@@ -8,10 +8,10 @@ class AppServerpod {
   static late Client client;
   static late SessionManager sessionManager;
 
-  static Future<void> initialize() async {
+  static Future<void> initialize(String baseUrl) async {
     // Sets up a singleton client object that can be used to talk to the server.
     client = Client(
-      'http://localhost:8080/',
+      '$baseUrl/',
       authenticationKeyManager: FlutterAuthenticationKeyManager(),
     )..connectivityMonitor = FlutterConnectivityMonitor();
 

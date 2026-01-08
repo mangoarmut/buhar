@@ -1,13 +1,13 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../models/store.dart';
+import 'package:buhar_server_client/buhar_server_client.dart';
 
 class StoreSettingsRepository {
   final SupabaseClient _client = Supabase.instance.client;
 
   /// Fetches settings for a specific store. 
   /// If [storeId] is null, attempts to find the user's assigned store.
-  Future<Store?> getStoreSettings({String? storeId}) async {
-    String? targetStoreId = storeId;
+  Future<Store?> getStoreSettings({dynamic storeId}) async { // Changed to dynamic
+    dynamic targetStoreId = storeId;
 
     if (targetStoreId == null) {
       final user = _client.auth.currentUser;

@@ -1,5 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../models/warehouse.dart';
+import '../models/warehouse.dart'; // Restored
 
 class WarehouseRepository {
   final SupabaseClient _client = Supabase.instance.client;

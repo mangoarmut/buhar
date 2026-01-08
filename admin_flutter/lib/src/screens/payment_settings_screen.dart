@@ -1,8 +1,9 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/payment_method.dart';
-import '../models/store.dart';
+import 'package:buhar_server_client/buhar_server_client.dart';
 import '../repositories/payment_repository.dart';
 import '../repositories/store_settings_repository.dart';
 import '../theme/theme_provider.dart';
@@ -44,8 +45,9 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
       final methods = await _paymentRepository.getPaymentMethods();
       final store = await _storeSettingsRepository.getStoreSettings(); // Gets assigned store
       
-      if (store != null) {
-        final paymentSettings = store.paymentSettings;
+      if (store != null && store.themeConfig != null) {
+        final themeConfig = store.themeConfig as Map<String, dynamic>;
+        final paymentSettings = Map<String, dynamic>.from(themeConfig['payment_settings'] ?? {});
         _iyzicoApiController.text = paymentSettings['iyzico_api_key'] ?? '';
         _iyzicoSecretController.text = paymentSettings['iyzico_secret_key'] ?? '';
       }
@@ -91,22 +93,38 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
     if (_store == null) return;
 
     try {
-      final newPaymentSettings = Map<String, dynamic>.from(_store!.paymentSettings);
+      // Use themeConfig (String? -> Map)
+      final Map<String, dynamic> currentConfig = _store!.themeConfig != null 
+          ? jsonDecode(_store!.themeConfig!) 
+          : {};
+      
+      final newThemeConfig = Map<String, dynamic>.from(currentConfig);
+      final newPaymentSettings = Map<String, dynamic>.from(newThemeConfig['payment_settings'] ?? {});
+      
       newPaymentSettings['iyzico_api_key'] = _iyzicoApiController.text.trim();
       newPaymentSettings['iyzico_secret_key'] = _iyzicoSecretController.text.trim();
+      newPaymentSettings['iyzico_enabled'] = true; 
       
-      // Toggle logic: If keys exist, enable it? Or explicit toggle?
-      // For now let's add an explicit enabled flag
-      // newPaymentSettings['iyzico_enabled'] = true; // Or toggle
+      newThemeConfig['payment_settings'] = newPaymentSettings;
 
-      await _storeSettingsRepository.updateStoreSettings(_store!.id, {
-        'payment_settings': newPaymentSettings,
+      await _storeSettingsRepository.updateStoreSettings(_store!.id.toString(), {
+        'theme_config': newThemeConfig, // Repo likely needs Map if it handles encoding, or String?
+        // If Repo/Serverpod expects String for this field updates:
+        // 'theme_config': jsonEncode(newThemeConfig) 
+        // But usually updateStoreSettings takes Map for partial updates.
+        // Let's assume repo method definition handles usage.
+        // Wait, updateStoreSettings(id, Map<String, dynamic> updates).
+        // It likely passes this map to backend. 
       });
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Iyzico ayarları kaydedildi ✅')),
+          const SnackBar(content: Text('Ayarlar kaydedildi'), backgroundColor: Colors.green),
         );
+        setState(() {
+          // Update local store object (String field)
+           _store = _store!.copyWith(themeConfig: jsonEncode(newThemeConfig));
+        });
       }
     } catch (e) {
       if (mounted) {
@@ -120,20 +138,22 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
   Future<void> _toggleIyzico(bool value) async {
     if (_store == null) return;
     try {
-       final newPaymentSettings = Map<String, dynamic>.from(_store!.paymentSettings);
-       newPaymentSettings['iyzico_enabled'] = value;
+       // Decode
+       final Map<String, dynamic> currentConfig = _store!.themeConfig != null 
+          ? jsonDecode(_store!.themeConfig!) 
+          : {};
        
-       await _storeSettingsRepository.updateStoreSettings(_store!.id, {
-        'payment_settings': newPaymentSettings,
+       final newThemeConfig = Map<String, dynamic>.from(currentConfig);
+       final newPaymentSettings = Map<String, dynamic>.from(newThemeConfig['payment_settings'] ?? {});
+       
+       newPaymentSettings['iyzico_enabled'] = value;
+       newThemeConfig['payment_settings'] = newPaymentSettings;
+       
+       await _storeSettingsRepository.updateStoreSettings(_store!.id.toString(), {
+        'theme_config': newThemeConfig,
       });
-
-      setState(() {
-        // Optimistic local update of Store object
-        _store = Store.fromJson({
-             ..._store!.toJson(),
-             'payment_settings': newPaymentSettings
-        });
-      });
+      
+        _store = _store!.copyWith(themeConfig: jsonEncode(newThemeConfig));
 
     } catch(e) {
        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e')));
@@ -186,7 +206,9 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
   }
 
   Widget _buildIyzicoCard() {
-    final bool isEnabled = _store?.paymentSettings['iyzico_enabled'] == true;
+    final themeConfig = (_store?.themeConfig as Map<String, dynamic>?) ?? {};
+    final paymentSettings = Map<String, dynamic>.from(themeConfig['payment_settings'] ?? {});
+    final bool isEnabled = paymentSettings['iyzico_enabled'] == true;
 
     return Container(
       decoration: BoxDecoration(

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/models.dart';
-import '../models/warehouse.dart';
+import '../models/warehouse.dart'; // Restored
 import '../models/inventory_item.dart';
 import '../repositories/repositories.dart';
 import '../repositories/warehouse_repository.dart';
@@ -33,15 +33,14 @@ class _StockScreenState extends State<StockScreen> {
   List<Product> _products = [];
   int _totalCount = 0;
   int _currentPage = 1;
-  int _pageSize = 25; // Default 25, options: 25, 50, 100
-  String? _activeStatus; // null = all, 'out_of_stock', 'low_stock', 'in_stock'
+  int _pageSize = 25; 
+  String? _activeStatus; 
   
-  // Selection for bulk operations
   Set<int> _selectedProductIds = {};
   bool get _allSelected => _products.isNotEmpty && _selectedProductIds.length == _products.length;
   
   List<Warehouse> _warehouses = [];
-  Warehouse? _selectedWarehouse; // null = Global View
+  Warehouse? _selectedWarehouse; // Serverpod Warehouse (id is int)
   
   // Search, Filter, Sort
   String _searchQuery = '';
@@ -127,11 +126,7 @@ class _StockScreenState extends State<StockScreen> {
       print('Error loading products: $e');
     }
   }
-    } catch (e) {
-      if (mounted) setState(() => _isLoading = false);
-      print('Error loading products: $e');
-    }
-  }
+
 
 
   List<Product> _mapInventoryToProducts(List<InventoryItem> items) {
@@ -156,6 +151,7 @@ class _StockScreenState extends State<StockScreen> {
 
       // Reconstruct Product (Manual 'copyWith' since we don't have one generated yet)
       return Product(
+        storeId: 1, // Default store ID for now
         id: originalProduct.id,
         name: originalProduct.name,
         slug: originalProduct.slug,
@@ -165,8 +161,8 @@ class _StockScreenState extends State<StockScreen> {
         price: originalProduct.price,
         comparePrice: originalProduct.comparePrice,
         costPrice: originalProduct.costPrice,
-        stockQuantity: item.quantity, // CRITICAL: This is the warehouse stock!
-        stockStatus: item.quantity <= 0 ? 'out_of_stock' : (item.quantity <= 10 ? 'low_stock' : 'in_stock'),
+        stockQuantity: item.quantity, 
+        stockStatus: item.quantity <= 0 ? StockStatus.outOfStock : (item.quantity <= 10 ? StockStatus.lowStock : StockStatus.inStock),
         lowStockThreshold: originalProduct.lowStockThreshold,
         categoryId: originalProduct.categoryId,
         brandId: originalProduct.brandId,
@@ -428,7 +424,7 @@ class _StockScreenState extends State<StockScreen> {
                     border: Border.all(color: theme.dividerColor, width: 0.5),
                   ),
                   child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String?>(
+                    child: DropdownButton<int?>( // Changed to int?
                       value: _selectedBrandId,
                       hint: Row(
                         children: [
@@ -440,12 +436,12 @@ class _StockScreenState extends State<StockScreen> {
                       icon: Icon(LucideIcons.chevronDown, size: 16, color: theme.iconTheme.color),
                       dropdownColor: theme.cardColor,
                       items: [
-                        DropdownMenuItem<String?>(
+                        DropdownMenuItem<int?>( // Changed to int?
                           value: null,
                           child: Text('Tüm Markalar', style: theme.textTheme.bodyMedium),
                         ),
                         ..._brands.map((brand) {
-                          return DropdownMenuItem<String?>(
+                          return DropdownMenuItem<int?>( // Changed to int?
                             value: brand.id,
                             child: Text(brand.name, style: theme.textTheme.bodyMedium),
                           );
@@ -467,7 +463,7 @@ class _StockScreenState extends State<StockScreen> {
                     border: Border.all(color: theme.dividerColor, width: 0.5),
                   ),
                   child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String?>(
+                    child: DropdownButton<int?>( // Changed to int?
                       value: _selectedCategoryId,
                       hint: Row(
                         children: [
@@ -479,12 +475,12 @@ class _StockScreenState extends State<StockScreen> {
                       icon: Icon(LucideIcons.chevronDown, size: 16, color: theme.iconTheme.color),
                       dropdownColor: theme.cardColor,
                       items: [
-                        DropdownMenuItem<String?>(
+                        DropdownMenuItem<int?>( // Changed to int?
                           value: null,
                           child: Text('Tüm Kategoriler', style: theme.textTheme.bodyMedium),
                         ),
                         ..._categories.map((category) {
-                          return DropdownMenuItem<String?>(
+                          return DropdownMenuItem<int?>( // Changed to int?
                             value: category.id,
                             child: Text(category.name, style: theme.textTheme.bodyMedium),
                           );
@@ -632,7 +628,7 @@ class _StockScreenState extends State<StockScreen> {
                                   if (_allSelected) {
                                     _selectedProductIds.clear();
                                   } else {
-                                    _selectedProductIds = _products.map((p) => p.id).toSet();
+                                    _selectedProductIds = _products.where((p) => p.id != null).map((p) => p.id!).toSet();
                                   }
                                 });
                               },
@@ -650,7 +646,7 @@ class _StockScreenState extends State<StockScreen> {
                             ElevatedButton.icon(
                               onPressed: () {
                                 final selectedProducts = _products
-                                    .where((p) => _selectedProductIds.contains(p.id))
+                                    .where((p) => p.id != null && _selectedProductIds.contains(p.id))
                                     .toList();
                                     
                                 BulkPriceUpdateDialog.show(
@@ -713,8 +709,8 @@ class _StockScreenState extends State<StockScreen> {
                       Expanded(
                         child: InventoryTableView(
                           products: _products,
-                          categoryMap: {for (var c in _categories) c.id: c.name},
-                          brandMap: {for (var b in _brands) b.id: b.name},
+                          categoryMap: {for (var c in _categories) c.id.toString(): c.name}, // Keys converted to String
+                          brandMap: {for (var b in _brands) b.id.toString(): b.name}, // Keys converted to String
                           onEdit: (product) => _openProductDetail(product),
                           // product.id is int? so we check null or cast if guaranteed
                           onUpdateStock: (product, qty) => _updateStock(product.id!, qty),
@@ -976,7 +972,7 @@ class _StockScreenState extends State<StockScreen> {
                  await _productRepo.requestStockChange(
                    productId: productId,
                    variantId: variantId,
-                   warehouseId: _selectedWarehouse?.id,
+                   warehouseId: _selectedWarehouse?.id, // ID is int? now
                    currentQuantity: currentQty,
                    newQuantity: newQty,
                    reason: reasonCtrl.text,

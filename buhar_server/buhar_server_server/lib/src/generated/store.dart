@@ -20,8 +20,18 @@ abstract class Store implements _i1.TableRow<int?>, _i1.ProtocolSerialization {
     this.logoUrl,
     this.themeConfig,
     bool? isActive,
+    double? commissionRate,
+    String? commissionType,
+    double? minOrderAmount,
+    bool? maintenanceMode,
+    bool? isSuspended,
     DateTime? createdAt,
   }) : isActive = isActive ?? true,
+       commissionRate = commissionRate ?? 0.0,
+       commissionType = commissionType ?? 'percentage',
+       minOrderAmount = minOrderAmount ?? 0.0,
+       maintenanceMode = maintenanceMode ?? false,
+       isSuspended = isSuspended ?? false,
        createdAt = createdAt ?? DateTime.now();
 
   factory Store({
@@ -31,6 +41,11 @@ abstract class Store implements _i1.TableRow<int?>, _i1.ProtocolSerialization {
     String? logoUrl,
     String? themeConfig,
     bool? isActive,
+    double? commissionRate,
+    String? commissionType,
+    double? minOrderAmount,
+    bool? maintenanceMode,
+    bool? isSuspended,
     DateTime? createdAt,
   }) = _StoreImpl;
 
@@ -42,6 +57,11 @@ abstract class Store implements _i1.TableRow<int?>, _i1.ProtocolSerialization {
       logoUrl: jsonSerialization['logoUrl'] as String?,
       themeConfig: jsonSerialization['themeConfig'] as String?,
       isActive: jsonSerialization['isActive'] as bool,
+      commissionRate: (jsonSerialization['commissionRate'] as num).toDouble(),
+      commissionType: jsonSerialization['commissionType'] as String,
+      minOrderAmount: (jsonSerialization['minOrderAmount'] as num).toDouble(),
+      maintenanceMode: jsonSerialization['maintenanceMode'] as bool,
+      isSuspended: jsonSerialization['isSuspended'] as bool,
       createdAt: _i1.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
@@ -65,6 +85,16 @@ abstract class Store implements _i1.TableRow<int?>, _i1.ProtocolSerialization {
 
   bool isActive;
 
+  double commissionRate;
+
+  String commissionType;
+
+  double minOrderAmount;
+
+  bool maintenanceMode;
+
+  bool isSuspended;
+
   DateTime createdAt;
 
   @override
@@ -80,6 +110,11 @@ abstract class Store implements _i1.TableRow<int?>, _i1.ProtocolSerialization {
     String? logoUrl,
     String? themeConfig,
     bool? isActive,
+    double? commissionRate,
+    String? commissionType,
+    double? minOrderAmount,
+    bool? maintenanceMode,
+    bool? isSuspended,
     DateTime? createdAt,
   });
   @override
@@ -92,6 +127,11 @@ abstract class Store implements _i1.TableRow<int?>, _i1.ProtocolSerialization {
       if (logoUrl != null) 'logoUrl': logoUrl,
       if (themeConfig != null) 'themeConfig': themeConfig,
       'isActive': isActive,
+      'commissionRate': commissionRate,
+      'commissionType': commissionType,
+      'minOrderAmount': minOrderAmount,
+      'maintenanceMode': maintenanceMode,
+      'isSuspended': isSuspended,
       'createdAt': createdAt.toJson(),
     };
   }
@@ -106,6 +146,11 @@ abstract class Store implements _i1.TableRow<int?>, _i1.ProtocolSerialization {
       if (logoUrl != null) 'logoUrl': logoUrl,
       if (themeConfig != null) 'themeConfig': themeConfig,
       'isActive': isActive,
+      'commissionRate': commissionRate,
+      'commissionType': commissionType,
+      'minOrderAmount': minOrderAmount,
+      'maintenanceMode': maintenanceMode,
+      'isSuspended': isSuspended,
       'createdAt': createdAt.toJson(),
     };
   }
@@ -150,6 +195,11 @@ class _StoreImpl extends Store {
     String? logoUrl,
     String? themeConfig,
     bool? isActive,
+    double? commissionRate,
+    String? commissionType,
+    double? minOrderAmount,
+    bool? maintenanceMode,
+    bool? isSuspended,
     DateTime? createdAt,
   }) : super._(
          id: id,
@@ -158,6 +208,11 @@ class _StoreImpl extends Store {
          logoUrl: logoUrl,
          themeConfig: themeConfig,
          isActive: isActive,
+         commissionRate: commissionRate,
+         commissionType: commissionType,
+         minOrderAmount: minOrderAmount,
+         maintenanceMode: maintenanceMode,
+         isSuspended: isSuspended,
          createdAt: createdAt,
        );
 
@@ -172,6 +227,11 @@ class _StoreImpl extends Store {
     Object? logoUrl = _Undefined,
     Object? themeConfig = _Undefined,
     bool? isActive,
+    double? commissionRate,
+    String? commissionType,
+    double? minOrderAmount,
+    bool? maintenanceMode,
+    bool? isSuspended,
     DateTime? createdAt,
   }) {
     return Store(
@@ -181,6 +241,11 @@ class _StoreImpl extends Store {
       logoUrl: logoUrl is String? ? logoUrl : this.logoUrl,
       themeConfig: themeConfig is String? ? themeConfig : this.themeConfig,
       isActive: isActive ?? this.isActive,
+      commissionRate: commissionRate ?? this.commissionRate,
+      commissionType: commissionType ?? this.commissionType,
+      minOrderAmount: minOrderAmount ?? this.minOrderAmount,
+      maintenanceMode: maintenanceMode ?? this.maintenanceMode,
+      isSuspended: isSuspended ?? this.isSuspended,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -211,6 +276,34 @@ class StoreUpdateTable extends _i1.UpdateTable<StoreTable> {
 
   _i1.ColumnValue<bool, bool> isActive(bool value) => _i1.ColumnValue(
     table.isActive,
+    value,
+  );
+
+  _i1.ColumnValue<double, double> commissionRate(double value) =>
+      _i1.ColumnValue(
+        table.commissionRate,
+        value,
+      );
+
+  _i1.ColumnValue<String, String> commissionType(String value) =>
+      _i1.ColumnValue(
+        table.commissionType,
+        value,
+      );
+
+  _i1.ColumnValue<double, double> minOrderAmount(double value) =>
+      _i1.ColumnValue(
+        table.minOrderAmount,
+        value,
+      );
+
+  _i1.ColumnValue<bool, bool> maintenanceMode(bool value) => _i1.ColumnValue(
+    table.maintenanceMode,
+    value,
+  );
+
+  _i1.ColumnValue<bool, bool> isSuspended(bool value) => _i1.ColumnValue(
+    table.isSuspended,
     value,
   );
 
@@ -245,6 +338,31 @@ class StoreTable extends _i1.Table<int?> {
       this,
       hasDefault: true,
     );
+    commissionRate = _i1.ColumnDouble(
+      'commissionRate',
+      this,
+      hasDefault: true,
+    );
+    commissionType = _i1.ColumnString(
+      'commissionType',
+      this,
+      hasDefault: true,
+    );
+    minOrderAmount = _i1.ColumnDouble(
+      'minOrderAmount',
+      this,
+      hasDefault: true,
+    );
+    maintenanceMode = _i1.ColumnBool(
+      'maintenanceMode',
+      this,
+      hasDefault: true,
+    );
+    isSuspended = _i1.ColumnBool(
+      'isSuspended',
+      this,
+      hasDefault: true,
+    );
     createdAt = _i1.ColumnDateTime(
       'createdAt',
       this,
@@ -264,6 +382,16 @@ class StoreTable extends _i1.Table<int?> {
 
   late final _i1.ColumnBool isActive;
 
+  late final _i1.ColumnDouble commissionRate;
+
+  late final _i1.ColumnString commissionType;
+
+  late final _i1.ColumnDouble minOrderAmount;
+
+  late final _i1.ColumnBool maintenanceMode;
+
+  late final _i1.ColumnBool isSuspended;
+
   late final _i1.ColumnDateTime createdAt;
 
   @override
@@ -274,6 +402,11 @@ class StoreTable extends _i1.Table<int?> {
     logoUrl,
     themeConfig,
     isActive,
+    commissionRate,
+    commissionType,
+    minOrderAmount,
+    maintenanceMode,
+    isSuspended,
     createdAt,
   ];
 }

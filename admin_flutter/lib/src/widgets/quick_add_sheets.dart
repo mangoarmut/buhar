@@ -38,11 +38,18 @@ class _QuickCategoryAddSheetState extends State<QuickCategoryAddSheet> {
           .replaceAll(RegExp(r'[^a-z0-9-]'), '');
 
       // Simple category creation without image first
-      final category = await _categoryRepo.create({
-        'name': name,
-        'slug': slug,
-        'is_active': true, 
-      });
+      final category = Category(
+        name: name,
+        slug: slug,
+        isActive: true,
+        parentId: 0, // Root category default
+        description: '', // Required by non-nullable field? Check model. Assuming optional or default. 
+        // If required, provide empty string.
+        createdAt: DateTime.now(),
+        // other fields
+      );
+
+      await _categoryRepo.create(category);
 
       widget.onSaved(category);
       if (mounted) Navigator.pop(context);
@@ -142,11 +149,14 @@ class _QuickBrandAddSheetState extends State<QuickBrandAddSheet> {
           .replaceAll(RegExp(r'[^a-z0-9-]'), '');
 
       // Simple brand creation without image first
-      final brand = await _brandRepo.create({
-        'name': name,
-        'slug': slug,
-        'is_active': true, 
-      });
+      final brand = Brand(
+        name: name,
+        slug: slug,
+        isActive: true, // Check if Brand has isActive
+        createdAt: DateTime.now(),
+      );
+
+      await _brandRepo.create(brand);
 
       widget.onSaved(brand);
       if (mounted) Navigator.pop(context);

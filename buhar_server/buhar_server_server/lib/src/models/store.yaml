@@ -6,6 +6,11 @@ fields:
   logoUrl: String?
   themeConfig: String? # JSON stored as string for now
   isActive: bool, default=true
+  commissionRate: double, default=0
+  commissionType: String, default='percentage'
+  minOrderAmount: double, default=0
+  maintenanceMode: bool, default=false
+  isSuspended: bool, default=false
   createdAt: DateTime, default=now
 indexes:
   domain_unq_idx:

@@ -156,7 +156,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               if (trackingController.text.isNotEmpty) {
                 Navigator.pop(context);
                 try {
-                  await _orderRepo.updateShipping(widget.orderId.toString(), selectedCompany, trackingController.text);
+                  await _orderRepo.updateShipping(widget.orderId, selectedCompany, trackingController.text);
                   _loadOrder();
                   widget.onStatusUpdate?.call(widget.orderId, 'shipped');
                   
@@ -863,7 +863,7 @@ Tel: ${_order!.customerPhone}
               ..._customerHistory.map((o) => InkWell(
                 onTap: () {
                    // Navigate to other order
-                   Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: o.id, onBack: widget.onBack)));
+                   Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: o.id!, onBack: widget.onBack)));
                 },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),

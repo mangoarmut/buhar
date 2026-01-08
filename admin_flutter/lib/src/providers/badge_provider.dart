@@ -65,7 +65,7 @@ class BadgeProvider extends ChangeNotifier {
     try {
       final results = await Future.wait([
         _messageRepo.getUnreadCount(storeId: storeId),
-        _orderRepo.getCount(status: 'pending', storeId: storeId), 
+        _orderRepo.getCount(status: 'pending', storeId: int.tryParse(storeId ?? "0")), 
         _reviewRepo.getCount(status: 'pending', storeId: storeId),
       ]);
       

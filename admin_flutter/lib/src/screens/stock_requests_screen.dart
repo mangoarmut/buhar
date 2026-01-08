@@ -12,7 +12,7 @@ class StockRequestsScreen extends StatefulWidget {
 
 class _StockRequestsScreenState extends State<StockRequestsScreen> {
   final _repo = ProductRepository();
-  List<Map<String, dynamic>> _requests = [];
+  List<dynamic> _requests = [];
   bool _isLoading = true;
 
   @override
@@ -37,13 +37,13 @@ class _StockRequestsScreenState extends State<StockRequestsScreen> {
     }
   }
 
-  Future<void> _handleAction(String requestId, bool approve) async {
+  Future<void> _handleAction(int requestId, bool approve) async { // Changed to int
     try {
       if (approve) {
-        await _repo.applyApprovedStock(requestId);
+        await _repo.applyApprovedStock(requestId); // OK
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Talep onaylandı ve stok güncellendi ✅'), backgroundColor: Colors.green));
       } else {
-        await _repo.updateStockRequestStatus(requestId, 'rejected');
+        await _repo.updateStockRequestStatus(requestId, 'rejected'); // OK
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Talep reddedildi ❌'), backgroundColor: Colors.red));
       }
       _loadRequests();

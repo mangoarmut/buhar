@@ -194,12 +194,10 @@ class _ReviewsScreenState extends State<ReviewsScreen> with SingleTickerProvider
            leading: Container(
              width: 40, height: 40,
              decoration: const BoxDecoration(color: AppColors.slate100, shape: BoxShape.circle),
-             child: review.user?.avatarUrl != null 
-                ? ClipOval(child: Image.network(review.user!.avatarUrl!, fit: BoxFit.cover))
-                : Center(child: Text(review.user?.initials ?? 'U', style: const TextStyle(fontWeight: FontWeight.bold))),
+             child: Center(child: Text('U', style: const TextStyle(fontWeight: FontWeight.bold))),
            ),
            
-           title: Text(review.user?.fullName ?? review.customerName ?? 'Bilinmeyen Kullanıcı'),
+           title: Text(review.customerName ?? 'Bilinmeyen Kullanıcı'),
            
            subtitle: Column(
              crossAxisAlignment: CrossAxisAlignment.start,

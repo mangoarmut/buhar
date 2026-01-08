@@ -33,6 +33,8 @@ abstract class ShopOrder implements _i1.SerializableModel {
     required this.total,
     _i2.OrderStatus? status,
     this.notes,
+    this.shippingCompany,
+    this.trackingNumber,
     this.userId,
     required this.storeId,
     this.store,
@@ -63,6 +65,8 @@ abstract class ShopOrder implements _i1.SerializableModel {
     required double total,
     _i2.OrderStatus? status,
     String? notes,
+    String? shippingCompany,
+    String? trackingNumber,
     int? userId,
     required int storeId,
     _i3.Store? store,
@@ -88,6 +92,8 @@ abstract class ShopOrder implements _i1.SerializableModel {
       total: (jsonSerialization['total'] as num).toDouble(),
       status: _i2.OrderStatus.fromJson((jsonSerialization['status'] as String)),
       notes: jsonSerialization['notes'] as String?,
+      shippingCompany: jsonSerialization['shippingCompany'] as String?,
+      trackingNumber: jsonSerialization['trackingNumber'] as String?,
       userId: jsonSerialization['userId'] as int?,
       storeId: jsonSerialization['storeId'] as int,
       store: jsonSerialization['store'] == null
@@ -140,6 +146,10 @@ abstract class ShopOrder implements _i1.SerializableModel {
 
   String? notes;
 
+  String? shippingCompany;
+
+  String? trackingNumber;
+
   int? userId;
 
   int storeId;
@@ -171,6 +181,8 @@ abstract class ShopOrder implements _i1.SerializableModel {
     double? total,
     _i2.OrderStatus? status,
     String? notes,
+    String? shippingCompany,
+    String? trackingNumber,
     int? userId,
     int? storeId,
     _i3.Store? store,
@@ -197,6 +209,8 @@ abstract class ShopOrder implements _i1.SerializableModel {
       'total': total,
       'status': status.toJson(),
       if (notes != null) 'notes': notes,
+      if (shippingCompany != null) 'shippingCompany': shippingCompany,
+      if (trackingNumber != null) 'trackingNumber': trackingNumber,
       if (userId != null) 'userId': userId,
       'storeId': storeId,
       if (store != null) 'store': store?.toJson(),
@@ -231,6 +245,8 @@ class _ShopOrderImpl extends ShopOrder {
     required double total,
     _i2.OrderStatus? status,
     String? notes,
+    String? shippingCompany,
+    String? trackingNumber,
     int? userId,
     required int storeId,
     _i3.Store? store,
@@ -253,6 +269,8 @@ class _ShopOrderImpl extends ShopOrder {
          total: total,
          status: status,
          notes: notes,
+         shippingCompany: shippingCompany,
+         trackingNumber: trackingNumber,
          userId: userId,
          storeId: storeId,
          store: store,
@@ -281,6 +299,8 @@ class _ShopOrderImpl extends ShopOrder {
     double? total,
     _i2.OrderStatus? status,
     Object? notes = _Undefined,
+    Object? shippingCompany = _Undefined,
+    Object? trackingNumber = _Undefined,
     Object? userId = _Undefined,
     int? storeId,
     Object? store = _Undefined,
@@ -304,6 +324,12 @@ class _ShopOrderImpl extends ShopOrder {
       total: total ?? this.total,
       status: status ?? this.status,
       notes: notes is String? ? notes : this.notes,
+      shippingCompany: shippingCompany is String?
+          ? shippingCompany
+          : this.shippingCompany,
+      trackingNumber: trackingNumber is String?
+          ? trackingNumber
+          : this.trackingNumber,
       userId: userId is int? ? userId : this.userId,
       storeId: storeId ?? this.storeId,
       store: store is _i3.Store? ? store : this.store?.copyWith(),

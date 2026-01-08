@@ -15,12 +15,14 @@ COPY . .
 # Build args
 ARG SUPABASE_URL
 ARG SUPABASE_ANON_KEY
+ARG API_BASE_URL
 
 # Build for web
 # Pass the build args as dart-define
 RUN flutter build web --release --web-renderer html \
     --dart-define=SUPABASE_URL=$SUPABASE_URL \
-    --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
+    --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY \
+    --dart-define=API_BASE_URL=$API_BASE_URL
 
 # Stage 2: Serve with Nginx
 FROM nginx:alpine

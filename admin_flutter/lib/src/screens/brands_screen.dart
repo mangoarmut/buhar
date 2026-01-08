@@ -4,7 +4,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../services/image_upload_service.dart';
-import '../models/brand.dart';
+import 'package:buhar_server_client/buhar_server_client.dart';
 import '../repositories/brand_repository.dart';
 import '../theme/theme_provider.dart';
 
@@ -76,10 +76,10 @@ class _BrandsScreenState extends State<BrandsScreen> {
     );
 
     if (confirm == true) {
-      await _repository.delete(brand.id);
-      _loadBrands();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Marka silindi')));
+      if (brand.id != null) {
+        await _repository.delete(brand.id!);
+        _loadBrands();
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Marka silindi')));
       }
     }
   }
@@ -257,8 +257,6 @@ class _BrandSidePanelState extends State<_BrandSidePanel> {
       _nameCtrl.text = widget.brand!.name;
       _slugCtrl.text = widget.brand!.slug;
       _descCtrl.text = widget.brand!.description ?? '';
-      _seoTitleCtrl.text = widget.brand!.seoTitle ?? '';
-      _seoDescCtrl.text = widget.brand!.seoDescription ?? '';
       _logoUrl = widget.brand!.logoUrl;
     }
   }
@@ -285,20 +283,21 @@ class _BrandSidePanelState extends State<_BrandSidePanel> {
     setState(() => _isSaving = true);
     
     try {
-      final data = {
-        'name': _nameCtrl.text,
-        'slug': _slugCtrl.text,
-        'description': _descCtrl.text,
-        'logo_url': _logoUrl,
-        'seo_title': _seoTitleCtrl.text.isEmpty ? null : _seoTitleCtrl.text,
-        'seo_description': _seoDescCtrl.text.isEmpty ? null : _seoDescCtrl.text,
-        'updated_at': DateTime.now().toIso8601String(),
-      };
+      final brandId = widget.brand?.id;
+      final newBrand = Brand(
+        id: brandId,
+        name: _nameCtrl.text,
+        slug: _slugCtrl.text,
+        description: _descCtrl.text,
+        logoUrl: _logoUrl,
+        updatedAt: DateTime.now(),
+        createdAt: widget.brand?.createdAt ?? DateTime.now(),
+      );
 
-      if (widget.brand == null) {
-        await _repo.create(data);
+      if (brandId == null) {
+        await _repo.create(newBrand);
       } else {
-        await _repo.update(widget.brand!.id, data);
+        await _repo.update(newBrand);
       }
       widget.onSave();
     } catch (e) {

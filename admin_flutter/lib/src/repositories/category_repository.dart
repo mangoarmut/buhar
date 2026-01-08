@@ -1,5 +1,5 @@
 import 'package:buhar_server_client/buhar_server_client.dart';
-import '../../main.dart'; // For AppServerpod.client
+import '../serverpod_client.dart';
 
 class CategoryRepository {
   final Client _client = AppServerpod.client;

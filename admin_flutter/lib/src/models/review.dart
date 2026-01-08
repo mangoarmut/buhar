@@ -1,4 +1,4 @@
-import 'profile.dart';
+import 'package:buhar_server_client/buhar_server_client.dart';
 
 class Review {
   final String id;

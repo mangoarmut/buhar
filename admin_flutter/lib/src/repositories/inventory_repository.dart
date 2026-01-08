@@ -5,7 +5,7 @@ class InventoryRepository {
   final SupabaseClient _client = Supabase.instance.client;
 
   /// Get inventory for a specific product across all warehouses
-  Future<List<InventoryItem>> getByProduct(String productId, {String? storeId}) async {
+  Future<List<InventoryItem>> getByProduct(int productId, {int? storeId}) async { // Changed to int
     var query = _client
         .from('inventory')
         .select('*, warehouse:warehouses!inner(name, store_id)')
@@ -20,7 +20,7 @@ class InventoryRepository {
   }
 
   /// Get inventory for a specific variant
-  Future<List<InventoryItem>> getByVariant(String variantId, {String? storeId}) async {
+  Future<List<InventoryItem>> getByVariant(int variantId, {int? storeId}) async { // Changed to int
     var query = _client
         .from('inventory')
         .select('*, warehouse:warehouses!inner(name, store_id)')
@@ -36,9 +36,9 @@ class InventoryRepository {
 
   /// Update inventory quantity
   Future<void> updateStock({
-    required String warehouseId,
-    required String productId,
-    String? variantId,
+    required int warehouseId, // Changed to int
+    required int productId, // Changed to int
+    int? variantId, // Changed to int
     required int quantity,
   }) async {
     final data = {
@@ -57,7 +57,7 @@ class InventoryRepository {
 
   /// Get low stock items for a warehouse
   Future<List<InventoryItem>> getLowStock({
-    required String warehouseId,
+    required int warehouseId, // Changed to int
     int limit = 10,
     int threshold = 10,
   }) async {

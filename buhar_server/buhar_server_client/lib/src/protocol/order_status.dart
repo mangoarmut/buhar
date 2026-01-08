@@ -14,9 +14,11 @@ import 'package:serverpod_client/serverpod_client.dart' as _i1;
 
 enum OrderStatus implements _i1.SerializableModel {
   pending,
+  confirmed,
   processing,
   shipped,
   delivered,
+  completed,
   cancelled,
   refunded;
 
@@ -24,12 +26,16 @@ enum OrderStatus implements _i1.SerializableModel {
     switch (name) {
       case 'pending':
         return OrderStatus.pending;
+      case 'confirmed':
+        return OrderStatus.confirmed;
       case 'processing':
         return OrderStatus.processing;
       case 'shipped':
         return OrderStatus.shipped;
       case 'delivered':
         return OrderStatus.delivered;
+      case 'completed':
+        return OrderStatus.completed;
       case 'cancelled':
         return OrderStatus.cancelled;
       case 'refunded':

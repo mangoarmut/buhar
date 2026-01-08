@@ -1,8 +1,10 @@
 enum: OrderStatus
 values:
   - pending
+  - confirmed
   - processing
   - shipped
   - delivered
+  - completed
   - cancelled
   - refunded

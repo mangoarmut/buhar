@@ -64,7 +64,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _activeOrders = 0;
   int _lowStockCount = 0;
   int _customerCount = 0;
-  List<Order> _recentOrders = [];
+  List<ShopOrder> _recentOrders = [];
   bool _isLoading = true;
   
   // NEW: Chart data for sales trend
@@ -90,25 +90,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final storeId = userProvider.currentStoreId; // Use current store, not assigned
       final isSuperAdmin = userProvider.isSuperAdmin;
       
-      final revenue = await _orderRepo.getTotalRevenue(storeId: storeId);
-      final activeOrders = await _orderRepo.getActiveCount(storeId: storeId);
-      final lowStock = await _productRepo.getLowStock(storeId: storeId);
-      final customerCount = await _customerRepo.getCount(storeId: storeId);
-      final recentOrders = await _orderRepo.getRecent(limit: 5, storeId: storeId);
+      final revenue = await _orderRepo.getTotalRevenue(storeId: int.tryParse(storeId ?? "0"));
+      final activeOrders = await _orderRepo.getActiveCount(storeId: int.tryParse(storeId ?? "0"));
+      final lowStock = await _productRepo.getLowStock(storeId: storeId); // String?
+      final customerCount = await _customerRepo.getCount(storeId: storeId); // String? based on error
+      final recentOrders = await _orderRepo.getRecent(limit: 5, storeId: int.tryParse(storeId ?? "0"));
+      final weeklyData = await _orderRepo.getWeeklySales(storeId: int.tryParse(storeId ?? "0"));
       
       // Super Admin: Load all stores with revenues
       List<Store> stores = [];
       Map<String, double> storeRevs = {};
+      
       if (isSuperAdmin) {
         stores = await _storeRepo.getAllStores();
         for (final store in stores) {
-          final rev = await _orderRepo.getTotalRevenue(storeId: store.id);
-          storeRevs[store.id] = rev;
+          final rev = await _orderRepo.getTotalRevenue(storeId: store.id); // store.id is likely int
+          storeRevs[store.id.toString()] = rev;
         }
       }
-
-      // Real weekly revenue data
-      final weeklyData = await _orderRepo.getWeeklySales(storeId: storeId);
 
       if (mounted) {
         setState(() {
@@ -116,7 +115,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           _activeOrders = activeOrders;
           _lowStockCount = lowStock.length;
           _customerCount = customerCount;
-          _recentOrders = recentOrders;
+          _recentOrders = recentOrders ?? []; 
           
           // Super Admin stores data
           _allStores = stores;
@@ -142,7 +141,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   String _getTitle() {
-     // Simplified for brevity, same switch case logic
     switch (_selectedIndex) {
       case 0: return 'Genel Bakış';
       case 1: return 'Analitik';
@@ -172,10 +170,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildContent() {
     return Consumer<UserProvider>(
       builder: (context, userProvider, _) {
-        // Same switch case for screen routing
         switch (_selectedIndex) {
           case 0: 
-            // Super admin sees platform dashboard, store admin sees store dashboard
             return userProvider.isSuperAdmin 
               ? const PlatformDashboardScreen() 
               : _buildDashboardOverview();
@@ -380,7 +376,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          order.statusLabel,
+                          _getStatusLabel(order.status),
                           style: TextStyle(color: _getStatusColor(order.status), fontSize: 10, fontWeight: FontWeight.bold),
                         ),
                       ),
@@ -393,7 +389,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
   }
-
   Widget _buildFuseQuickActions() {
     return FuseQuickActionCard(
       title: 'Hızlı İşlemler',
@@ -433,19 +428,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
   
-  Color _getStatusColor(String status) {
-      switch (status) {
-        case 'pending': return Colors.amber;
-        case 'confirmed': return Colors.blue;
-        case 'processing': return Colors.orange;
-        case 'shipped': return Colors.indigo;
-        case 'delivered': return Colors.teal;
-        case 'completed': return Colors.green;
-        case 'cancelled': return Colors.red;
-        default: return Colors.grey;
-      }
+  Color _getStatusColor(OrderStatus status) {
+    switch (status.name) {
+      case 'pending': return Colors.amber;
+      case 'confirmed': return Colors.blue;
+      case 'processing': return Colors.indigo;
+      case 'shipped': return Colors.blueGrey;
+      case 'delivered': return Colors.teal;
+      case 'completed': return Colors.green;
+      case 'cancelled': return Colors.red;
+      case 'refunded': return Colors.blueGrey;
+      default: return Colors.grey;
+    }
   }
 
+  String _getStatusLabel(OrderStatus status) {
+    switch (status.name) {
+      case 'pending': return 'Beklemede';
+      case 'confirmed': return 'Onaylandı';
+      case 'processing': return 'İşleniyor';
+      case 'shipped': return 'Kargoda';
+      case 'delivered': return 'Teslim Edildi';
+      case 'completed': return 'Tamamlandı';
+      case 'cancelled': return 'İptal';
+      case 'refunded': return 'İade';
+      default: return status.name;
+    }
+  }
+  
   // NEW: Charts Section for Analytics
   Widget _buildChartsSection() {
     return LayoutBuilder(builder: (context, constraints) {

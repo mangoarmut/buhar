@@ -36,6 +36,8 @@ abstract class ShopOrder
     required this.total,
     _i2.OrderStatus? status,
     this.notes,
+    this.shippingCompany,
+    this.trackingNumber,
     this.userId,
     required this.storeId,
     this.store,
@@ -66,6 +68,8 @@ abstract class ShopOrder
     required double total,
     _i2.OrderStatus? status,
     String? notes,
+    String? shippingCompany,
+    String? trackingNumber,
     int? userId,
     required int storeId,
     _i3.Store? store,
@@ -91,6 +95,8 @@ abstract class ShopOrder
       total: (jsonSerialization['total'] as num).toDouble(),
       status: _i2.OrderStatus.fromJson((jsonSerialization['status'] as String)),
       notes: jsonSerialization['notes'] as String?,
+      shippingCompany: jsonSerialization['shippingCompany'] as String?,
+      trackingNumber: jsonSerialization['trackingNumber'] as String?,
       userId: jsonSerialization['userId'] as int?,
       storeId: jsonSerialization['storeId'] as int,
       store: jsonSerialization['store'] == null
@@ -145,6 +151,10 @@ abstract class ShopOrder
 
   String? notes;
 
+  String? shippingCompany;
+
+  String? trackingNumber;
+
   int? userId;
 
   int storeId;
@@ -179,6 +189,8 @@ abstract class ShopOrder
     double? total,
     _i2.OrderStatus? status,
     String? notes,
+    String? shippingCompany,
+    String? trackingNumber,
     int? userId,
     int? storeId,
     _i3.Store? store,
@@ -205,6 +217,8 @@ abstract class ShopOrder
       'total': total,
       'status': status.toJson(),
       if (notes != null) 'notes': notes,
+      if (shippingCompany != null) 'shippingCompany': shippingCompany,
+      if (trackingNumber != null) 'trackingNumber': trackingNumber,
       if (userId != null) 'userId': userId,
       'storeId': storeId,
       if (store != null) 'store': store?.toJson(),
@@ -233,6 +247,8 @@ abstract class ShopOrder
       'total': total,
       'status': status.toJson(),
       if (notes != null) 'notes': notes,
+      if (shippingCompany != null) 'shippingCompany': shippingCompany,
+      if (trackingNumber != null) 'trackingNumber': trackingNumber,
       if (userId != null) 'userId': userId,
       'storeId': storeId,
       if (store != null) 'store': store?.toJsonForProtocol(),
@@ -298,6 +314,8 @@ class _ShopOrderImpl extends ShopOrder {
     required double total,
     _i2.OrderStatus? status,
     String? notes,
+    String? shippingCompany,
+    String? trackingNumber,
     int? userId,
     required int storeId,
     _i3.Store? store,
@@ -320,6 +338,8 @@ class _ShopOrderImpl extends ShopOrder {
          total: total,
          status: status,
          notes: notes,
+         shippingCompany: shippingCompany,
+         trackingNumber: trackingNumber,
          userId: userId,
          storeId: storeId,
          store: store,
@@ -348,6 +368,8 @@ class _ShopOrderImpl extends ShopOrder {
     double? total,
     _i2.OrderStatus? status,
     Object? notes = _Undefined,
+    Object? shippingCompany = _Undefined,
+    Object? trackingNumber = _Undefined,
     Object? userId = _Undefined,
     int? storeId,
     Object? store = _Undefined,
@@ -371,6 +393,12 @@ class _ShopOrderImpl extends ShopOrder {
       total: total ?? this.total,
       status: status ?? this.status,
       notes: notes is String? ? notes : this.notes,
+      shippingCompany: shippingCompany is String?
+          ? shippingCompany
+          : this.shippingCompany,
+      trackingNumber: trackingNumber is String?
+          ? trackingNumber
+          : this.trackingNumber,
       userId: userId is int? ? userId : this.userId,
       storeId: storeId ?? this.storeId,
       store: store is _i3.Store? ? store : this.store?.copyWith(),
@@ -463,6 +491,18 @@ class ShopOrderUpdateTable extends _i1.UpdateTable<ShopOrderTable> {
     value,
   );
 
+  _i1.ColumnValue<String, String> shippingCompany(String? value) =>
+      _i1.ColumnValue(
+        table.shippingCompany,
+        value,
+      );
+
+  _i1.ColumnValue<String, String> trackingNumber(String? value) =>
+      _i1.ColumnValue(
+        table.trackingNumber,
+        value,
+      );
+
   _i1.ColumnValue<int, int> userId(int? value) => _i1.ColumnValue(
     table.userId,
     value,
@@ -551,6 +591,14 @@ class ShopOrderTable extends _i1.Table<int?> {
       'notes',
       this,
     );
+    shippingCompany = _i1.ColumnString(
+      'shippingCompany',
+      this,
+    );
+    trackingNumber = _i1.ColumnString(
+      'trackingNumber',
+      this,
+    );
     userId = _i1.ColumnInt(
       'userId',
       this,
@@ -600,6 +648,10 @@ class ShopOrderTable extends _i1.Table<int?> {
   late final _i1.ColumnEnum<_i2.OrderStatus> status;
 
   late final _i1.ColumnString notes;
+
+  late final _i1.ColumnString shippingCompany;
+
+  late final _i1.ColumnString trackingNumber;
 
   late final _i1.ColumnInt userId;
 
@@ -677,6 +729,8 @@ class ShopOrderTable extends _i1.Table<int?> {
     total,
     status,
     notes,
+    shippingCompany,
+    trackingNumber,
     userId,
     storeId,
     createdAt,

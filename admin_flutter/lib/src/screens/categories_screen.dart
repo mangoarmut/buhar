@@ -4,7 +4,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../services/image_upload_service.dart';
-import '../models/category.dart';
+import 'package:buhar_server_client/buhar_server_client.dart';
 import '../repositories/category_repository.dart';
 import '../widgets/admin_layout.dart';
 import '../theme/theme_provider.dart';
@@ -77,18 +77,21 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     );
 
     if (confirm == true) {
-      await _repository.delete(category.id);
-      _loadCategories();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kategori silindi')));
+      if (category.id != null) {
+        await _repository.delete(category.id!);
+        _loadCategories();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kategori silindi')));
+        }
       }
     }
   }
 
   // Bulk Selection
-  final Set<String> _selectedIds = {};
+  final Set<int> _selectedIds = {};
 
-  void _toggleSelection(String id) {
+  void _toggleSelection(int? id) {
+    if (id == null) return;
     setState(() {
       if (_selectedIds.contains(id)) {
         _selectedIds.remove(id);
@@ -331,7 +334,7 @@ class _CategorySidePanelState extends State<_CategorySidePanel> {
 
   final _repo = CategoryRepository();
   
-  String? _parentId;
+  int? _parentId; // Changed from String? to int?
   String? _imageUrl;
   bool _isSaving = false;
   bool _isUploading = false;
@@ -341,9 +344,13 @@ class _CategorySidePanelState extends State<_CategorySidePanel> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     try {
+      // Restore original logic
       final apiUrl = Provider.of<String>(context, listen: false);
       _uploadService = ImageUploadService(apiBaseUrl: apiUrl);
-    } catch (_) {}
+    } catch (_) {
+       // Fallback or just ignore if provider missing (safeguard)
+       _uploadService = ImageUploadService(apiBaseUrl: 'https://api.hlwlikit.com'); 
+    }
   }
 
   @override
@@ -353,8 +360,8 @@ class _CategorySidePanelState extends State<_CategorySidePanel> {
       _nameCtrl.text = widget.category!.name;
       _slugCtrl.text = widget.category!.slug;
       _descCtrl.text = widget.category!.description ?? '';
-      _seoTitleCtrl.text = widget.category!.seoTitle ?? '';
-      _seoDescCtrl.text = widget.category!.seoDescription ?? '';
+      // _seoTitleCtrl.text = widget.category!.seoTitle ?? ''; // specific fields removed
+      // _seoDescCtrl.text = widget.category!.seoDescription ?? '';
       _imageUrl = widget.category!.imageUrl;
       _parentId = widget.category!.parentId;
     }
@@ -382,21 +389,24 @@ class _CategorySidePanelState extends State<_CategorySidePanel> {
     setState(() => _isSaving = true);
     
     try {
-      final data = {
-        'name': _nameCtrl.text,
-        'slug': _slugCtrl.text,
-        'description': _descCtrl.text,
-        'image_url': _imageUrl,
-        'parent_id': _parentId,
-        'seo_title': _seoTitleCtrl.text.isEmpty ? null : _seoTitleCtrl.text,
-        'seo_description': _seoDescCtrl.text.isEmpty ? null : _seoDescCtrl.text,
-        'updated_at': DateTime.now().toIso8601String(),
-      };
+      final catId = widget.category?.id;
+      final newCategory = Category(
+        id: catId,
+        name: _nameCtrl.text,
+        slug: _slugCtrl.text,
+        description: _descCtrl.text,
+        imageUrl: _imageUrl,
+        parentId: _parentId ?? 0, // Assuming parentId is int in model (non-nullable)
+        // seoTitle: _seoTitleCtrl.text.isEmpty ? null : _seoTitleCtrl.text, // Removed
+        // seoDescription: _seoDescCtrl.text.isEmpty ? null : _seoDescCtrl.text, // Removed
+        updatedAt: DateTime.now(),
+        createdAt: widget.category?.createdAt ?? DateTime.now(),
+      );
 
-      if (widget.category == null) {
-        await _repo.create(data);
+      if (catId == null) {
+        await _repo.create(newCategory);
       } else {
-        await _repo.update(widget.category!.id, data);
+        await _repo.update(newCategory);
       }
       widget.onSave();
     } catch (e) {
@@ -539,7 +549,7 @@ class _CategorySidePanelState extends State<_CategorySidePanel> {
                     const SizedBox(height: 20),
                     
                     // Parent Category
-                    DropdownButtonFormField<String>(
+                    DropdownButtonFormField<int?>(
                       value: _parentId,
                       decoration: InputDecoration(
                         labelText: 'Üst Kategori',

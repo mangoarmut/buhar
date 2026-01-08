@@ -1,8 +1,9 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:excel/excel.dart';
-import 'package:flutter/foundation.dart'; // for kIsWeb
-import 'package:buhar_server_client/buhar_server_client.dart';
+import 'package:flutter/foundation.dart' hide Category; // for kIsWeb
+import 'package:flutter/material.dart' hide Category;
+import '../models/models.dart';
 import '../repositories/repositories.dart';
 
 class ExcelService {
@@ -64,14 +65,14 @@ class ExcelService {
              int? catId;
              if (catName != null) {
                // Simple match
-               final c = categories.firstWhere((c) => c.name.toLowerCase() == catName.toLowerCase().trim(), orElse: () => Category(name: 'Unknown', storeId: storeId)); 
+               final c = categories.firstWhere((c) => c.name.toLowerCase() == catName.toLowerCase().trim(), orElse: () => Category(name: 'Unknown', slug: 'unknown', parentId: 0)); 
                if (c.id != null) catId = c.id;
              }
 
              // Map Brand Name -> ID
              int? brandId;
              if (brandName != null) {
-                final b = brands.firstWhere((b) => b.name.toLowerCase() == brandName.toLowerCase().trim(), orElse: () => Brand(name: 'Unknown', storeId: storeId));
+                final b = brands.firstWhere((b) => b.name.toLowerCase() == brandName.toLowerCase().trim(), orElse: () => Brand(name: 'Unknown', slug: 'unknown'));
                 if (b.id != null) brandId = b.id;
              }
 
@@ -88,13 +89,13 @@ class ExcelService {
                price: price,
                costPrice: 0, // Default
                stockQuantity: stock,
-               sku: sku,
-               categoryId: catId,
-               brandId: brandId,
-               storeId: storeId,
+               sku: sku ?? '', // Ensure String
+               categoryId: catId ?? 0, 
+               brandId: brandId ?? 0, 
+               storeId: int.tryParse(storeId) ?? 0, // Ensure int not int?
                isActive: true,
                isFeatured: false,
-               images: [], // No images from Excel yet
+               // images: [], // Removed
              );
 
              try {

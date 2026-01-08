@@ -41,8 +41,8 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
   late TextEditingController _seoTitleController;
   late TextEditingController _seoDescController;
   
-  String? _selectedBrandId;
-  List<String> _selectedCategoryIds = [];
+  int? _selectedBrandId; // Serverpod int
+  List<int> _selectedCategoryIds = []; // Serverpod list<int>
   String? _imageUrl;
   bool _isActive = true;
   
@@ -62,7 +62,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
   bool _isUploading = false;
   
   // Track locally created product ID for new products
-  String? _localProductId;
+  int? _localProductId; // Serverpod int
 
   @override
   void didChangeDependencies() {
@@ -91,23 +91,17 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
     _seoDescController = TextEditingController(text: p?.seoDescription ?? '');
     
     _selectedBrandId = p?.brandId;
-    _selectedCategoryIds = List.from(p?.categoryIds ?? []);
-    
-    // Legacy support for single categoryId
-    if (p?.categoryId != null && !_selectedCategoryIds.contains(p!.categoryId)) {
-      _selectedCategoryIds.add(p.categoryId!);
+    _selectedCategoryIds = [];
+    if (p?.categoryId != null && p!.categoryId != 0) {
+      _selectedCategoryIds.add(p!.categoryId);
     }
 
     _imageUrl = p?.imageUrl;
     _galleryUrls = List.from(p?.galleryUrls ?? []);
     _isActive = p?.isActive ?? true;
     
-    // Load specifications
-    if (p?.specifications != null) {
-      _specifications = p!.specifications!.entries
-          .map((e) => {'key': e.key, 'value': e.value})
-          .toList();
-    }
+    // Specifications not supported in current model
+    _specifications = [];
   }
 
   Future<void> _loadData() async {
@@ -117,8 +111,8 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
       final categories = await _categoryRepo.getCategories();
       final attributes = await _attributeRepo.getAttributes(); // NEW: Load attributes
       
-      if (widget.product != null) {
-        final variants = await _productRepo.getVariants(widget.product!.id);
+      if (widget.product != null && widget.product!.id != null) {
+        final variants = await _productRepo.getVariants(widget.product!.id!);
         if (mounted) setState(() => _variants = variants);
       }
 
@@ -602,7 +596,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                            // Delete button
                            IconButton(
                              icon: const Icon(LucideIcons.trash2, size: 16, color: Colors.red),
-                             onPressed: () => _deleteVariant(v.id),
+                             onPressed: v.id != null ? () => _deleteVariant(v.id!) : null,
                              tooltip: 'Sil',
                            ),
                          ],
@@ -667,18 +661,18 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
       for (var v in variants) {
         final randomSuffix = DateTime.now().microsecondsSinceEpoch.toString().substring(10);
         
-        final variantData = {
-          'product_id': productId,
-          'name': v['name'],
-          'sku': v['sku'].isNotEmpty ? v['sku'] : '${_skuController.text}-${v['name']}-$randomSuffix', 
-          'price': v['price'],
-          'stock_quantity': v['stock'],
-          'stock_status': (v['stock'] as int) > 0 ? 'in_stock' : 'out_of_stock',
-          'options': v['options'],
-          'is_active': v['is_active'] ?? true,
-        };
+        final variant = ProductVariant(
+          productId: productId,
+          name: v['name'],
+          sku: v['sku'].isNotEmpty ? v['sku'] : '${_skuController.text}-${v['name']}-$randomSuffix',
+          price: (v['price'] as num).toDouble(),
+          stockQuantity: v['stock'] as int,
+          stockStatus: (v['stock'] as int) > 0 ? StockStatus.inStock : StockStatus.outOfStock,
+          options: v['options'],
+          isActive: v['is_active'] ?? true,
+        );
         
-        await _productRepo.createVariant(variantData);
+        await _productRepo.createVariant(variant);
         count++;
       }
       
@@ -690,7 +684,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
     }
   }
 
-  Future<void> _deleteVariant(String id) async {
+  Future<void> _deleteVariant(int id) async {
     try {
       await _productRepo.deleteVariant(id);
       _loadData(); 
@@ -703,7 +697,9 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
     setState(() => _isSaving = true);
     try {
       for (var v in _variants) {
-        await _productRepo.deleteVariant(v.id);
+        if (v.id != null) {
+          await _productRepo.deleteVariant(v.id!);
+        }
       }
       _loadData();
     } catch (e) {
@@ -717,7 +713,8 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
   void _adjustVariantPrice(int index, double delta) {
     setState(() {
       final v = _variants[index];
-      final newPrice = ((v.price ?? 0) + delta).clamp(0.0, double.infinity);
+      final currentPrice = (v.price ?? 0).toDouble();
+      final newPrice = (currentPrice + delta).clamp(0.0, double.infinity);
       _variants[index] = v.copyWith(price: newPrice);
     });
   }
@@ -726,7 +723,8 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
   void _adjustVariantStock(int index, int delta) {
     setState(() {
       final v = _variants[index];
-      final newStock = (v.stockQuantity + delta).clamp(0, 99999);
+      final currentStock = (v.stockQuantity ?? 0).toInt(); // Ensure int
+      final newStock = (currentStock + delta).clamp(0, 99999);
       _variants[index] = v.copyWith(stockQuantity: newStock);
     });
   }
@@ -763,9 +761,13 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                        label: Text(c.name),
                        selected: isSelected,
                        onSelected: (val) {
+                         if (c.id == null) return;
                          setState(() {
-                           if (val) _selectedCategoryIds.add(c.id);
-                           else _selectedCategoryIds.remove(c.id);
+                           if (val) {
+                             _selectedCategoryIds.add(c.id!);
+                           } else {
+                             _selectedCategoryIds.remove(c.id!);
+                           }
                          });
                        },
                      );
@@ -781,12 +783,14 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
                      width: 400,
                      child: QuickCategoryAddSheet(
                        onSaved: (Category newCategory) {
-                         setState(() {
-                           _categories.add(newCategory);
-                           // Auto-select the newly created category
-                           _selectedCategoryIds.add(newCategory.id);
-                         });
-                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${newCategory.name} eklendi ve seçildi.')));
+                         if (newCategory.id != null) {
+                           setState(() {
+                             _categories.add(newCategory);
+                             // Auto-select the newly created category
+                             _selectedCategoryIds.add(newCategory.id!);
+                           });
+                           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${newCategory.name} eklendi ve seçildi.')));
+                         }
                        },
                      ),
                    );
@@ -800,7 +804,7 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
            Row(
              children: [
                Expanded(
-                 child: DropdownButtonFormField<String>(
+                 child: DropdownButtonFormField<int?>(
                    value: _selectedBrandId,
                    decoration: const InputDecoration(
                      labelText: 'Marka',
@@ -1144,37 +1148,44 @@ class _ProductEditScreenState extends State<ProductEditScreen> {
     setState(() => _isSaving = true);
     
     try {
-      final data = {
-        'name': _nameController.text,
-        'slug': _slugController.text,
-        'sku': _skuController.text,
-        'description': _descriptionController.text,
-        'price': double.tryParse(_priceController.text) ?? 0.0,
-        'compare_price': double.tryParse(_comparePriceController.text),
-        'stock_quantity': int.tryParse(_stockController.text) ?? 0,
-        'brand_id': _selectedBrandId,
-        'category_id': _selectedCategoryIds.isNotEmpty ? _selectedCategoryIds.first : null,
-        'category_ids': _selectedCategoryIds,
-        'image_url': _imageUrl,
-        'gallery_urls': _galleryUrls,
-        'is_active': _isActive,
-        'store_id': Provider.of<UserProvider>(context, listen: false).assignedStoreId,
-        // NEW: Specifications - convert list to map
-        'specifications': _specifications.isNotEmpty 
-            ? { for (var spec in _specifications.where((s) => s['key']?.isNotEmpty == true)) spec['key']!: spec['value'] ?? '' }
-            : null,
-        'seo_title': _seoTitleController.text.isNotEmpty ? _seoTitleController.text : null,
-        'seo_description': _seoDescController.text.isNotEmpty ? _seoDescController.text : null,
-      };
+      final storeIdStr = Provider.of<UserProvider>(context, listen: false).assignedStoreId;
+      final storeId = int.tryParse(storeIdStr ?? '0') ?? 0;
       
-      data['stock_status'] = (data['stock_quantity'] as int) > 0 ? 'in_stock' : 'out_of_stock';
+      final stockQty = int.tryParse(_stockController.text) ?? 0;
+      final stockStatus = stockQty > 0 ? StockStatus.inStock : StockStatus.outOfStock;
+
+      final product = Product(
+        id: existingId,
+        name: _nameController.text,
+        slug: _slugController.text.isNotEmpty ? _slugController.text : _nameController.text.toLowerCase().replaceAll(' ', '-'),
+        sku: _skuController.text,
+        description: _descriptionController.text,
+        price: double.tryParse(_priceController.text) ?? 0.0,
+        comparePrice: double.tryParse(_comparePriceController.text),
+        stockQuantity: stockQty,
+        stockStatus: stockStatus,
+        brandId: _selectedBrandId ?? 0, // Serverpod int
+        categoryId: _selectedCategoryIds.isNotEmpty ? _selectedCategoryIds.first : 0, // Serverpod int
+        imageUrl: _imageUrl,
+        galleryUrls: _galleryUrls,
+        isActive: _isActive,
+        storeId: storeId,
+        /* specifications: _specifications.isNotEmpty 
+            ? { for (var spec in _specifications.where((s) => s['key']?.isNotEmpty == true)) spec['key']!: spec['value'] ?? '' }
+            : null, */
+        seoTitle: _seoTitleController.text.isNotEmpty ? _seoTitleController.text : null,
+        seoDescription: _seoDescController.text.isNotEmpty ? _seoDescController.text : null,
+        // Default values for other fields if needed
+        isFeatured: false,
+        costPrice: 0.0,
+      );
       
       if (existingId == null) {
-        final newProduct = await _productRepo.create(data);
+        final newProduct = await _productRepo.create(product);
         _localProductId = newProduct.id;
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ürün oluşturuldu, düzenlemeye devam edebilirsiniz.'), backgroundColor: Colors.green));
       } else {
-        await _productRepo.update(existingId, data);
+        await _productRepo.update(product);
         if (!closeOnSave) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Değişiklikler kaydedildi.'), backgroundColor: Colors.green));
         }

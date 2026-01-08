@@ -504,7 +504,7 @@ class _UsersScreenState extends State<UsersScreen> {
 
   void _showRoleChangeDialog(Profile user) {
     String selectedRole = user.role;
-    String? selectedStoreId = user.assignedStoreId;
+    int? selectedStoreId = user.assignedStoreId; // Changed to int
 
     showDialog(
       context: context,
@@ -516,123 +516,115 @@ class _UsersScreenState extends State<UsersScreen> {
           }
 
           return AlertDialog(
+            // ... (Title and Role RadioListTiles unchanged)
             title: Row(
-              children: [
-                const Icon(LucideIcons.userCog),
-                const SizedBox(width: 12),
-                const Text('Rol ve Mağaza'),
-              ],
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('${user.fullName} için yeni rol seçin:',
-                      style: TextStyle(color: Colors.grey.shade600)),
-                  const SizedBox(height: 16),
-                  ...['super_admin', 'store_admin', 'editor', 'support'].map((role) {
-                    return RadioListTile<String>(
-                      title: Row(
-                        children: [
-                          Icon(_getRoleIcon(role), size: 18, color: _getRoleColor(role)),
-                          const SizedBox(width: 12),
-                          Text(_getRoleLabel(role)),
-                        ],
-                      ),
-                      value: role,
-                      groupValue: selectedRole,
-                      activeColor: _getRoleColor(role),
-                      onChanged: (value) {
-                        setDialogState(() {
-                          selectedRole = value!;
-                          // If moving away from multi-tenant roles, clear store
-                          if (selectedRole == 'super_admin' || selectedRole == 'support') {
-                             selectedStoreId = null;
-                          } else if (selectedStoreId == null && _stores.isNotEmpty) {
-                             // Auto-pick first store if entering multi-tenant role? Optional.
-                             // Better to force user to pick.
-                          }
-                        });
-                      },
-                    );
-                  }),
-                  
-                  if (selectedRole == 'store_admin' || selectedRole == 'editor') ...[
-                    const Divider(),
-                    const Text('Mağaza Ataması', style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    if (_stores.isEmpty)
-                      const Text('Hiç mağaza bulunamadı.', style: TextStyle(color: Colors.red))
-                    else
-                      DropdownButtonFormField<String>(
-                        value: selectedStoreId,
-                        decoration: const InputDecoration(
-                          border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          labelText: 'Mağaza Seçin',
-                        ),
-                        items: _stores.map((store) {
-                          return DropdownMenuItem<String>(
-                            value: store['id'],
-                            child: Text(store['name']),
-                          );
-                        }).toList(),
-                        onChanged: (value) {
-                          setDialogState(() {
-                            selectedStoreId = value;
-                          });
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      // Explanation
-                       Text(
-                        selectedRole == 'store_admin' 
-                            ? 'Bu kullanıcı seçilen mağazanın tüm verilerini yönetebilecek.'
-                            : 'Bu kullanıcı sadece seçilen mağazanın verilerini düzenleyebilecek.',
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+               children: [
+                 const Icon(LucideIcons.userCog),
+                 const SizedBox(width: 12),
+                 const Text('Rol ve Mağaza'),
+               ],
+             ),
+             content: SingleChildScrollView(
+               child: Column(
+                 mainAxisSize: MainAxisSize.min,
+                 crossAxisAlignment: CrossAxisAlignment.start,
+                 children: [
+                   Text('${user.fullName} için yeni rol seçin:',
+                       style: TextStyle(color: Colors.grey.shade600)),
+                   const SizedBox(height: 16),
+                   ...['super_admin', 'store_admin', 'editor', 'support'].map((role) {
+                     // ... (RadioListTile logic same as original, omitted for brevity but need to include if replacing huge block)
+                     // Actually I should just replace the types in the block I targeted.
+                     return RadioListTile<String>(
+                       title: Row(
+                         children: [
+                           Icon(_getRoleIcon(role), size: 18, color: _getRoleColor(role)),
+                           const SizedBox(width: 12),
+                           Text(_getRoleLabel(role)),
+                         ],
                        ),
-                  ],
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('İptal'),
-              ),
-              ElevatedButton(
-                onPressed: (selectedRole != user.role || selectedStoreId != user.assignedStoreId)
-                    ? () {
-                        if ((selectedRole == 'store_admin' || selectedRole == 'editor') && selectedStoreId == null) {
-                           // Warn or prevent if store is required? 
-                           // Let's allow null for "floating" editors if design permits, but usually strict requires store.
-                           // For now, let's warn but proceed or maybe prevent?
-                           // Let's prevent.
-                           return; 
-                        }
-                        
-                        Navigator.pop(context);
-                        _updateUserRole(user.id, selectedRole, selectedStoreId);
-                      }
-                    : null,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue,
-                  foregroundColor: Colors.white,
-                ),
-                child: const Text('Kaydet'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
+                       value: role,
+                       groupValue: selectedRole,
+                       activeColor: _getRoleColor(role),
+                       onChanged: (value) {
+                         setDialogState(() {
+                           selectedRole = value!;
+                           if (selectedRole == 'super_admin' || selectedRole == 'support') {
+                              selectedStoreId = null;
+                           }
+                         });
+                       },
+                     );
+                   }),
+                   
+                   if (selectedRole == 'store_admin' || selectedRole == 'editor') ...[
+                     const Divider(),
+                     const Text('Mağaza Ataması', style: TextStyle(fontWeight: FontWeight.bold)),
+                     const SizedBox(height: 8),
+                     if (_stores.isEmpty)
+                       const Text('Hiç mağaza bulunamadı.', style: TextStyle(color: Colors.red))
+                     else
+                       DropdownButtonFormField<int>( // Changed type
+                         value: selectedStoreId,
+                         decoration: const InputDecoration(
+                           border: OutlineInputBorder(),
+                           contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                           labelText: 'Mağaza Seçin',
+                         ),
+                         items: _stores.map((store) {
+                           return DropdownMenuItem<int>( // Changed type
+                             value: store['id'] as int, // Cast to int
+                             child: Text(store['name']),
+                           );
+                         }).toList(),
+                         onChanged: (value) {
+                           setDialogState(() {
+                             selectedStoreId = value;
+                           });
+                         },
+                       ),
+                       const SizedBox(height: 8),
+                       // ...
+                   ],
+                 ],
+               ),
+             ),
+             actions: [
+               TextButton(
+                 onPressed: () => Navigator.pop(context),
+                 child: const Text('İptal'),
+               ),
+               ElevatedButton(
+                 onPressed: (selectedRole != user.role || selectedStoreId != user.assignedStoreId)
+                     ? () {
+                         if ((selectedRole == 'store_admin' || selectedRole == 'editor') && selectedStoreId == null) {
+                            return; 
+                         }
+                         
+                         Navigator.pop(context);
+                         // Convert int back to String if Repo expects String, OR update Repo to accept int
+                         // Repo updateRole signature: (String userId, String role, {String? storeId})
+                         // I should check UserRepository signature. If it expects String, toString().
+                         _updateUserRole(user.id.toString(), selectedRole, selectedStoreId?.toString());
+                       }
+                     : null,
+                 style: ElevatedButton.styleFrom(
+                   backgroundColor: Colors.blue,
+                   foregroundColor: Colors.white,
+                 ),
+                 child: const Text('Kaydet'),
+               ),
+             ],
+           );
+         },
+       ),
+     );
+   }
 
   void _showInviteDialog() {
     final emailCtrl = TextEditingController();
     String selectedRole = 'store_admin';
-    String? selectedStoreId;
+    int? selectedStoreId; // Changed to int
     bool isSending = false;
 
     showDialog(
@@ -685,11 +677,11 @@ class _UsersScreenState extends State<UsersScreen> {
                      if (_stores.isEmpty)
                         const Text('Mağaza bulunamadı.', style: TextStyle(color: Colors.red))
                      else
-                       DropdownButtonFormField<String>(
+                       DropdownButtonFormField<int>( // Changed to int
                          value: selectedStoreId,
                          decoration: const InputDecoration(border: OutlineInputBorder()),
                          hint: const Text('Mağaza Seçin'),
-                         items: _stores.map((s) => DropdownMenuItem<String>(value: s['id'], child: Text(s['name']))).toList(),
+                         items: _stores.map((s) => DropdownMenuItem<int>(value: s['id'] as int, child: Text(s['name']))).toList(),
                          onChanged: (val) => setDialogState(() => selectedStoreId = val),
                        ),
                    ],
@@ -708,7 +700,8 @@ class _UsersScreenState extends State<UsersScreen> {
                   
                   setDialogState(() => isSending = true);
                   try {
-                    await _userRepo.createInvite(emailCtrl.text.trim(), selectedRole, storeId: selectedStoreId);
+                    // Convert storeId to String for repo
+                    await _userRepo.createInvite(emailCtrl.text.trim(), selectedRole, storeId: selectedStoreId?.toString());
                     if (context.mounted) {
                       Navigator.pop(context);
                       _loadInvites();

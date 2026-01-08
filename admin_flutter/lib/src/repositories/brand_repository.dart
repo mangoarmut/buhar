@@ -1,5 +1,5 @@
 import 'package:buhar_server_client/buhar_server_client.dart';
-import '../../main.dart';
+import '../serverpod_client.dart';
 
 class BrandRepository {
   final Client _client = AppServerpod.client;

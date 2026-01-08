@@ -20,8 +20,18 @@ abstract class Store implements _i1.SerializableModel {
     this.logoUrl,
     this.themeConfig,
     bool? isActive,
+    double? commissionRate,
+    String? commissionType,
+    double? minOrderAmount,
+    bool? maintenanceMode,
+    bool? isSuspended,
     DateTime? createdAt,
   }) : isActive = isActive ?? true,
+       commissionRate = commissionRate ?? 0.0,
+       commissionType = commissionType ?? 'percentage',
+       minOrderAmount = minOrderAmount ?? 0.0,
+       maintenanceMode = maintenanceMode ?? false,
+       isSuspended = isSuspended ?? false,
        createdAt = createdAt ?? DateTime.now();
 
   factory Store({
@@ -31,6 +41,11 @@ abstract class Store implements _i1.SerializableModel {
     String? logoUrl,
     String? themeConfig,
     bool? isActive,
+    double? commissionRate,
+    String? commissionType,
+    double? minOrderAmount,
+    bool? maintenanceMode,
+    bool? isSuspended,
     DateTime? createdAt,
   }) = _StoreImpl;
 
@@ -42,6 +57,11 @@ abstract class Store implements _i1.SerializableModel {
       logoUrl: jsonSerialization['logoUrl'] as String?,
       themeConfig: jsonSerialization['themeConfig'] as String?,
       isActive: jsonSerialization['isActive'] as bool,
+      commissionRate: (jsonSerialization['commissionRate'] as num).toDouble(),
+      commissionType: jsonSerialization['commissionType'] as String,
+      minOrderAmount: (jsonSerialization['minOrderAmount'] as num).toDouble(),
+      maintenanceMode: jsonSerialization['maintenanceMode'] as bool,
+      isSuspended: jsonSerialization['isSuspended'] as bool,
       createdAt: _i1.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
@@ -63,6 +83,16 @@ abstract class Store implements _i1.SerializableModel {
 
   bool isActive;
 
+  double commissionRate;
+
+  String commissionType;
+
+  double minOrderAmount;
+
+  bool maintenanceMode;
+
+  bool isSuspended;
+
   DateTime createdAt;
 
   /// Returns a shallow copy of this [Store]
@@ -75,6 +105,11 @@ abstract class Store implements _i1.SerializableModel {
     String? logoUrl,
     String? themeConfig,
     bool? isActive,
+    double? commissionRate,
+    String? commissionType,
+    double? minOrderAmount,
+    bool? maintenanceMode,
+    bool? isSuspended,
     DateTime? createdAt,
   });
   @override
@@ -87,6 +122,11 @@ abstract class Store implements _i1.SerializableModel {
       if (logoUrl != null) 'logoUrl': logoUrl,
       if (themeConfig != null) 'themeConfig': themeConfig,
       'isActive': isActive,
+      'commissionRate': commissionRate,
+      'commissionType': commissionType,
+      'minOrderAmount': minOrderAmount,
+      'maintenanceMode': maintenanceMode,
+      'isSuspended': isSuspended,
       'createdAt': createdAt.toJson(),
     };
   }
@@ -107,6 +147,11 @@ class _StoreImpl extends Store {
     String? logoUrl,
     String? themeConfig,
     bool? isActive,
+    double? commissionRate,
+    String? commissionType,
+    double? minOrderAmount,
+    bool? maintenanceMode,
+    bool? isSuspended,
     DateTime? createdAt,
   }) : super._(
          id: id,
@@ -115,6 +160,11 @@ class _StoreImpl extends Store {
          logoUrl: logoUrl,
          themeConfig: themeConfig,
          isActive: isActive,
+         commissionRate: commissionRate,
+         commissionType: commissionType,
+         minOrderAmount: minOrderAmount,
+         maintenanceMode: maintenanceMode,
+         isSuspended: isSuspended,
          createdAt: createdAt,
        );
 
@@ -129,6 +179,11 @@ class _StoreImpl extends Store {
     Object? logoUrl = _Undefined,
     Object? themeConfig = _Undefined,
     bool? isActive,
+    double? commissionRate,
+    String? commissionType,
+    double? minOrderAmount,
+    bool? maintenanceMode,
+    bool? isSuspended,
     DateTime? createdAt,
   }) {
     return Store(
@@ -138,6 +193,11 @@ class _StoreImpl extends Store {
       logoUrl: logoUrl is String? ? logoUrl : this.logoUrl,
       themeConfig: themeConfig is String? ? themeConfig : this.themeConfig,
       isActive: isActive ?? this.isActive,
+      commissionRate: commissionRate ?? this.commissionRate,
+      commissionType: commissionType ?? this.commissionType,
+      minOrderAmount: minOrderAmount ?? this.minOrderAmount,
+      maintenanceMode: maintenanceMode ?? this.maintenanceMode,
+      isSuspended: isSuspended ?? this.isSuspended,
       createdAt: createdAt ?? this.createdAt,
     );
   }

@@ -39,10 +39,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       final userProvider = Provider.of<UserProvider>(context, listen: false);
       final storeId = userProvider.currentStoreId;
       
-      final dailySales = await _orderRepo.getDailySales(days: _selectedDays, storeId: storeId);
+      final dailySales = await _orderRepo.getDailySales(days: _selectedDays, storeId: int.tryParse(storeId ?? "0"));
       final dailyRegistrations = await _userRepo.getDailyRegistrations(days: _selectedDays);
-      final statusCounts = await _orderRepo.getStatusCounts(storeId: storeId);
-      final topProducts = await _orderRepo.getTopSellingProducts(storeId: storeId);
+      final statusCounts = await _orderRepo.getStatusCounts(storeId: int.tryParse(storeId ?? "0"));
+      final topProducts = await _orderRepo.getTopSellingProducts(storeId: int.tryParse(storeId ?? "0"));
       
       if (mounted) {
         setState(() {

@@ -136,7 +136,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
     if (confirmed == true) {
       try {
-        await Future.wait(_selectedIds.map((id) => _orderRepo.deleteOrder(id.toString())));
+        await Future.wait(_selectedIds.map((id) => _orderRepo.deleteOrder(id))); // Just pass int id
         
         setState(() => _selectedIds.clear());
         _loadOrders();
@@ -148,11 +148,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
           );
         }
       } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Silme Hatası: $e'), backgroundColor: Colors.red),
-          );
-        }
       }
     }
   }
@@ -248,7 +243,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
     
     try {
       final userProvider = Provider.of<UserProvider>(context, listen: false);
-      final storeId = userProvider.currentStoreId;
+      final storeIdStr = userProvider.currentStoreId;
+      final storeId = int.tryParse(storeIdStr ?? '0'); // Convert String? to int?
 
       final orders = await _orderRepo.getOrders(
         page: loadMore ? _currentPage + 1 : 1,
@@ -282,9 +278,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
     }
   }
 
+
   Future<void> _loadStatusCounts() async {
     final userProvider = Provider.of<UserProvider>(context, listen: false);
-    final storeId = userProvider.currentStoreId;
+    final storeId = int.tryParse(userProvider.currentStoreId ?? '0');
     
     final counts = await _orderRepo.getStatusCounts(storeId: storeId);
     setState(() => _statusCounts = counts);

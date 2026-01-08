@@ -134,9 +134,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         if (widget.product == null) {
           // Create
           final newProduct = Product(
+            storeId: 1, // Default store ID
             name: name,
             slug: slug,
             sku: sku,
+            categoryId: _selectedCategoryId ?? 0,
             description: _descriptionController.text,
             price: price,
             comparePrice: double.tryParse(_comparePriceController.text),
@@ -147,8 +149,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             isActive: _isActive,
             seoTitle: _seoTitleController.text,
             seoDescription: _seoDescController.text,
-            categoryId: _selectedCategoryId, 
-            brandId: _selectedBrandId,
+            brandId: _selectedBrandId ?? 0,
           );
           
           final created = await _productRepo.create(newProduct);
@@ -172,8 +173,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           p.isActive = _isActive;
           p.seoTitle = _seoTitleController.text;
           p.seoDescription = _seoDescController.text;
-          p.categoryId = _selectedCategoryId;
-          p.brandId = _selectedBrandId;
+          p.categoryId = _selectedCategoryId ?? 0;
+          p.brandId = _selectedBrandId ?? 0;
+          // p.specifications = {}; // Removed from model
           
           await _productRepo.update(p);
         }

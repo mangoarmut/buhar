@@ -54,22 +54,22 @@ class _FinanceScreenState extends State<FinanceScreen> {
       final storeId = userProvider.currentStoreId;
       
       // Load real revenue data
-      final revenue = await _orderRepo.getTotalRevenue(storeId: storeId);
-      final thisMonthRev = await _orderRepo.getThisMonthRevenue(storeId: storeId);
-      final orderCount = await _orderRepo.getCount(storeId: storeId);
+      final revenue = await _orderRepo.getTotalRevenue(storeId: int.tryParse(storeId ?? "0"));
+      final thisMonthRev = await _orderRepo.getThisMonthRevenue(storeId: int.tryParse(storeId ?? "0"));
+      final orderCount = await _orderRepo.getCount(storeId: int.tryParse(storeId ?? "0"));
       
       // Real chart data
-      final weeklyData = await _orderRepo.getWeeklySales(storeId: storeId);
-      final monthlyData = await _orderRepo.getMonthlyRevenue(storeId: storeId);
+      final weeklyData = await _orderRepo.getWeeklySales(storeId: int.tryParse(storeId ?? "0"));
+      final monthlyData = await _orderRepo.getMonthlyRevenue(storeId: int.tryParse(storeId ?? "0"));
       
       // Commission calculation (10%)
       final commission = revenue * 0.10;
       final net = revenue - commission;
       
       // Recent orders as transactions
-      final recentOrders = await _orderRepo.getRecent(limit: 5, storeId: storeId);
+      final recentOrders = await _orderRepo.getRecent(limit: 5, storeId: int.tryParse(storeId ?? "0"));
       final transactions = recentOrders.map((order) => _Transaction(
-        id: order.orderNumber ?? order.id.substring(0, 8),
+        id: order.orderNumber ?? order.id.toString().substring(0, order.id.toString().length > 8 ? 8 : null),
         date: order.createdAt ?? DateTime.now(),
         amount: order.total ?? 0,
         type: 'order',

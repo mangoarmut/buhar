@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import '../models/category.dart';
+import 'package:buhar_server_client/buhar_server_client.dart';
 import '../theme/theme_provider.dart';
 
 class BulkCategoryUpdateDialog extends StatefulWidget {
   final int selectedCount;
   final List<Category> categories;
-  final Function(String categoryId) onUpdate;
+  final Function(int categoryId) onUpdate; // Changed to int
 
   const BulkCategoryUpdateDialog({
     super.key,
@@ -19,7 +19,7 @@ class BulkCategoryUpdateDialog extends StatefulWidget {
 }
 
 class _BulkCategoryUpdateDialogState extends State<BulkCategoryUpdateDialog> {
-  String? _selectedCategoryId;
+  int? _selectedCategoryId; // Changed to int
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +33,7 @@ class _BulkCategoryUpdateDialogState extends State<BulkCategoryUpdateDialog> {
           children: [
             const Text('Seçili ürünlerin taşınacağı yeni kategoriyi seçin:'),
             const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
+            DropdownButtonFormField<int>( // Changed to int
               value: _selectedCategoryId,
               decoration: const InputDecoration(
                 labelText: 'Yeni Kategori',

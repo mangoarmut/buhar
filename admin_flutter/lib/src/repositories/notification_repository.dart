@@ -5,7 +5,7 @@ class NotificationRepository {
   
   Future<List<NotificationItem>> getNotifications() async {
     try {
-      final result = await AppServerpod.client.notification.getNotifications();
+      final result = await AppServerpod.client.notification.getNotifications(limit: 50, page: 1);
       return result.map((e) => _mapToLocal(e)).toList();
     } catch (e) {
       return [];
@@ -17,7 +17,7 @@ class NotificationRepository {
      // To keep it simple and creating LESS migration debt, let's just fetch recent 50 and filter.
      // Or rely on getNotifications returning all.
      try {
-       final result = await AppServerpod.client.notification.getNotifications(limit: 50);
+       final result = await AppServerpod.client.notification.getNotifications(limit: 50, page: 1);
        return result.where((e) => !e.isRead).map((e) => _mapToLocal(e)).toList();
      } catch (e) {
        return [];

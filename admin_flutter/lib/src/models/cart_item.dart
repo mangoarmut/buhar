@@ -1,5 +1,5 @@
 
-import 'product.dart';
+import 'package:buhar_server_client/buhar_server_client.dart';
 
 class CartItem {
   final Product product;
