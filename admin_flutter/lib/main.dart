@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:provider/provider.dart';
-import 'src/auth_gate.dart';
 import 'src/auth_gate.dart';
 import 'src/screens/dashboard_screen.dart';
 import 'src/screens/login_screen.dart';
@@ -24,22 +22,8 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Load environment variables from build-time constants (--dart-define)
-  const supabaseUrl = String.fromEnvironment('SUPABASE_URL', defaultValue: 'https://api.buhar.co');
-  const supabaseKey = String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJzdXBhYmFzZSIsImlhdCI6MTc2NzY2MjQ2MCwiZXhwIjo0OTIzMzM2MDYwLCJyb2xlIjoiYW5vbiJ9.oRV5KrO-8-UwckB1ciPj0CHlIImX05RDUwafleR-CRk');
-  // Default to localhost for dev if not provided (or error out)
   // Default to localhost for dev if not provided (or error out)
   const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8080');
-
-  debugPrint('Initializing Supabase...');
-  try {
-    await Supabase.initialize(
-      url: supabaseUrl,
-      anonKey: supabaseKey,
-    );
-    debugPrint('Supabase Initialized Successfully');
-  } catch (e) {
-    debugPrint('Supabase Init Failed (Expected if offline/migrated): $e');
-  }
   
   // Initialize Notification Service (FCM)
   // We don't await this to block app startup, but we start it early.
@@ -68,25 +52,6 @@ void main() async {
     return true;
   };
 
-  /* Supabase Disabled for Serverpod Migration
-  if (supabaseUrl.isEmpty || supabaseKey.isEmpty) {
-    debugPrint('⚠️ Missing SUPABASE_URL. Please run with ./run_local.sh');
-    // throw Exception('Missing SUPABASE_URL. Run with ./run_local.sh');
-  }
-
-  debugPrint('Initializing Supabase with URL: ${supabaseUrl.length > 10 ? supabaseUrl.substring(0, 10) : supabaseUrl}...');
-  
-  try {
-    await Supabase.initialize(
-      url: supabaseUrl,
-      anonKey: supabaseKey,
-    );
-    debugPrint('Supabase Initialized Successfully');
-  } catch (e, stack) {
-    debugPrint('❌ Supabase Init Failed: $e');
-  }
-  */
-
   debugPrint('Initializing Serverpod with URL: $apiBaseUrl');
   await AppServerpod.initialize(apiBaseUrl);
 
@@ -99,7 +64,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => NotificationProvider()), 
         Provider<String>(create: (_) => apiBaseUrl),
         Provider<Client>.value(value: AppServerpod.client), // Serverpod Client
-        ChangeNotifierProvider<SessionManager>.value(value: AppServerpod.sessionManager), // Serverpod Session (Fixed: was Provider)
+        ChangeNotifierProvider<SessionManager>.value(value: AppServerpod.sessionManager), // Serverpod Session
       ],
       child: const MyApp(),
     ),
