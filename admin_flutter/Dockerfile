@@ -24,7 +24,7 @@ ARG API_BASE_URL
 
 # Build for web
 # Pass the build args as dart-define
-RUN flutter build web --release --web-renderer html \
+RUN flutter build web --release \
     --dart-define=API_BASE_URL=$API_BASE_URL
 
 # Stage 2: Serve with Nginx
