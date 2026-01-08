@@ -13,6 +13,13 @@ services:
       - "traefik.http.routers.buhar-server.tls=true"
       - "traefik.http.routers.buhar-server.tls.certresolver=letsencrypt"
       - "traefik.http.services.buhar-server.loadbalancer.server.port=8080"
+
+      # Insights Router (Port 8081)
+      - "traefik.http.routers.buhar-insights.rule=Host(`insights.buhar.co`)"
+      - "traefik.http.routers.buhar-insights.entrypoints=http,https"
+      - "traefik.http.routers.buhar-insights.tls=true"
+      - "traefik.http.routers.buhar-insights.tls.certresolver=letsencrypt"
+      - "traefik.http.services.buhar-insights.loadbalancer.server.port=8081"
     environment:
       - DB_HOST=postgres
       - DB_PORT=5432
