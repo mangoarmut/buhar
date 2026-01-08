@@ -1,13 +1,10 @@
 # Build stage
 FROM dart:3.8.0 AS build
-# Set working directory to the specific server package
+# Set working directory
 WORKDIR /app
 
-# Copy the server package from the monorepo root
-COPY buhar_server/buhar_server_server/ .
-
-# Note: If there are shared packages (e.g. client), copy them here too.
-# files are now in /app/
+# Copy the server package
+COPY . .
 
 # Install dependencies and compile the server executable
 RUN dart pub get
