@@ -20,6 +20,24 @@ export async function signInWithGoogle() {
     return { success: true, data }
 }
 
+export async function signInWithFacebook() {
+    const supabase = createClient()
+
+    const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'facebook',
+        options: {
+            redirectTo: `${window.location.origin}/auth/callback`,
+        },
+    })
+
+    if (error) {
+        console.error('Facebook sign in error:', error)
+        return { success: false, error: error.message }
+    }
+
+    return { success: true, data }
+}
+
 export async function signInWithEmail(email: string, password: string) {
     const supabase = createClient()
 
