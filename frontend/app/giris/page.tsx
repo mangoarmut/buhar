@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { signInWithGoogle, signInWithFacebook } from '@/lib/auth'
 import { Button } from '@/components/ui/button'
 import { useTheme } from 'next-themes'
-import { Loader2 } from 'lucide-icons'
+import { Loader2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 
