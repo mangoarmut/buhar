@@ -3,14 +3,17 @@ FROM ghcr.io/cirruslabs/flutter:3.27.1 AS build
 
 WORKDIR /app
 
-# Copy pubspec files
-COPY pubspec.yaml pubspec.lock ./
+# Copy the shared client package (Required for ../buhar_server/buhar_server_client dependency)
+COPY buhar_server/buhar_server_client /app/buhar_server/buhar_server_client
+
+# Copy the admin application
+COPY admin_flutter /app/admin_flutter
+
+# Set working directory to the admin app
+WORKDIR /app/admin_flutter
 
 # Get dependencies
 RUN flutter pub get
-
-# Copy the rest of the application code
-COPY . .
 
 # Build args
 ARG API_BASE_URL
@@ -24,7 +27,7 @@ RUN flutter build web --release --web-renderer html \
 FROM nginx:alpine
 
 # Copy the build output to Nginx's html directory
-COPY --from=build /app/build/web /usr/share/nginx/html
+COPY --from=build /app/admin_flutter/build/web /usr/share/nginx/html
 
 # Copy a custom Nginx configuration to handle SPA routing (Client-side routing)
 # We will create next a simple default.conf and put it in /etc/nginx/conf.d/default.conf
