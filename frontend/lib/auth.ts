@@ -1,4 +1,6 @@
 import { createClient } from '@/lib/supabase/client'
+import { auth } from './firebase'
+import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth'
 
 export async function signInWithGoogle() {
     const supabase = createClient()
@@ -107,4 +109,42 @@ export async function getSession() {
     }
 
     return session
+}
+
+export async function signInWithPhone(phoneNumber: string, verifier: RecaptchaVerifier) {
+    try {
+        const confirmationResult = await signInWithPhoneNumber(auth, phoneNumber, verifier)
+        return { success: true, data: confirmationResult }
+    } catch (error: any) {
+        console.error('Phone sign in error:', error)
+        return { success: false, error: error.message }
+    }
+}
+
+export async function verifyPhoneCode(confirmationResult: ConfirmationResult, code: string) {
+    try {
+        const result = await confirmationResult.confirm(code)
+        const user = result.user
+        const idToken = await user.getIdToken()
+
+        // Call Supabase Edge Function to exchange Firebase Token for Supabase Session
+        const supabase = createClient()
+        const { data, error } = await supabase.functions.invoke('auth-firebase-login', {
+            body: { idToken },
+        })
+
+        if (error) throw error
+
+        if (data?.session) {
+             const { error: sessionError } = await supabase.auth.setSession(data.session)
+             if (sessionError) throw sessionError
+             return { success: true, data: user }
+        }
+
+        throw new Error('No session returned from server')
+
+    } catch (error: any) {
+        console.error('Verify code error:', error)
+        return { success: false, error: error.message }
+    }
 }

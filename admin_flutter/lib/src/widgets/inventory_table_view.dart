@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:ui';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/product.dart';
 import '../models/product_variant.dart';
@@ -536,25 +537,50 @@ class _StockBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Color color;
+    String label;
+    
     if (stock <= 0) {
       color = Colors.red;
+      label = 'Tükendi';
     } else if (stock <= 10) {
       color = Colors.orange;
+      label = 'Kritik';
     } else {
       color = Colors.green;
+      label = 'Yeterli';
     }
     
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
+        // Dot indicator
         Container(
-          width: 8,
-          height: 8,
+          width: 6,
+          height: 6,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
+        // Stock number with tabular figures
         Text(
-          stock.toString(),
-          style: TextStyle(fontWeight: FontWeight.bold, color: color),
+          stock.toString().padLeft(3),
+          style: TextStyle(
+            fontWeight: FontWeight.w600, 
+            color: color,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        const SizedBox(width: 8),
+        // Status label pill
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.w600),
+          ),
         ),
       ],
     );

@@ -16,9 +16,12 @@ import { Textarea } from "@/components/ui/textarea"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Separator } from "@/components/ui/separator"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { ArrowLeft, Truck, Shield, Lock, CheckCircle2, Building2, Wallet, Loader2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { NotificationBanner } from "@/components/pwa/notification-banner"
+import ReactMarkdown from 'react-markdown' // Optional if using markdown, or just render text
 
 interface PaymentMethod {
   id: string
@@ -55,6 +58,10 @@ export default function CheckoutPage() {
   const [codPosEnabled, setCodPosEnabled] = useState(false)
   const [codPosCommission, setCodPosCommission] = useState(3)
 
+  // Policies
+  const [policyTerms, setPolicyTerms] = useState("")
+  const [policyPrivacy, setPolicyPrivacy] = useState("")
+
   // Form state
   const [formData, setFormData] = useState({
     firstName: "",
@@ -80,7 +87,7 @@ export default function CheckoutPage() {
           supabase.auth.getUser(),
           supabase.from('payment_methods').select('*').eq('is_active', true).order('id'),
           supabase.from('stores')
-            .select('theme_config, shipping_settings, payment_settings')
+            .select('theme_config, shipping_settings, payment_settings, policy_terms, policy_privacy')
             .eq('domain', window.location.hostname.replace('www.', ''))
             .single()
         ])
@@ -120,6 +127,10 @@ export default function CheckoutPage() {
           setCodCashFee(store.payment_settings?.cod_cash_fee || 10)
           setCodPosEnabled(store.payment_settings?.cod_pos_enabled || false)
           setCodPosCommission(store.payment_settings?.cod_pos_commission || 3)
+
+          // Policies
+          setPolicyTerms(store.policy_terms || "Sözleşme metni bulunamadı.")
+          setPolicyPrivacy(store.policy_privacy || "Gizlilik politikası bulunamadı.")
 
           // Iyzico Check
           iyzicoEnabled = store.payment_settings?.iyzico_enabled === true
@@ -582,7 +593,7 @@ export default function CheckoutPage() {
                             </div>
                             {method.additional_fee > 0 && (
                               <div className="text-xs font-semibold bg-accent px-2 py-1 rounded">
-                                +{method.additional_fee} TL
+                                +${method.additional_fee} TL
                               </div>
                             )}
                           </Label>
@@ -608,13 +619,40 @@ export default function CheckoutPage() {
                 <div className="flex items-start gap-3 p-4 rounded-lg border-2 border-primary/30 bg-primary/5">
                   <Checkbox id="terms" required className="mt-0.5 border-2 border-primary data-[state=checked]:bg-primary" />
                   <Label htmlFor="terms" className="text-sm text-foreground leading-relaxed cursor-pointer">
-                    <Link href="#" className="text-primary font-medium hover:underline">
-                      Satış Sözleşmesi
-                    </Link>{" "}
-                    ve{" "}
-                    <Link href="#" className="text-primary font-medium hover:underline">
-                      Gizlilik Politikası
-                    </Link>
+
+                    {/* Terms Dialog */}
+                    <Dialog>
+                      <DialogTrigger asChild>
+                        <span className="text-primary font-medium hover:underline cursor-pointer">Satış Sözleşmesi</span>
+                      </DialogTrigger>
+                      <DialogContent className="max-w-2xl max-h-[80vh]">
+                        <DialogHeader>
+                          <DialogTitle>Mesafeli Satış Sözleşmesi</DialogTitle>
+                        </DialogHeader>
+                        <ScrollArea className="h-[60vh] mt-4 p-4 border rounded-md">
+                          <div className="prose prose-sm dark:prose-invert">
+                            <ReactMarkdown>{policyTerms}</ReactMarkdown>
+                          </div>
+                        </ScrollArea>
+                      </DialogContent>
+                    </Dialog>
+                    {" "}ve{" "}
+                    {/* Privacy Dialog */}
+                    <Dialog>
+                      <DialogTrigger asChild>
+                        <span className="text-primary font-medium hover:underline cursor-pointer">Gizlilik Politikası</span>
+                      </DialogTrigger>
+                      <DialogContent className="max-w-2xl max-h-[80vh]">
+                        <DialogHeader>
+                          <DialogTitle>Gizlilik Politikası ve KVKK</DialogTitle>
+                        </DialogHeader>
+                        <ScrollArea className="h-[60vh] mt-4 p-4 border rounded-md">
+                          <div className="prose prose-sm dark:prose-invert">
+                            <ReactMarkdown>{policyPrivacy}</ReactMarkdown>
+                          </div>
+                        </ScrollArea>
+                      </DialogContent>
+                    </Dialog>
                     'nı okudum ve kabul ediyorum.
                   </Label>
                 </div>

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:ui';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/order.dart';
 import '../theme/theme_provider.dart';
@@ -193,7 +194,10 @@ class _OrderTableRow extends StatelessWidget {
               flex: 2, 
               child: Text(
                 _formatCurrency(order.total), 
-                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontFamily: 'Monospace')
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               )
             ),
             
@@ -322,7 +326,13 @@ class _OrderCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Tutar', style: theme.textTheme.labelSmall),
-                        Text(_formatCurrency(order.total), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                        Text(
+                          _formatCurrency(order.total), 
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
                       ],
                     ),
                     _OrderStatusBadge(status: order.status),

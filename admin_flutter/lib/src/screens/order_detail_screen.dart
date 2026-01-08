@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:ui';
 import '../theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
@@ -233,28 +234,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Left Column (Items & Shipping)
+                          // Left Column - Main Content (Products only)
                           Expanded(
-                            flex: 2,
-                            child: Column(
-                              children: [
-                                _buildProductsSection(),
-                                const SizedBox(height: 24),
-                                _buildShippingSection(),
-                              ],
-                            ),
+                            flex: 3,
+                            child: _buildProductsSection(),
                           ),
                           const SizedBox(width: 24),
-                          // Right Column (Customer & Notes)
+                          // Right Column - Combined Info Panel
                           Expanded(
-                            flex: 1,
-                            child: Column(
-                              children: [
-                                _buildCustomerSection(),
-                                const SizedBox(height: 24),
-                                _buildNotesSection(),
-                              ],
-                            ),
+                            flex: 2,
+                            child: _buildCombinedInfoPanel(),
                           ),
                         ],
                       )
@@ -539,8 +528,166 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: TextStyle(fontWeight: isBold ? FontWeight.bold : FontWeight.normal, fontSize: fontSize)),
-          Text(_formatCurrency(value), style: TextStyle(fontWeight: isBold ? FontWeight.bold : FontWeight.normal, color: color, fontSize: fontSize)),
+          Text(
+            _formatCurrency(value), 
+            style: TextStyle(
+              fontWeight: isBold ? FontWeight.bold : FontWeight.normal, 
+              color: color, 
+              fontSize: fontSize,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  /// Combined Info Panel - Müşteri, Teslimat, Notlar tek kartta
+  Widget _buildCombinedInfoPanel() {
+    final theme = Theme.of(context);
+    
+    return Card(
+      elevation: 0,
+      color: theme.cardTheme.color,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12), 
+        side: BorderSide(color: theme.dividerColor),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // === MÜŞTERİ BİLGİLERİ ===
+            Row(
+              children: [
+                Icon(LucideIcons.user, size: 16, color: theme.primaryColor),
+                const SizedBox(width: 8),
+                Text('Müşteri', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              leading: CircleAvatar(
+                radius: 18,
+                backgroundColor: theme.primaryColor.withOpacity(0.1),
+                child: Text(_order!.customerName[0].toUpperCase(), style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.bold)),
+              ),
+              title: Text(_order!.customerName, style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(_order!.customerEmail, style: theme.textTheme.bodySmall),
+            ),
+            if (_order!.customerPhone.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(LucideIcons.phone, size: 14, color: Colors.grey),
+                  const SizedBox(width: 8),
+                  Text(_order!.customerPhone, style: theme.textTheme.bodySmall),
+                  const Spacer(),
+                  TextButton.icon(
+                    onPressed: () => _launchWhatsApp(_order!.customerPhone),
+                    icon: Icon(LucideIcons.messageCircle, size: 14, color: AppColors.whatsapp),
+                    label: Text('WhatsApp', style: TextStyle(fontSize: 12, color: AppColors.whatsapp)),
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                  ),
+                ],
+              ),
+            ],
+            
+            const Divider(height: 32),
+            
+            // === TESLİMAT ADRESİ ===
+            Row(
+              children: [
+                Icon(LucideIcons.mapPin, size: 16, color: theme.primaryColor),
+                const SizedBox(width: 8),
+                Text('Teslimat Adresi', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(LucideIcons.copy, size: 14, color: Colors.grey),
+                  tooltip: 'Adresi Kopyala',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  onPressed: () {
+                    final addr = _order!.shippingAddress;
+                    final text = "${_order!.customerName}\n${addr['address_line'] ?? addr['address'] ?? ''}\n${addr['district']} / ${addr['city']}\nTel: ${_order!.customerPhone}";
+                    Clipboard.setData(ClipboardData(text: text));
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Adres kopyalandı')));
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(_order!.customerName, style: const TextStyle(fontWeight: FontWeight.w500)),
+            Text('${_order!.shippingAddress['address_line'] ?? _order!.shippingAddress['address'] ?? ''}', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+            Text('${_order!.shippingAddress['district']} / ${_order!.shippingAddress['city']}', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+            
+            const Divider(height: 32),
+            
+            // === KARGO BİLGİSİ ===
+            Row(
+              children: [
+                Icon(LucideIcons.truck, size: 16, color: theme.primaryColor),
+                const SizedBox(width: 8),
+                Text('Kargo', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: _showShippingDialog,
+                  icon: const Icon(LucideIcons.pencil, size: 12),
+                  label: const Text('Düzenle', style: TextStyle(fontSize: 12)),
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (_order!.shippingCompany != null) ...[
+              _buildInfoRow(LucideIcons.building2, 'Firma', _order!.shippingCompany!),
+              _buildInfoRow(LucideIcons.hash, 'Takip No', _order!.trackingNumber ?? '-'),
+            ] else
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(8)),
+                child: Row(
+                  children: [
+                    Icon(LucideIcons.alertCircle, color: Colors.orange, size: 16),
+                    const SizedBox(width: 8),
+                    const Text('Kargo bilgisi girilmemiş', style: TextStyle(color: Colors.orange, fontSize: 12)),
+                  ],
+                ),
+              ),
+            
+            const Divider(height: 32),
+            
+            // === NOTLAR ===
+            Row(
+              children: [
+                Icon(LucideIcons.stickyNote, size: 16, color: theme.primaryColor),
+                const SizedBox(width: 8),
+                Text('Notlar', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(LucideIcons.edit2, size: 14),
+                  onPressed: _editNotes,
+                  tooltip: 'Düzenle',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Colors.yellow.shade50, borderRadius: BorderRadius.circular(8)),
+              child: Text(
+                _order!.notes ?? 'Not yok.',
+                style: TextStyle(color: Colors.orange.shade800, fontSize: 13, fontStyle: _order!.notes == null ? FontStyle.italic : FontStyle.normal),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

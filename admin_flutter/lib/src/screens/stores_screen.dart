@@ -236,7 +236,7 @@ class _StoresScreenState extends State<StoresScreen> {
               child: GridView.builder(
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 400,
-                  mainAxisExtent: 180,
+                  mainAxisExtent: 220,
                   crossAxisSpacing: 24,
                   mainAxisSpacing: 24,
                 ),

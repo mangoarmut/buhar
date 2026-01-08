@@ -1,6 +1,7 @@
 // lib/firebase.ts
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getMessaging, getToken, isSupported } from "firebase/messaging";
+import { getAuth } from "firebase/auth";
 
 // TODO: Replace with your actual Firebase Project configuration
 // from Firebase Console -> Project Settings -> General -> Your Apps -> Web App
@@ -16,6 +17,7 @@ const firebaseConfig = {
 
 // Initialize Firebase only once
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+export const auth = getAuth(app);
 
 export const requestForToken = async () => {
   try {
