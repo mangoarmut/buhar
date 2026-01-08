@@ -1,52 +1,79 @@
-import type { Metadata } from "next"
-import { headers } from "next/headers"
-import { notFound } from "next/navigation"
-import { getStoreByDomain } from "@/lib/api/stores"
-import { Card, CardContent } from "@/components/ui/card"
-import { ScrollText } from "lucide-react"
+'use client';
 
-export const metadata: Metadata = {
-    title: "İptal ve İade Koşulları",
-    description: "Satın aldığınız ürünlerin iptal ve iade süreçleri hakkında bilgiler.",
-}
+import { useEffect, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import ReactMarkdown from 'react-markdown';
 
-export default async function CancellationPage() {
-    const headersList = await headers()
-    const domain = headersList.get("host") || ""
-    const store = await getStoreByDomain(domain)
+export default function IptalIadePage() {
+    const [policy, setPolicy] = useState<string>('');
+    const [storeName, setStoreName] = useState<string>('');
+    const [loading, setLoading] = useState(true);
 
-    if (!store) {
-        return notFound()
+    useEffect(() => {
+        async function loadPolicy() {
+            try {
+                const supabase = createClient();
+                const domain = window.location.hostname;
+
+                const { data, error } = await supabase
+                    .from('stores')
+                    .select('name, policy_refund')
+                    .eq('domain', domain)
+                    .single();
+
+                if (error) throw error;
+
+                setStoreName(data.name || '');
+                setPolicy(data.policy_refund || `# İptal ve İade Koşulları
+
+## Cayma Hakkı
+
+14 gün içinde cayma hakkınız bulunmaktadır.
+
+## İade Süreci
+
+Ürünü orijinal ambalajı ile birlikte geri gönderebilirsiniz.
+
+## İletişim
+
+Detaylı bilgi için müşteri hizmetlerimiz ile iletişime geçebilirsiniz.`);
+            } catch (error) {
+                console.error('Error loading policy:', error);
+                setPolicy('İptal ve iade koşulları yüklenirken bir hata oluştu.');
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        loadPolicy();
+    }, []);
+
+    if (loading) {
+        return (
+            <div className="min-h-screen flex items-center justify-center">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+            </div>
+        );
     }
 
-    const policyText = store.policy_cancellation
-
     return (
-        <div className="container mx-auto px-4 py-8 md:py-12 max-w-4xl">
-            <div className="text-center mb-10">
-                <h1 className="text-3xl font-bold tracking-tight text-foreground mb-4">İptal ve İade Koşulları</h1>
-                <p className="text-muted-foreground text-lg">
-                    Mesafeli satış sözleşmesi ve iade süreçleri hakkında detaylı bilgiler.
-                </p>
-            </div>
+        <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+            <div className="max-w-4xl mx-auto bg-white rounded-lg shadow-sm p-8">
+                <h1 className="text-3xl font-bold text-gray-900 mb-2">İptal ve İade Koşulları</h1>
+                {storeName && (
+                    <p className="text-sm text-gray-600 mb-8">{storeName}</p>
+                )}
 
-            <Card>
-                <CardContent className="p-6 md:p-10">
-                    {policyText ? (
-                        <div className="prose prose-stone dark:prose-invert max-w-none whitespace-pre-wrap">
-                            {policyText}
-                        </div>
-                    ) : (
-                        <div className="text-center py-10">
-                            <div className="mx-auto bg-muted rounded-full w-16 h-16 flex items-center justify-center mb-4">
-                                <ScrollText className="h-8 w-8 text-muted-foreground" />
-                            </div>
-                            <h3 className="text-lg font-semibold mb-2">Henüz Eklenmedi</h3>
-                            <p className="text-muted-foreground">Bu mağaza için henüz detaylı iptal ve iade koşulları metni girilmemiştir.</p>
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
+                <article className="prose prose-blue max-w-none">
+                    <ReactMarkdown>{policy}</ReactMarkdown>
+                </article>
+
+                <div className="mt-8 pt-6 border-t border-gray-200">
+                    <p className="text-sm text-gray-500">
+                        Son güncelleme: {new Date().toLocaleDateString('tr-TR')}
+                    </p>
+                </div>
+            </div>
         </div>
-    )
+    );
 }
