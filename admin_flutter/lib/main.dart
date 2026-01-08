@@ -68,9 +68,10 @@ void main() async {
     return true;
   };
 
+  /* Supabase Disabled for Serverpod Migration
   if (supabaseUrl.isEmpty || supabaseKey.isEmpty) {
     debugPrint('⚠️ Missing SUPABASE_URL. Please run with ./run_local.sh');
-    throw Exception('Missing SUPABASE_URL. Run with ./run_local.sh');
+    // throw Exception('Missing SUPABASE_URL. Run with ./run_local.sh');
   }
 
   debugPrint('Initializing Supabase with URL: ${supabaseUrl.length > 10 ? supabaseUrl.substring(0, 10) : supabaseUrl}...');
@@ -83,17 +84,8 @@ void main() async {
     debugPrint('Supabase Initialized Successfully');
   } catch (e, stack) {
     debugPrint('❌ Supabase Init Failed: $e');
-    debugPrint(stack.toString());
-    // Show a simple error screen if init fails
-    runApp(MaterialApp(
-      home: Scaffold(
-        body: Center(
-          child: Text('Supabase Init Failed:\n$e', textAlign: TextAlign.center, style: const TextStyle(color: Colors.red)),
-        ),
-      ),
-    ));
-    return;
   }
+  */
 
   debugPrint('Initializing Serverpod with URL: $apiBaseUrl');
   await AppServerpod.initialize(apiBaseUrl);
@@ -107,7 +99,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => NotificationProvider()), 
         Provider<String>(create: (_) => apiBaseUrl),
         Provider<Client>.value(value: AppServerpod.client), // Serverpod Client
-        Provider<SessionManager>.value(value: AppServerpod.sessionManager), // Serverpod Session
+        ChangeNotifierProvider<SessionManager>.value(value: AppServerpod.sessionManager), // Serverpod Session (Fixed: was Provider)
       ],
       child: const MyApp(),
     ),
