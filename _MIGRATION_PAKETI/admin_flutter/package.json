@@ -1,0 +1,11 @@
+{
+    "name": "admin_flutter_scripts",
+    "version": "1.0.0",
+    "description": "Scripts for admin panel setup",
+    "main": "setup-hlw-cors.mjs",
+    "dependencies": {
+        "@aws-sdk/client-s3": "^3.400.0",
+        "dotenv": "^16.3.1"
+    },
+    "type": "module"
+}

@@ -1,0 +1,62 @@
+# FCM Integration Plan
+
+## Goal
+Integrate Firebase Cloud Messaging (FCM) to enable push notifications for:
+1.  **Admin (Flutter):** Receive real-time alerts for new orders, stock issues, etc.
+2.  **Customer (Web/Next.js):** Receive order updates, marketing messages, etc. (Future proofing).
+
+## User Review Required
+> [!IMPORTANT]
+> **Firebase Project Setup:** You will need to create a project in the Firebase Console (console.firebase.google.com).
+> *   **Android:** Download `google-services.json` and place it in `admin_flutter/android/app/`.
+> *   **iOS:** Download `GoogleService-Info.plist` and place it in `admin_flutter/ios/Runner/`.
+> *   **Web:** Get the Firebase Web Config object to use in the Next.js app.
+> I will handle the code integration, but you must provide these configuration files/values.
+
+## Proposed Changes
+
+### 1. Admin Flutter ([admin_flutter/](file:///home/gokhan/Masa%C3%BCst%C3%BC/hlwlikit/admin_flutter))
+
+#### Dependencies
+*   [x] Add `firebase_core`, `firebase_messaging`.
+*   [x] Add `flutter_local_notifications` for showing heads-up notifications while the app is open.
+
+#### Configuration
+*   **Android:** Update `android/build.gradle` and `android/app/build.gradle` to include Google Services plugin. Update `AndroidManifest.xml`.
+*   **iOS:** Update `Runner/AppDelegate.swift` and `Info.plist` for APNs.
+
+#### Implementation
+*   [x] Create [lib/src/services/notification_service.dart](file:///home/gokhan/Masa%C3%BCst%C3%BC/hlwlikit/admin_flutter/lib/src/services/notification_service.dart):
+    *   [x] Initialize Firebase.
+    *   [x] Request permissions.
+    *   [x] Get FCM Token (and print it for testing).
+    *   [x] Handle background/terminated messages.
+    *   [x] Handle foreground messages using Local Notifications (so the admin hears a sound even if looking at the app).
+*   [x] Update [lib/main.dart](file:///home/gokhan/Masa%C3%BCst%C3%BC/hlwlikit/admin_flutter/lib/main.dart) to initialize this service.
+
+### 2. Customer Web (`frontend/`)
+
+#### Dependencies
+*   Add [firebase](file:///home/gokhan/Masa%C3%BCst%C3%BC/hlwlikit/admin_flutter/lib/src/services/notification_service.dart#10-16) package (if not present, or use standard web setup).
+
+#### Implementation
+*   [x] Create [public/firebase-messaging-sw.js](file:///home/gokhan/Masa%C3%BCst%C3%BC/hlwlikit/frontend/public/firebase-messaging-sw.js) (Service Worker) to handle background notifications.
+*   [x] Create `lib/firebase.js` (or `utils/firebase.ts`) to initialize the app setup.
+*   [x] Add a hook/component to request permission and get the token on client load.
+
+### 3. Backend (Supabase Edge Function)
+*   [x] Refactor `notify-users` to use FCM Legacy API.
+*   [x] Add **Guest Email Fallback**: If no FCM token found (Guest), send email via Resend.
+*   [x] Add **Multi-tenant Branding**: Fetch store name and prepend to notification title.
+*   [x] Add **Admin Notifications**: Notify store admins on new order (INSERT).
+
+---
+
+## Verification Plan
+
+### Manual Verification
+1.  **Token Generation:** Run both apps and verify in the console that a valid FCM token is generated.
+2.  **Test Message:** Use the "Firebase Cloud Messaging - Test" page in the Firebase Console to send a test message to the specific device token.
+    *   **Background:** Verify notification appears in system tray.
+    *   **Foreground:** Verify notification appears (via Local Auth for Flutter, or console/toast for Web).
+3.  **Visuals:** Ensure notifications don't break existing UI themes.

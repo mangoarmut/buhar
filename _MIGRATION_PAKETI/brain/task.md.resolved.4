@@ -1,0 +1,15 @@
+# SMS Authentication Implementation
+
+- [ ] **Frontend Configuration**
+    - [/] Update [frontend/lib/firebase.ts](file:///home/gokhan/Masa%C3%BCst%C3%BC/hlwlikit/frontend/lib/firebase.ts) to export `auth`.
+    - [/] Update [frontend/lib/auth.ts](file:///home/gokhan/Masa%C3%BCst%C3%BC/hlwlikit/frontend/lib/auth.ts) with [signInWithPhone](file:///home/gokhan/Masa%C3%BCst%C3%BC/hlwlikit/frontend/lib/auth.ts#114-123) and [verifyPhoneCode](file:///home/gokhan/Masa%C3%BCst%C3%BC/hlwlikit/frontend/lib/auth.ts#124-151).
+- [ ] **Backend (Edge Function)**
+    - [ ] Create `supabase/functions/auth-firebase-login` directory.
+    - [/] Implement token verification and user syncing in `index.ts`.
+    - [/] Deploy Edge Function.
+- [ ] **Frontend UI**
+    - [/] Add Phone Login Tab to Login Screen.
+    - [ ] Implement reCAPTCHA container.
+    - [ ] Connect UI to `signInWithPhone` and `verifyPhoneCode`.
+- [ ] **Verification**
+    - [ ] Verify functionality with real phone number.

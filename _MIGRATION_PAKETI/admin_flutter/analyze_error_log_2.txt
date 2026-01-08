@@ -1,0 +1,259 @@
+Resolving dependencies...
+Downloading packages...
+  app_links 6.4.1 (7.0.0 available)
+  archive 3.6.1 (4.0.7 available)
+  characters 1.4.0 (1.4.1 available)
+  flutter_markdown_plus 1.0.6 (1.0.7 available)
+  image 4.3.0 (4.7.2 available)
+  matcher 0.12.17 (0.12.18 available)
+  material_color_utilities 0.11.1 (0.13.0 available)
+  test_api 0.7.7 (0.7.8 available)
+Got dependencies!
+8 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing admin_flutter...                                      
+
+warning • Unused import: 'package:google_fonts/google_fonts.dart' • lib/main.dart:3:8 • unused_import
+warning • Duplicate import • lib/main.dart:7:8 • duplicate_import
+warning • Unused import: 'package:supabase_flutter/supabase_flutter.dart' • lib/src/auth_gate.dart:2:8 • unused_import
+warning • The left operand can't be null, so the right operand is never executed • lib/src/models/cart_item.dart:10:44 • dead_null_aware_expression
+warning • The value of the local variable 'randomCode' isn't used • lib/src/repositories/product_repository.dart:437:15 • unused_local_variable
+warning • The value of the local variable 'catCode' isn't used • lib/src/repositories/product_repository.dart:849:13 • unused_local_variable
+   info • The import of 'dart:ui' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/material.dart' • lib/src/screens/analytics_screen.dart:5:8 • unnecessary_import
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/analytics_screen.dart:235:57 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/analytics_screen.dart:287:38 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/analytics_screen.dart:356:65 • deprecated_member_use
+warning • The value of the local variable 'gradientColors' isn't used • lib/src/screens/analytics_screen.dart:378:23 • unused_local_variable
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/analytics_screen.dart:470:57 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/analytics_screen.dart:507:22 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/analytics_screen.dart:509:41 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/analytics_screen.dart:525:28 • deprecated_member_use
+warning • Unused import: '../widgets/admin_layout.dart' • lib/src/screens/attribute_detail_screen.dart:7:8 • unused_import
+warning • Unused import: 'dashboard_screen.dart' • lib/src/screens/attribute_detail_screen.dart:8:8 • unused_import
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/attribute_detail_screen.dart:171:17 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/attribute_list_screen.dart:160:68 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/attribute_list_screen.dart:203:59 • deprecated_member_use
+warning • Unused import: 'dart:typed_data' • lib/src/screens/branding_screen.dart:1:8 • unused_import
+warning • Unused import: 'package:http/http.dart' • lib/src/screens/branding_screen.dart:6:8 • unused_import
+warning • Unused import: 'dart:convert' • lib/src/screens/branding_screen.dart:7:8 • unused_import
+warning • Unused import: '../theme/theme_provider.dart' • lib/src/screens/branding_screen.dart:8:8 • unused_import
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/branding_screen.dart:471:41 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/brands_screen.dart:322:40 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/brands_screen.dart:330:46 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/brands_screen.dart:445:47 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/brands_screen.dart:447:66 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/brands_screen.dart:494:57 • deprecated_member_use
+warning • Unused import: '../widgets/admin_layout.dart' • lib/src/screens/categories_screen.dart:8:8 • unused_import
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/categories_screen.dart:329:40 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/categories_screen.dart:337:46 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/categories_screen.dart:449:23 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/categories_screen.dart:469:47 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/categories_screen.dart:471:66 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/categories_screen.dart:518:57 • deprecated_member_use
+warning • Unused import: '../../widgets/admin_layout.dart' • lib/src/screens/cms/blog_screen.dart:6:8 • unused_import
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/cms/blog_screen.dart:130:33 • deprecated_member_use
+warning • Unused import: '../../widgets/admin_layout.dart' • lib/src/screens/cms/pages_screen.dart:5:8 • unused_import
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/cms/pages_screen.dart:125:27 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/coming_soon_screen.dart:25:53 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/coupon_detail_screen.dart:200:35 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/coupon_detail_screen.dart:287:41 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/coupons_screen.dart:151:73 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/coupons_screen.dart:151:104 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/coupons_screen.dart:170:77 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/coupons_screen.dart:170:107 • deprecated_member_use
+warning • Unused import: 'package:supabase_flutter/supabase_flutter.dart' • lib/src/screens/create_order_screen.dart:5:8 • unused_import
+warning • The value of the field '_customerRepo' isn't used • lib/src/screens/create_order_screen.dart:22:9 • unused_field
+warning • The value of the field '_orderRepo' isn't used • lib/src/screens/create_order_screen.dart:23:9 • unused_field
+warning • The value of the field '_calculatingPromo' isn't used • lib/src/screens/create_order_screen.dart:34:8 • unused_field
+warning • The declaration '_removeFromCart' isn't referenced • lib/src/screens/create_order_screen.dart:71:8 • unused_element
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/create_order_screen.dart:239:63 • deprecated_member_use
+warning • The declaration '_selectAll' isn't referenced • lib/src/screens/customers_screen.dart:105:8 • unused_element
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/customers_screen.dart:558:55 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/customers_screen.dart:580:50 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/customers_screen.dart:582:69 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/customers_screen.dart:599:51 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/customers_screen.dart:601:70 • deprecated_member_use
+warning • The declaration '_buildStatRow' isn't referenced • lib/src/screens/customers_screen.dart:718:10 • unused_element
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/customers_screen.dart:728:28 • deprecated_member_use
+warning • Unused import: 'coming_soon_screen.dart' • lib/src/screens/dashboard_screen.dart:31:8 • unused_import
+warning • The value of the field '_weeklyOrders' isn't used • lib/src/screens/dashboard_screen.dart:68:13 • unused_field
+warning • The value of the field '_orderStatusBreakdown' isn't used • lib/src/screens/dashboard_screen.dart:69:20 • unused_field
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/dashboard_screen.dart:375:64 • deprecated_member_use
+warning • The value of the local variable 'periodLabel' isn't used • lib/src/screens/dashboard_screen.dart:472:12 • unused_local_variable
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/dashboard_screen.dart:595:46 • deprecated_member_use
+warning • The value of the local variable 'statuses' isn't used • lib/src/screens/dashboard_screen.dart:626:11 • unused_local_variable
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/dashboard_screen.dart:757:58 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/login_screen.dart:105:41 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/login_screen.dart:123:46 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/login_screen.dart:158:43 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/login_screen.dart:160:62 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/messages_screen.dart:140:56 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/messages_screen.dart:218:51 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/messages_screen.dart:233:44 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/messages_screen.dart:339:40 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/messages_screen.dart:349:50 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/messages_screen.dart:468:57 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/notifications_screen.dart:230:63 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/notifications_screen.dart:239:30 • deprecated_member_use
+   info • The import of 'package:flutter/services.dart' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/material.dart' • lib/src/screens/order_detail_screen.dart:2:8 • unnecessary_import
+warning • Unused import: '../widgets/admin_layout.dart' • lib/src/screens/order_detail_screen.dart:9:8 • unused_import
+warning • Unused import: 'dashboard_screen.dart' • lib/src/screens/order_detail_screen.dart:11:8 • unused_import
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/order_detail_screen.dart:163:20 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/order_detail_screen.dart:349:59 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/order_detail_screen.dart:351:78 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/order_detail_screen.dart:381:63 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/order_detail_screen.dart:383:82 • deprecated_member_use
+warning • The value of the local variable 'isDesktop' isn't used • lib/src/screens/orders_screen.dart:394:11 • unused_local_variable
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/orders_screen.dart:495:42 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/orders_screen.dart:497:61 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/orders_screen.dart:768:58 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/orders_screen.dart:770:77 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/orders_screen.dart:845:40 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/orders_screen.dart:855:49 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/orders_screen.dart:894:64 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/orders_screen.dart:987:20 • deprecated_member_use
+   info • 'activeColor' is deprecated and shouldn't be used. Use activeThumbColor instead. This feature was deprecated after v3.31.0-2.0.pre • lib/src/screens/payment_settings_screen.dart:141:17 • deprecated_member_use
+warning • Unused import: '../widgets/admin_layout.dart' • lib/src/screens/product_detail_screen.dart:9:8 • unused_import
+warning • Unused import: 'dashboard_screen.dart' • lib/src/screens/product_detail_screen.dart:10:8 • unused_import
+warning • The value of the field '_selectedCategoryId' isn't used • lib/src/screens/product_detail_screen.dart:45:11 • unused_field
+warning • The declaration '_showCategorySelectionDialog' isn't referenced • lib/src/screens/product_detail_screen.dart:387:16 • unused_element
+warning • The declaration '_buildProductTypeSelector' isn't referenced • lib/src/screens/product_detail_screen.dart:1345:10 • unused_element
+   info • 'MaterialStateProperty' is deprecated and shouldn't be used. Use WidgetStateProperty instead. Moved to the Widgets layer to make code available outside of Material. This feature was deprecated after v3.19.0-0.3.pre • lib/src/screens/product_detail_screen.dart:1377:30 • deprecated_member_use
+   info • 'MaterialState' is deprecated and shouldn't be used. Use WidgetState instead. Moved to the Widgets layer to make code available outside of Material. This feature was deprecated after v3.19.0-0.3.pre • lib/src/screens/product_detail_screen.dart:1379:37 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/product_detail_screen.dart:1381:43 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/product_detail_screen.dart:1384:60 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/product_detail_screen.dart:1396:37 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/product_detail_screen.dart:1398:56 • deprecated_member_use
+warning • The '!' will have no effect because the receiver can't be null • lib/src/screens/product_detail_screen.dart:1421:118 • unnecessary_non_null_assertion
+warning • The declaration '_showVariantDialog' isn't referenced • lib/src/screens/product_detail_screen.dart:1431:16 • unused_element
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/product_detail_screen.dart:1527:70 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/product_detail_screen.dart:1528:77 • deprecated_member_use
+warning • The declaration '_cartesian' isn't referenced • lib/src/screens/product_detail_screen.dart:1711:17 • unused_element
+warning • The declaration '_formatCurrency' isn't referenced • lib/src/screens/product_detail_screen.dart:1748:10 • unused_element
+warning • The operand can't be 'null', so the condition is always 'true' • lib/src/screens/product_detail_screen.dart:1755:27 • unnecessary_null_comparison
+   info • 'activeColor' is deprecated and shouldn't be used. Use activeThumbColor instead. This feature was deprecated after v3.31.0-2.0.pre • lib/src/screens/product_detail_screen.dart:1771:15 • deprecated_member_use
+   info • 'activeColor' is deprecated and shouldn't be used. Use activeThumbColor instead. This feature was deprecated after v3.31.0-2.0.pre • lib/src/screens/product_detail_screen.dart:1780:15 • deprecated_member_use
+   info • 'activeColor' is deprecated and shouldn't be used. Use activeThumbColor instead. This feature was deprecated after v3.31.0-2.0.pre • lib/src/screens/product_detail_screen.dart:1789:15 • deprecated_member_use
+   info • 'activeColor' is deprecated and shouldn't be used. Use activeThumbColor instead. This feature was deprecated after v3.31.0-2.0.pre • lib/src/screens/product_detail_screen.dart:1798:15 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/product_detail_screen.dart:1810:36 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/product_detail_screen.dart:1812:55 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/product_detail_screen.dart:1904:15 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/product_detail_screen.dart:2051:61 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/product_detail_screen.dart:2074:58 • deprecated_member_use
+warning • The value of the field '_isUploading' isn't used • lib/src/screens/product_edit_screen.dart:62:8 • unused_field
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/product_edit_screen.dart:804:20 • deprecated_member_use
+warning • The declaration '_buildPresetChip' isn't referenced • lib/src/screens/product_edit_screen.dart:973:10 • unused_element
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/product_edit_screen.dart:1031:41 • deprecated_member_use
+   info • The import of '../services/excel_service.dart' is unnecessary because all of the used elements are also provided by the import of '../services/services.dart' • lib/src/screens/products_screen.dart:17:8 • unnecessary_import
+warning • Unused import: '../widgets/bulk_add_variants_dialog.dart' • lib/src/screens/products_screen.dart:18:8 • unused_import
+   info • The import of '../services/image_upload_service.dart' is unnecessary because all of the used elements are also provided by the import of '../services/services.dart' • lib/src/screens/products_screen.dart:20:8 • unnecessary_import
+warning • The value of the field '_selectedProduct' isn't used • lib/src/screens/products_screen.dart:58:12 • unused_field
+warning • The value of the field '_isCreating' isn't used • lib/src/screens/products_screen.dart:59:8 • unused_field
+  error • The method '_performBulkForceDeleteLogic' isn't defined for the type '_ProductsScreenState' • lib/src/screens/products_screen.dart:261:19 • undefined_method
+warning • The declaration '_selectAllFiltered' isn't referenced • lib/src/screens/products_screen.dart:336:16 • unused_element
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/products_screen.dart:579:42 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/products_screen.dart:581:61 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/products_screen.dart:683:79 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/products_screen.dart:683:110 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/products_screen.dart:864:56 • deprecated_member_use
+   info • 'activeColor' is deprecated and shouldn't be used. Use activeThumbColor instead. This feature was deprecated after v3.31.0-2.0.pre • lib/src/screens/products_screen.dart:877:23 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/products_screen.dart:1046:7 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/products_screen.dart:1067:7 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/products_screen.dart:1090:7 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/products_screen.dart:1109:7 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/products_screen.dart:1589:52 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/products_screen.dart:1652:57 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/products_screen.dart:1700:21 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/products_screen.dart:1709:21 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/promotions_screen.dart:289:57 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/promotions_screen.dart:342:30 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/promotions_screen.dart:396:42 • deprecated_member_use
+   info • 'activeColor' is deprecated and shouldn't be used. Use activeThumbColor instead. This feature was deprecated after v3.31.0-2.0.pre • lib/src/screens/promotions_screen.dart:449:19 • deprecated_member_use
+warning • The value of the field '_isLoadingStores' isn't used • lib/src/screens/promotions_screen.dart:491:8 • unused_field
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/promotions_screen.dart:713:33 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/promotions_screen.dart:731:25 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/reviews_screen.dart:247:67 • deprecated_member_use
+   info • 'activeColor' is deprecated and shouldn't be used. Use activeThumbColor instead. This feature was deprecated after v3.31.0-2.0.pre • lib/src/screens/settings_screen.dart:630:25 • deprecated_member_use
+   info • 'activeColor' is deprecated and shouldn't be used. Use activeThumbColor instead. This feature was deprecated after v3.31.0-2.0.pre • lib/src/screens/settings_screen.dart:644:31 • deprecated_member_use
+   info • 'activeColor' is deprecated and shouldn't be used. Use activeThumbColor instead. This feature was deprecated after v3.31.0-2.0.pre • lib/src/screens/settings_screen.dart:672:31 • deprecated_member_use
+   info • 'activeColor' is deprecated and shouldn't be used. Use activeThumbColor instead. This feature was deprecated after v3.31.0-2.0.pre • lib/src/screens/settings_screen.dart:700:25 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/settings_screen.dart:794:25 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/settings_screen.dart:842:72 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/settings_screen.dart:879:75 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/settings_screen.dart:927:25 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/settings_screen.dart:973:25 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/settings_screen.dart:1002:56 • deprecated_member_use
+   info • 'activeColor' is deprecated and shouldn't be used. Use activeThumbColor instead. This feature was deprecated after v3.31.0-2.0.pre • lib/src/screens/settings_screen.dart:1146:29 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/settings_screen.dart:1223:51 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/settings_screen.dart:1232:40 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/settings_screen.dart:1241:46 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/settings_screen.dart:1270:51 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/settings_screen.dart:1271:41 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/settings_screen.dart:1281:32 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/settings_screen.dart:1281:56 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/settings_screen.dart:1292:34 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/settings_screen.dart:1298:102 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/settings_screen.dart:1367:45 • deprecated_member_use
+warning • The declaration '_loadFaqs' isn't referenced • lib/src/screens/settings_screen.dart:1393:16 • unused_element
+warning • A value for optional parameter 'key' isn't ever given • lib/src/screens/settings_screen.dart:1506:11 • unused_element_parameter
+warning • The declaration '_editCompany' isn't referenced • lib/src/screens/shipping_settings_screen.dart:64:16 • unused_element
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/shipping_settings_screen.dart:228:57 • deprecated_member_use
+   info • 'activeColor' is deprecated and shouldn't be used. Use activeThumbColor instead. This feature was deprecated after v3.31.0-2.0.pre • lib/src/screens/shipping_settings_screen.dart:234:27 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/stock_requests_screen.dart:90:87 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/stock_requests_screen.dart:124:61 • deprecated_member_use
+warning • Unused import: '../theme/theme_provider.dart' • lib/src/screens/stock_screen.dart:13:8 • unused_import
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/stock_screen.dart:311:57 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/stock_screen.dart:381:26 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/stock_screen.dart:381:50 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/stock_screen.dart:383:41 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/stock_screen.dart:391:28 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/stock_screen.dart:393:47 • deprecated_member_use
+warning • The declaration '_showStockUpdateDialog' isn't referenced • lib/src/screens/stock_screen.dart:665:8 • unused_element
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/stores_screen.dart:212:54 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/users_screen.dart:232:67 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/users_screen.dart:367:28 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/users_screen.dart:430:53 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/screens/users_screen.dart:456:50 • deprecated_member_use
+   info • 'groupValue' is deprecated and shouldn't be used. Use a RadioGroup ancestor to manage group value instead. This feature was deprecated after v3.32.0-0.0.pre • lib/src/screens/users_screen.dart:507:23 • deprecated_member_use
+   info • 'onChanged' is deprecated and shouldn't be used. Use RadioGroup to handle value change instead. This feature was deprecated after v3.32.0-0.0.pre • lib/src/screens/users_screen.dart:509:23 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/users_screen.dart:532:25 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/users_screen.dart:627:22 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/screens/users_screen.dart:652:26 • deprecated_member_use
+warning • Unused import: '../models/models.dart' • lib/src/services/excel_service.dart:10:8 • unused_import
+warning • The declaration '_generateVariantSku' isn't referenced • lib/src/services/excel_service.dart:32:10 • unused_element
+warning • Unnecessary cast • lib/src/services/excel_service.dart:125:18 • unnecessary_cast
+warning • Unnecessary cast • lib/src/services/excel_service.dart:143:18 • unnecessary_cast
+warning • Unused import: 'dart:convert' • lib/src/services/image_upload_service.dart:7:8 • unused_import
+warning • Unused import: 'package:flutter/services.dart' • lib/src/services/invoice_service.dart:1:8 • unused_import
+warning • The left operand can't be null, so the right operand is never executed • lib/src/services/promotion_engine.dart:52:87 • dead_null_aware_expression
+warning • Unused import: 'dart:typed_data' • lib/src/services/receipt_service.dart:2:8 • unused_import
+warning • Unused import: 'package:flutter/services.dart' • lib/src/services/receipt_service.dart:8:8 • unused_import
+   info • 'useMaterial3' is deprecated and shouldn't be used. Use a ThemeData constructor (.from, .light, or .dark) instead. These constructors all have a useMaterial3 argument, and they set appropriate default values based on its value. See the useMaterial3 API documentation for full details. This feature was deprecated after v3.13.0-0.2.pre • lib/src/theme/theme_provider.dart:62:7 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/widgets/bulk_add_variants_dialog.dart:66:39 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/widgets/bulk_add_variants_dialog.dart:68:58 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/widgets/bulk_category_update_dialog.dart:37:15 • deprecated_member_use
+warning • Unused import: '../models/brand.dart' • lib/src/widgets/bulk_duplicate_dialog.dart:3:8 • unused_import
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/widgets/bulk_duplicate_dialog.dart:48:15 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/widgets/bulk_price_update_dialog.dart:35:15 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/widgets/bulk_price_update_dialog.dart:47:15 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/widgets/bulk_price_update_dialog.dart:70:15 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/widgets/bulk_stock_status_dialog.dart:34:15 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/widgets/data_grid.dart:84:33 • deprecated_member_use
+warning • Unused import: '../theme/theme_provider.dart' • lib/src/widgets/fuse_cards.dart:3:8 • unused_import
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/widgets/fuse_cards.dart:51:77 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/widgets/fuse_cards.dart:90:38 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/widgets/fuse_cards.dart:148:34 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/widgets/fuse_cards.dart:182:37 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/widgets/modern_card.dart:35:33 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/widgets/network_image_wrapper.dart:46:71 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/widgets/network_image_wrapper.dart:66:67 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/widgets/network_image_wrapper.dart:72:39 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/widgets/realtime_header.dart:65:57 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/widgets/realtime_header.dart:68:43 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/widgets/skeleton_widgets.dart:207:36 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/widgets/skeleton_widgets.dart:259:35 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/widgets/stat_card_v2.dart:62:60 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/widgets/stat_card_v2.dart:76:58 • deprecated_member_use
+   info • 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss • lib/src/widgets/stat_card_v2.dart:76:92 • deprecated_member_use
+   info • 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre • lib/src/widgets/universal_import_dialog.dart:353:25 • deprecated_member_use
+

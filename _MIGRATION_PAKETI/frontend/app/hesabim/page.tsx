@@ -1,0 +1,253 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import { createClient } from '@/lib/supabase/client'
+import { signOut } from '@/lib/auth'
+import { Button } from '@/components/ui/button'
+import { useRouter, usePathname } from 'next/navigation'
+import Link from 'next/link'
+import type { User } from '@supabase/supabase-js'
+import { Header } from '@/components/header'
+import { Footer } from '@/components/footer'
+import {
+    User as UserIcon,
+    Package,
+    Bell,
+    ChevronRight,
+    Menu,
+    X
+} from 'lucide-react'
+import { AccountSidebar } from '@/components/account-sidebar'
+import { NotificationBanner } from '@/components/pwa/notification-banner'
+
+
+export default function HesabimPage() {
+    const router = useRouter()
+    const pathname = usePathname()
+    const [user, setUser] = useState<User | null>(null)
+    const [loading, setLoading] = useState(true)
+    const [orderCount, setOrderCount] = useState(0)
+    const [unreadNotifications, setUnreadNotifications] = useState(0)
+    const [unreadMessages, setUnreadMessages] = useState(0)
+    const [sidebarOpen, setSidebarOpen] = useState(false)
+
+    useEffect(() => {
+        const supabase = createClient()
+
+        const getUser = async () => {
+            try {
+                const { data: { user }, error } = await supabase.auth.getUser()
+                if (error) throw error
+                setUser(user)
+
+                if (user) {
+                    // Fetch order count
+                    const { count: orderCount } = await supabase
+                        .from('orders')
+                        .select('*', { count: 'exact', head: true })
+                        .eq('customer_email', user.email)
+
+                    setOrderCount(orderCount || 0)
+
+                    // Fetch unread notifications count
+                    const { count: notifCount } = await supabase
+                        .from('notifications')
+                        .select('*', { count: 'exact', head: true })
+                        .eq('user_id', user.id)
+                        .eq('is_read', false)
+
+                    setUnreadNotifications(notifCount || 0)
+
+                    // Fetch unread messages count
+                    const { count: msgCount } = await supabase
+                        .from('contact_messages')
+                        .select('*', { count: 'exact', head: true })
+                        .eq('user_id', user.id)
+                        .eq('is_read_by_user', false)
+
+                    setUnreadMessages(msgCount || 0)
+                }
+            } catch (error) {
+                console.error('Error fetching user:', error)
+                // If error, we might want to redirect to login or show error
+                // For now, setUser(null) is implicit, so it will redirect below
+            } finally {
+                setLoading(false)
+            }
+        }
+
+        getUser()
+
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((event: any, session: any) => {
+            setUser(session?.user ?? null)
+            if (!session?.user) {
+                router.push('/giris')
+            }
+        })
+
+        return () => subscription.unsubscribe()
+    }, [router])
+
+    const handleSignOut = async () => {
+        await signOut()
+        router.push('/')
+    }
+
+
+
+    if (loading) {
+        return (
+            <div className="flex min-h-screen flex-col">
+                <Header />
+                <main className="flex-1 flex items-center justify-center">
+                    <div className="animate-pulse text-muted-foreground">Hesap bilgileri yükleniyor...</div>
+                </main>
+                <Footer />
+            </div>
+        )
+    }
+
+    if (!user) {
+        return null
+    }
+
+    return (
+        <div className="flex min-h-screen flex-col">
+            <Header />
+            <main className="flex-1">
+                <div className="container mx-auto px-4 py-8">
+                    {/* Breadcrumb */}
+                    <div className="text-sm text-muted-foreground mb-6">
+                        <Link href="/" className="hover:text-foreground">Ana Sayfa</Link>
+                        <span className="mx-2">/</span>
+                        <span className="text-foreground">Hesabım</span>
+                    </div>
+
+                    <div className="flex flex-col lg:flex-row gap-8">
+                        {/* Mobile Menu Toggle */}
+                        <Button
+                            variant="outline"
+                            className="lg:hidden flex items-center gap-2 mb-4"
+                            onClick={() => setSidebarOpen(!sidebarOpen)}
+                        >
+                            {sidebarOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+                            Hesap Menüsü
+                        </Button>
+
+                        {/* Sidebar */}
+                        <AccountSidebar
+                            user={user}
+                            orderCount={orderCount}
+                            unreadNotifications={unreadNotifications}
+                            unreadMessages={unreadMessages}
+                            sidebarOpen={sidebarOpen}
+                            setSidebarOpen={setSidebarOpen}
+                            onSignOut={handleSignOut}
+                        />
+
+                        {/* Main Content */}
+                        <div className="flex-1 min-w-0">
+                            <div className="bg-card rounded-lg border border-border p-6">
+                                <h1 className="text-2xl font-bold mb-4">Dashboard</h1>
+
+                                {/* Push Notification Banner */}
+                                <NotificationBanner variant="account" />
+
+
+                                {/* Stats Grid */}
+                                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+                                    <div className="bg-muted/50 rounded-lg p-4">
+                                        <div className="flex items-center gap-3">
+                                            <div className="p-2 bg-primary/10 rounded-lg">
+                                                <Package className="h-5 w-5 text-primary" />
+                                            </div>
+                                            <div>
+                                                <p className="text-2xl font-bold">{orderCount}</p>
+                                                <p className="text-sm text-muted-foreground">Toplam Sipariş</p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-muted/50 rounded-lg p-4">
+                                        <div className="flex items-center gap-3">
+                                            <div className="p-2 bg-red-500/10 rounded-lg">
+                                                <Bell className="h-5 w-5 text-red-500" />
+                                            </div>
+                                            <div>
+                                                <p className="text-2xl font-bold">{unreadNotifications}</p>
+                                                <p className="text-sm text-muted-foreground">Okunmamış Bildirim</p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-muted/50 rounded-lg p-4">
+                                        <div className="flex items-center gap-3">
+                                            <div className="p-2 bg-green-500/10 rounded-lg">
+                                                <UserIcon className="h-5 w-5 text-green-500" />
+                                            </div>
+                                            <div>
+                                                <p className="text-sm font-medium truncate">
+                                                    {user.app_metadata?.provider === 'google' ? 'Google' : 'Email'}
+                                                </p>
+                                                <p className="text-sm text-muted-foreground">Giriş Yöntemi</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Quick Links */}
+                                <h2 className="text-lg font-semibold mb-4">Hızlı İşlemler</h2>
+                                <div className="grid sm:grid-cols-2 gap-4">
+                                    <Link
+                                        href="/hesabim/siparislerim"
+                                        className="flex items-center justify-between p-4 rounded-lg border border-border hover:border-primary/50 hover:bg-primary/5 transition-colors"
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <Package className="h-5 w-5 text-primary" />
+                                            <span className="font-medium">Siparişlerimi Görüntüle</span>
+                                        </div>
+                                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                                    </Link>
+
+                                    <Link
+                                        href="/hesabim/bildirimler"
+                                        className="flex items-center justify-between p-4 rounded-lg border border-border hover:border-primary/50 hover:bg-primary/5 transition-colors"
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <Bell className="h-5 w-5 text-primary" />
+                                            <span className="font-medium">Bildirimlerimi Gör</span>
+                                        </div>
+                                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                                    </Link>
+
+                                    <Link
+                                        href="/hesabim/mesajlarim"
+                                        className="flex items-center justify-between p-4 rounded-lg border border-border hover:border-primary/50 hover:bg-primary/5 transition-colors"
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <span className="text-xl">💬</span>
+                                            <span className="font-medium">Mesajlarım</span>
+                                        </div>
+                                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                                    </Link>
+
+                                    <Link
+                                        href="/urunler"
+                                        className="flex items-center justify-between p-4 rounded-lg border border-border hover:border-primary/50 hover:bg-primary/5 transition-colors"
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <span className="text-xl">🛒</span>
+                                            <span className="font-medium">Alışverişe Devam Et</span>
+                                        </div>
+                                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                                    </Link>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+            <Footer />
+        </div>
+    )
+}
