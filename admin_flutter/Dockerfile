@@ -24,6 +24,7 @@ ARG API_BASE_URL
 
 # Build for web
 # Pass the build args as dart-define
+RUN echo "Building with API_BASE_URL=$API_BASE_URL"
 RUN flutter build web --release \
     --dart-define=API_BASE_URL=$API_BASE_URL
 
