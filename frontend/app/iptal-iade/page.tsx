@@ -13,7 +13,7 @@ export default function IptalIadePage() {
         async function loadPolicy() {
             try {
                 const supabase = createClient();
-                const domain = window.location.hostname;
+                const domain = window.location.hostname.replace('www.', '');
 
                 const { data, error } = await supabase
                     .from('stores')
