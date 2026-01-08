@@ -102,4 +102,7 @@ fi
 
 # 4. Start Server
 echo "✅ Starting Server..."
+echo "--- DEBUG: config/passwords.yaml ---"
+cat config/passwords.yaml
+echo "--- DEBUG: END ---"
 exec ./server --mode=$runmode --server-id=$serverid --logging=$logging --role=$role
