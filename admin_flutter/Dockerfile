@@ -12,6 +12,10 @@ COPY admin_flutter /app/admin_flutter
 # Set working directory to the admin app
 WORKDIR /app/admin_flutter
 
+# Force clean install to avoid lockfile conflicts from host
+RUN rm -f pubspec.lock
+RUN flutter clean
+
 # Get dependencies
 RUN flutter pub get
 
