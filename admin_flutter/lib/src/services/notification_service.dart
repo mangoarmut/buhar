@@ -4,7 +4,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:supabase_flutter/supabase_flutter.dart'; // Add Supabase import
+import '../serverpod_client.dart';
+// import 'package:supabase_flutter/supabase_flutter.dart'; // Removed
 // Top-level function for background handling (Mobile only mainly, Web uses SW)
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -129,22 +130,17 @@ class NotificationService {
 
   Future<void> _saveTokenToDatabase(String token) async {
     try {
-      final user = Supabase.instance.client.auth.currentUser;
-      if (user == null) {
+      if (!AppServerpod.sessionManager.isSignedIn) {
          log('User not logged in, skipping token save');
          return;
       }
-
-      await Supabase.instance.client.from('push_subscriptions').upsert({
-        'user_id': user.id,
-        'fcm_token': token,
-        'platform': kIsWeb ? 'web' : 'mobile', // Simple distinction
-        'updated_at': DateTime.now().toIso8601String(),
-         // subscription: {} // No web push object for FCM, using fcm_token column
-      });
-      log('FCM Token saved to Supabase for user: ${user.id}');
+      
+      final platform = kIsWeb ? 'web' : 'mobile';
+      await AppServerpod.client.notification.registerDevice(token, platform);
+      
+      log('FCM Token saved to Serverpod');
     } catch (e) {
-      log('Error saving FCM token to database: $e');
+      log('Error saving FCM token to Serverpod: $e');
     }
   }
 

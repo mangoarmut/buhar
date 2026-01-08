@@ -11,8 +11,12 @@ import 'src/theme/theme_provider.dart';
 import 'src/providers/badge_provider.dart';
 import 'src/providers/user_provider.dart';
 import 'src/providers/notification_provider.dart';
+import 'dart:io';
 import 'src/services/notification_service.dart';
 import 'firebase_options.dart';
+import 'src/serverpod_client.dart'; // Serverpod Singleton
+import 'package:buhar_server_client/buhar_server_client.dart';
+import 'package:serverpod_auth_shared_flutter/serverpod_auth_shared_flutter.dart';
 
 import 'dart:ui';
 
@@ -25,18 +29,30 @@ void main() async {
   // Default to localhost for dev if not provided (or error out)
   const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:3000');
 
-  if (supabaseUrl.isEmpty || supabaseKey.isEmpty) {
-    debugPrint('⚠️ Missing SUPABASE_URL. Please run with ./run_local.sh');
-    throw Exception('Missing SUPABASE_URL. Run with ./run_local.sh');
-  }
-
   debugPrint('Initializing Supabase...');
+  try {
+    await Supabase.initialize(
+      url: supabaseUrl,
+      anonKey: supabaseKey,
+    );
+    debugPrint('Supabase Initialized Successfully');
+  } catch (e) {
+    debugPrint('Supabase Init Failed (Expected if offline/migrated): $e');
+  }
   
   // Initialize Notification Service (FCM)
   // We don't await this to block app startup, but we start it early.
-  NotificationService().initialize(
-    webOptions: DefaultFirebaseOptions.currentPlatform,
-  );
+  try {
+     if (!Platform.isLinux) { 
+        NotificationService().initialize(
+          webOptions: DefaultFirebaseOptions.currentPlatform,
+        );
+     } else {
+        debugPrint('Skipping Firebase Init of NotificationService on Linux');
+     }
+  } catch (e) {
+    debugPrint('Firebase Init Skipped/Failed: $e');
+  }
   
   // Catch Flutter framework errors
   FlutterError.onError = (FlutterErrorDetails details) {
@@ -78,14 +94,19 @@ void main() async {
     return;
   }
 
+  debugPrint('Initializing Serverpod...');
+  await AppServerpod.initialize();
+
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => BadgeProvider()..loadCounts()),
         ChangeNotifierProvider(create: (_) => UserProvider()),
-        ChangeNotifierProvider(create: (_) => NotificationProvider()), // New Provider
+        ChangeNotifierProvider(create: (_) => NotificationProvider()), 
         Provider<String>(create: (_) => apiBaseUrl),
+        Provider<Client>.value(value: AppServerpod.client), // Serverpod Client
+        Provider<SessionManager>.value(value: AppServerpod.sessionManager), // Serverpod Session
       ],
       child: const MyApp(),
     ),
@@ -100,7 +121,7 @@ class MyApp extends StatelessWidget {
     final themeProvider = Provider.of<ThemeProvider>(context);
     
     return MaterialApp(
-      title: 'HLW Admin',
+      title: 'Buhar Admin',
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.light,
       theme: themeProvider.lightTheme,

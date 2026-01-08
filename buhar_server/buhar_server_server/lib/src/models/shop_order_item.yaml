@@ -1,0 +1,12 @@
+class: ShopOrderItem
+table: shop_order_items
+fields:
+  order: ShopOrder?, relation
+  product: Product?, relation
+  productVariant: ProductVariant?, relation
+  productName: String
+  variantName: String?
+  quantity: int, default=1
+  unitPrice: double
+  totalPrice: double
+  createdAt: DateTime, default=now

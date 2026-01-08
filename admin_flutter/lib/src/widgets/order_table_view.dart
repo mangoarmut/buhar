@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'dart:ui';
 import 'package:lucide_icons/lucide_icons.dart';
-import '../models/order.dart';
+import 'package:buhar_server_client/buhar_server_client.dart';
 import '../theme/theme_provider.dart';
 
 class OrderTableView extends StatelessWidget {
-  final List<Order> orders;
-  final Set<String> selectedIds;
-  final Function(String) onToggleSelection;
+  final List<ShopOrder> orders;
+  final Set<int> selectedIds;
+  final Function(int) onToggleSelection;
   final Function() onSelectAll;
-  final Function(Order) onSelectOrder;
-  final Function(Order) onPrint; // Add print callback
+  final Function(ShopOrder) onSelectOrder;
+  final Function(ShopOrder) onPrint; // Add print callback
 
   const OrderTableView({
     super.key,
@@ -53,12 +53,12 @@ class OrderTableView extends StatelessWidget {
 // DESKTOP TABLE VIEW
 // ==========================================
 class _DesktopOrderTable extends StatelessWidget {
-  final List<Order> orders;
-  final Set<String> selectedIds;
-  final Function(String) onToggleSelection;
+  final List<ShopOrder> orders;
+  final Set<int> selectedIds;
+  final Function(int) onToggleSelection;
   final Function() onSelectAll;
-  final Function(Order) onSelectOrder;
-  final Function(Order) onPrint;
+  final Function(ShopOrder) onSelectOrder;
+  final Function(ShopOrder) onPrint;
 
   const _DesktopOrderTable({
     required this.orders,
@@ -110,12 +110,13 @@ class _DesktopOrderTable extends StatelessWidget {
           child: ListView.builder(
             itemCount: orders.length,
             itemBuilder: (context, index) {
+              final order = orders[index];
               return _OrderTableRow(
-                order: orders[index],
-                isSelected: selectedIds.contains(orders[index].id),
-                onToggle: () => onToggleSelection(orders[index].id),
-                onSelect: () => onSelectOrder(orders[index]),
-                onPrint: () => onPrint(orders[index]),
+                order: order,
+                isSelected: order.id != null && selectedIds.contains(order.id!),
+                onToggle: () { if (order.id != null) onToggleSelection(order.id!); },
+                onSelect: () => onSelectOrder(order),
+                onPrint: () => onPrint(order),
               );
             },
           ),
@@ -126,7 +127,7 @@ class _DesktopOrderTable extends StatelessWidget {
 }
 
 class _OrderTableRow extends StatelessWidget {
-  final Order order;
+  final ShopOrder order;
   final bool isSelected;
   final VoidCallback onToggle;
   final VoidCallback onSelect;
@@ -225,9 +226,9 @@ class _OrderTableRow extends StatelessWidget {
 // MOBILE LIST VIEW
 // ==========================================
 class _MobileOrderList extends StatelessWidget {
-  final List<Order> orders;
-  final Function(Order) onSelectOrder;
-  final Function(Order) onPrint;
+  final List<ShopOrder> orders;
+  final Function(ShopOrder) onSelectOrder;
+  final Function(ShopOrder) onPrint;
 
   const _MobileOrderList({
     required this.orders,
@@ -252,7 +253,7 @@ class _MobileOrderList extends StatelessWidget {
 }
 
 class _OrderCard extends StatelessWidget {
-  final Order order;
+  final ShopOrder order;
   final VoidCallback onTap;
   final VoidCallback onPrint;
 
@@ -369,7 +370,7 @@ class _HeaderCell extends StatelessWidget {
 }
 
 class _OrderStatusBadge extends StatelessWidget {
-  final String status;
+  final OrderStatus status;
 
   const _OrderStatusBadge({required this.status});
 
@@ -379,14 +380,14 @@ class _OrderStatusBadge extends StatelessWidget {
     String label;
 
     switch (status) {
-      case 'pending': color = Colors.amber; label = 'Beklemede'; break;
-      case 'confirmed': color = Colors.blue; label = 'Onaylandı'; break;
-      case 'processing': color = Colors.orange; label = 'Hazırlanıyor'; break;
-      case 'shipped': color = Colors.indigo; label = 'Kargoda'; break;
-      case 'delivered': color = Colors.teal; label = 'Teslim Edildi'; break;
-      case 'completed': color = Colors.green; label = 'Tamamlandı'; break;
-      case 'cancelled': color = Colors.red; label = 'İptal'; break;
-      default: color = Colors.grey; label = status;
+      case OrderStatus.pending: color = Colors.amber; label = 'Beklemede'; break;
+      case OrderStatus.confirmed: color = Colors.blue; label = 'Onaylandı'; break;
+      case OrderStatus.processing: color = Colors.orange; label = 'Hazırlanıyor'; break;
+      case OrderStatus.shipped: color = Colors.indigo; label = 'Kargoda'; break;
+      case OrderStatus.delivered: color = Colors.teal; label = 'Teslim Edildi'; break;
+      case OrderStatus.completed: color = Colors.green; label = 'Tamamlandı'; break;
+      case OrderStatus.cancelled: color = Colors.red; label = 'İptal'; break;
+      default: color = Colors.grey; label = status.name;
     }
 
     return Container(

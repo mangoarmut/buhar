@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import '../models/product.dart';
+import 'package:buhar_server_client/buhar_server_client.dart'; // Serverpod Product
 import '../theme/theme_provider.dart';
 
 class ProductTableView extends StatelessWidget {
   final List<Product> products;
-  final Map<String, String> categoryMap;
-  final Set<String> selectedIds;
-  final Function(String) onToggleSelection;
+  final Map<String, String> categoryMap; // Legacy Map (String ID -> Name)
+  final Set<int> selectedIds; // Updated to int
+  final Function(int) onToggleSelection; // Updated to int
   final Function() onSelectAll;
   final Function(Product) onSelectProduct;
 
@@ -51,8 +51,8 @@ class ProductTableView extends StatelessWidget {
 class _DesktopProductTable extends StatelessWidget {
   final List<Product> products;
   final Map<String, String> categoryMap;
-  final Set<String> selectedIds;
-  final Function(String) onToggleSelection;
+  final Set<int> selectedIds;
+  final Function(int) onToggleSelection;
   final Function() onSelectAll;
   final Function(Product) onSelectProduct;
 
@@ -105,12 +105,17 @@ class _DesktopProductTable extends StatelessWidget {
           child: ListView.builder(
             itemCount: products.length,
             itemBuilder: (context, index) {
+              final product = products[index];
+              // categoryId is int? in Serverpod, map is String. No match usually.
+              // We'll try toString() but IDs likely differ.
+              final catName = categoryMap[product.categoryId?.toString()] ?? '-';
+              
               return _ProductTableRow(
-                product: products[index],
-                categoryName: categoryMap[products[index].categoryId] ?? '-',
-                isSelected: selectedIds.contains(products[index].id),
-                onToggle: () => onToggleSelection(products[index].id),
-                onSelect: () => onSelectProduct(products[index]),
+                product: product,
+                categoryName: catName,
+                isSelected: selectedIds.contains(product.id),
+                onToggle: () => onToggleSelection(product.id!),
+                onSelect: () => onSelectProduct(product),
               );
             },
           ),
@@ -256,10 +261,12 @@ class _MobileProductList extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       itemCount: products.length,
       itemBuilder: (context, index) {
+        final product = products[index];
+        final catName = categoryMap[product.categoryId?.toString()] ?? '-';
         return _ProductCard(
-          product: products[index],
-          categoryName: categoryMap[products[index].categoryId] ?? '-',
-          onTap: () => onSelectProduct(products[index]),
+          product: product,
+          categoryName: catName,
+          onTap: () => onSelectProduct(product),
         );
       },
     );

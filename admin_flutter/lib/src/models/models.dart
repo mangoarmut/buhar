@@ -1,6 +1,8 @@
 // Models barrel file
-export 'product.dart';
-export 'product_variant.dart';
+export 'package:buhar_server_client/buhar_server_client.dart' hide Category, Brand, Store; // Avoid conflicts with local models
+export '../models/product_extensions.dart'; // Extensions
+// export 'product.dart'; // Deleted
+// export 'product_variant.dart'; // Deleted
 export 'order.dart';
 export 'message.dart';
 export 'notification.dart';

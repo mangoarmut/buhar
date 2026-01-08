@@ -1,0 +1,5 @@
+class: OrderListResult
+fields:
+  orders: List<ShopOrder>
+  totalCount: int
+  totalPages: int

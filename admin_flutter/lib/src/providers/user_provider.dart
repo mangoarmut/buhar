@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/store_access.dart';
+import '../serverpod_client.dart';
 
 class UserProvider extends ChangeNotifier {
   String? _userId;
@@ -51,66 +51,49 @@ class UserProvider extends ChangeNotifier {
   }
 
   Future<void> _init() async {
-    final session = Supabase.instance.client.auth.currentSession;
-    if (session != null) {
-      // Get avatar from Google OAuth metadata
-      final user = session.user;
-      _avatarUrl = user.userMetadata?['avatar_url'] as String?;
-      _email = user.email; // Fallback email from auth
-      await loadProfile(session.user.id);
+    // Initial check
+    if (AppServerpod.sessionManager.isSignedIn) {
+      await loadProfile();
     } else {
       _isLoading = false;
       notifyListeners();
     }
 
-    // Listen to Auth Changes
-    Supabase.instance.client.auth.onAuthStateChange.listen((data) {
-      if (data.event == AuthChangeEvent.signedIn && data.session != null) {
-        loadProfile(data.session!.user.id);
-      } else if (data.event == AuthChangeEvent.signedOut) {
+    // Listen to Auth Changes via SessionManager
+    AppServerpod.sessionManager.addListener(() {
+      if (AppServerpod.sessionManager.isSignedIn) {
+        if (_userId != AppServerpod.sessionManager.signedInUser?.id.toString()) {
+           loadProfile();
+        }
+      } else {
         _clearProfile();
       }
     });
   }
 
-  Future<void> loadProfile(String uid) async {
+  Future<void> loadProfile([String? uid]) async {
     try {
       _isLoading = true;
       notifyListeners();
-
-      final response = await Supabase.instance.client
-          .from('profiles')
-          .select('id, email, full_name, role, assigned_store_id, avatar_url')
-          .eq('id', uid)
-          .maybeSingle();
-
-      if (response != null) {
-        _userId = response['id'];
-        _email = response['email']; // Often null in profiles if not synced, fallback to auth
-        _fullName = response['full_name'];
-        _role = response['role'] ?? 'editor'; // Default to editor if null
-        _assignedStoreId = response['assigned_store_id'];
+      
+      final user = AppServerpod.sessionManager.signedInUser;
+      if (user != null) {
+        _userId = user.id.toString();
+        _email = user.email;
+        _fullName = user.userName; // UserInfo uses userName for full name usually
+        _avatarUrl = user.imageUrl;
         
-        // Avatar: Prefer uploaded, fallback to Google OAuth
-        final uploadedAvatar = response['avatar_url'] as String?;
-        if (uploadedAvatar != null && uploadedAvatar.isNotEmpty) {
-          _avatarUrl = uploadedAvatar;
-        }
-
-        // Usage: Load Store Logo if assigned
-        if (_assignedStoreId != null) {
-          final storeRes = await Supabase.instance.client
-              .from('stores')
-              .select('logo_url')
-              .eq('id', _assignedStoreId!)
-              .maybeSingle();
-          if (storeRes != null) {
-            _storeLogoUrl = storeRes['logo_url'];
-          }
-        }
+        // TODO: Fetch Profile from Serverpod Endpoint
+        // final profile = await client.profile.getMe();
+        
+        // MOCK DATA FOR DEVELOPMENT
+        _role = 'super_admin'; 
+        // _assignedStoreId = null; 
+        
+        // TODO: Load Store Logo if assigned
       }
       
-      // Load accessible stores for multi-store users
+      // Load accessible stores
       await _loadAccessibleStores();
     } catch (e, stack) {
       debugPrint('Error loading profile: $e');
@@ -124,50 +107,13 @@ class UserProvider extends ChangeNotifier {
   Future<void> _loadAccessibleStores() async {
     if (_userId == null) return;
     
-    try {
-      debugPrint('🔍 Loading accessible stores for user: $_userId');
-      final response = await Supabase.instance.client
-          .rpc('get_user_stores', params: {'p_user_id': _userId});
-      
-      debugPrint('📦 get_user_stores response: $response');
-      
-      if (response is List) {
-        _accessibleStores = response
-            .map((e) => StoreAccess.fromJson(e as Map<String, dynamic>))
-            .toList();
-        
-        debugPrint('✅ Loaded ${_accessibleStores.length} accessible stores');
-        
-        // Set default current store
-        if (_accessibleStores.isNotEmpty) {
-          if (_assignedStoreId != null) {
-            // Use assigned store if available
-            final assignedStore = _accessibleStores
-                .where((s) => s.storeId == _assignedStoreId)
-                .firstOrNull;
-            if (assignedStore != null) {
-              _currentStoreId = assignedStore.storeId;
-              _currentStoreName = assignedStore.storeName;
-              _currentPermissions = assignedStore.permissions;
-              debugPrint('🎯 Set current store to assigned: $_currentStoreName');
-            }
-          }
-          
-          // Fallback to first accessible store
-          if (_currentStoreId == null && _accessibleStores.isNotEmpty) {
-            final firstStore = _accessibleStores.first;
-            _currentStoreId = firstStore.storeId;
-            _currentStoreName = firstStore.storeName;
-            _currentPermissions = firstStore.permissions;
-            debugPrint('🎯 Set current store to first: $_currentStoreName');
-          }
-        } else {
-          debugPrint('⚠️ No accessible stores found');
-        }
-      }
-    } catch (e) {
-      debugPrint('❌ Error loading accessible stores: $e');
-    }
+    // TODO: Implement StoreEndpoint.getAccessibleStores()
+    // Mocking for now
+    _accessibleStores = []; 
+    // Example:
+    // _accessibleStores.add(StoreAccess(storeId: '1', storeName: 'Main Store', permissions: {}));
+    
+    notifyListeners();
   }
   
   void switchStore(String storeId) {

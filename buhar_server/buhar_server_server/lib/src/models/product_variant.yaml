@@ -1,0 +1,20 @@
+class: ProductVariant
+table: product_variants
+fields:
+  product: Product?, relation
+  name: String
+  sku: String
+  price: double?
+  stockQuantity: int, default=0
+  stockStatus: StockStatus, default=inStock
+  options: String? # JSON
+  imageUrl: String?
+  isActive: bool, default=true
+  sortOrder: int, default=0
+  createdAt: DateTime, default=now
+  updatedAt: DateTime, default=now
+  deletedAt: DateTime?
+indexes:
+  variant_sku_idx:
+    fields: sku
+    unique: true

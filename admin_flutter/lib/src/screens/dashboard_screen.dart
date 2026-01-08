@@ -210,8 +210,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   // V2 Dashboard Overview
   Widget _buildDashboardOverview() {
-     final user = Supabase.instance.client.auth.currentUser;
-    final userName = user?.userMetadata?['first_name'] ?? 'Yönetici';
+    final userName = Provider.of<UserProvider>(context).fullName ?? 'Yönetici';
 
     if (_isLoading) return const Center(child: CircularProgressIndicator());
 

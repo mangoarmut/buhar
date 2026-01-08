@@ -1,5 +1,5 @@
-import 'product.dart';
-import 'product_variant.dart';
+import 'package:buhar_server_client/buhar_server_client.dart';
+
 
 class InventoryItem {
   final String id;

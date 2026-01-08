@@ -3,13 +3,13 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:intl/intl.dart';
-import '../models/order.dart';
+import 'package:buhar_server_client/buhar_server_client.dart';
+import 'dart:convert';
 
 class InvoiceService {
-  Future<void> printInvoice(Order order) async {
+  Future<void> printInvoice(ShopOrder order) async {
     final pdf = pw.Document();
 
-    // final logoImage = await imageFromAssetBundle('assets/images/logo.png'); // Asset missing
     final fontRegular = await PdfGoogleFonts.interRegular();
     final fontBold = await PdfGoogleFonts.interBold();
 
@@ -32,7 +32,7 @@ class InvoiceService {
     );
   }
 
-  Future<void> printBulkInvoices(List<Order> orders) async {
+  Future<void> printBulkInvoices(List<ShopOrder> orders) async {
     final pdf = pw.Document();
     final fontRegular = await PdfGoogleFonts.interRegular();
     final fontBold = await PdfGoogleFonts.interBold();
@@ -60,7 +60,14 @@ class InvoiceService {
     );
   }
 
-  pw.Widget _buildInvoiceLayout(Order order) {
+  pw.Widget _buildInvoiceLayout(ShopOrder order) {
+    Map<String, dynamic> shippingAddress = {};
+    try {
+      if (order.shippingAddress != null && order.shippingAddress.isNotEmpty) {
+         shippingAddress = jsonDecode(order.shippingAddress);
+      }
+    } catch (_) {}
+
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
@@ -100,8 +107,8 @@ class InvoiceService {
               children: [
                 pw.Text('ALICI:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10, color: PdfColors.grey700)),
                 pw.Text(order.customerName, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                pw.Text(order.shippingAddress['address'] ?? ''),
-                pw.Text('${order.shippingAddress['city']} / ${order.shippingAddress['country']}'),
+                pw.Text(shippingAddress['address_line'] ?? shippingAddress['address'] ?? ''),
+                pw.Text('${shippingAddress['district'] ?? ''} / ${shippingAddress['city'] ?? ''} / ${shippingAddress['country'] ?? ''}'),
                 pw.Text(order.customerPhone),
                 pw.Text(order.customerEmail),
               ],

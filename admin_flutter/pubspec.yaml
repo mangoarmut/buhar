@@ -1,5 +1,5 @@
-name: hlw_admin
-description: "HLW Likit Admin Management System"
+name: buhar_admin
+description: "Buhar Admin Management System"
 publish_to: 'none'
 
 version: 1.0.0+1
@@ -13,6 +13,14 @@ dependencies:
   
   # Supabase
   supabase_flutter: ^2.0.0
+
+  # Serverpod
+  serverpod_flutter: 3.1.1
+  serverpod_auth_shared_flutter: 3.1.1
+  serverpod_auth_email_flutter: 3.1.1
+  serverpod_auth_google_flutter: 3.1.1
+  buhar_server_client:
+    path: ../buhar_server/buhar_server_client
   
   # State Management
   provider: ^6.1.1

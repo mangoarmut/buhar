@@ -1,0 +1,17 @@
+class: StoreSettings
+table: store_settings
+fields:
+  storeId: int, relation(parent=stores)
+  
+  # Configuration Groups (Stored as JSON Strings)
+  googleAuthConfig: String? # { "clientId": "...", "clientSecret": "..." }
+  paymentConfig: String? # { "provider": "iyzico", "apiKey": "..." }
+  mailConfig: String? # { "smtpHost": "...", "user": "..." }
+  storageConfig: String? # { "provider": "r2", "bucket": "...", "accessKey": "..." }
+  notificationConfig: String? # { "fcmKey": "...", "appId": "..." }
+  
+  updatedAt: DateTime, default=now
+indexes:
+  store_settings_store_id_idx:
+    fields: storeId
+    unique: true

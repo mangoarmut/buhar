@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:serverpod_auth_client/serverpod_auth_client.dart' as auth;
+import 'package:serverpod_auth_google_flutter/serverpod_auth_google_flutter.dart';
+import 'package:buhar_admin/src/serverpod_client.dart'; 
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -22,51 +24,37 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      final response = await Supabase.instance.client.auth.signInWithPassword(
-        email: _emailController.text.trim(),
-        password: _passwordController.text,
-      );
+      final email = _emailController.text.trim();
+      final password = _passwordController.text;
 
-      if (response.user != null) {
+      // Serverpod Email Auth
+      final dynamic result = await AppServerpod.client.emailIdp.login(email: email, password: password);
+
+      if (result.success && result.key != null && result.userInfo != null) {
+        // Register session
+        await AppServerpod.sessionManager.registerSignedInUser(
+          result.userInfo!,
+          result.keyId!,
+          result.key!,
+        );
+
         if (!mounted) return;
+
+        // TODO: Implement Role Check using a ProfileEndpoint
+        // For now, allow access if logged in.
         
-        // Check if user has admin role
-        final profile = await Supabase.instance.client
-            .from('profiles')
-            .select('role')
-            .eq('id', response.user!.id)
-            .single();
-
-        if (!mounted) return;
-
-        final role = profile['role'] as String?;
-        if (role == 'super_admin' || role == 'admin' || role == 'store_admin' || role == 'editor') {
-          // Navigator.of(context).pushReplacementNamed('/dashboard'); 
-          // Use pushNamedAndRemoveUntil to clear stack, but AuthGate should handle this.
-          // Since we use AuthGate, we can just let stream update or push.
-          // For now, let's just properly wait and push.
-          if (mounted) {
-             Navigator.of(context).pushReplacementNamed('/dashboard');
-          }
-        } else {
-          await Supabase.instance.client.auth.signOut();
-          if (mounted) {
-             setState(() {
-               _errorMessage = 'Bu panele erişim yetkiniz bulunmuyor.';
-             });
-          }
+        Navigator.of(context).pushReplacementNamed('/dashboard');
+      } else {
+        if (mounted) {
+          setState(() {
+            _errorMessage = 'Giriş başarısız. E-posta veya şifre hatalı.';
+          });
         }
-      }
-    } on AuthException catch (e) {
-      if (mounted) {
-        setState(() {
-          _errorMessage = e.message;
-        });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = 'Bir hata oluştu. Lütfen tekrar deneyin.';
+          _errorMessage = 'Bir hata oluştu: $e';
         });
       }
     } finally {
@@ -111,7 +99,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Logo/Title
+                   // Logo/Title
                   Container(
                     width: 80,
                     height: 80,
@@ -220,6 +208,28 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Text('Giriş Yap', style: TextStyle(fontSize: 16)),
+                    ),
+                  ),
+                  
+                  const SizedBox(height: 16),
+                  
+                  // Google Sign In
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: SignInWithGoogleButton(
+                      caller: auth.Caller(AppServerpod.client),
+                      redirectUri: Uri.parse('http://localhost:8082/googlesignin'),
+                      onSignedIn: () {
+                         Navigator.of(context).pushReplacementNamed('/dashboard');
+                      },
+                      label: 'Google ile Giriş Yap',
+                      style: ElevatedButton.styleFrom(
+                         shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
                     ),
                   ),
                 ],

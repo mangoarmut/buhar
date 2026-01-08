@@ -1,18 +1,19 @@
 import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'dart:developer';
+import '../repositories/notification_repository.dart';
+import '../models/notification.dart';
 
 class NotificationProvider with ChangeNotifier {
-  final _supabase = Supabase.instance.client;
+  final NotificationRepository _repository = NotificationRepository();
   final AudioPlayer _audioPlayer = AudioPlayer();
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 
-  List<Map<String, dynamic>> _notifications = [];
-  List<Map<String, dynamic>> get notifications => _notifications;
+  List<NotificationItem> _notifications = [];
+  List<NotificationItem> get notifications => _notifications;
 
   int _unreadCount = 0;
   int get unreadCount => _unreadCount;
@@ -23,7 +24,7 @@ class NotificationProvider with ChangeNotifier {
   NotificationProvider() {
     _loadSettings();
     _fetchNotifications();
-    _subscribeToNotifications();
+    // _subscribeToNotifications(); // TODO: Serverpod Streaming
   }
 
   Future<void> _loadSettings() async {
@@ -44,18 +45,12 @@ class NotificationProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      final user = _supabase.auth.currentUser;
-      if (user == null) return;
-
-      final data = await _supabase
-          .from('in_app_notifications')
-          .select()
-          .eq('user_id', user.id)
-          .order('created_at', ascending: false)
-          .limit(50);
-
-      _notifications = List<Map<String, dynamic>>.from(data);
+      // Fetch notifications
+      _notifications = await _repository.getNotifications();
       _calculateUnreadCount();
+      
+      // Also fetch unread count explicitly if needed, but above covers it if we get all recent.
+       // _unreadCount = await _repository.getUnreadCount();
     } catch (e) {
       log('Error fetching notifications: $e');
     } finally {
@@ -65,99 +60,74 @@ class NotificationProvider with ChangeNotifier {
   }
 
   void _calculateUnreadCount() {
-    _unreadCount = _notifications.where((n) => n['is_read'] == false).length;
+    _unreadCount = _notifications.where((n) => !n.isRead).length;
   }
 
   Future<void> markAsRead(String notificationId) async {
     try {
       // Optimistic update
-      final index = _notifications.indexWhere((n) => n['id'] == notificationId);
+      final index = _notifications.indexWhere((n) => n.id == notificationId);
       if (index != -1) {
-        _notifications[index]['is_read'] = true;
+        // Need to create copy since NotificationItem is likely final? Model check: fields are final.
+        // If not, we can construct new.
+        final old = _notifications[index];
+        _notifications[index] = NotificationItem(
+          id: old.id,
+          title: old.title,
+          message: old.message,
+          type: old.type,
+          isRead: true,
+          createdAt: old.createdAt,
+        );
         _calculateUnreadCount();
         notifyListeners();
       }
 
-      await _supabase
-          .from('in_app_notifications')
-          .update({'is_read': true})
-          .eq('id', notificationId);
+      await _repository.markAsRead(notificationId);
     } catch (e) {
       log('Error marking notification as read: $e');
-      // Revert if needed? usually not critical for read status
     }
   }
 
   Future<void> markAllAsRead() async {
     try {
-      final user = _supabase.auth.currentUser;
-      if (user == null) return;
-
       // Optimistic
-      for (var n in _notifications) {
-        n['is_read'] = true;
+      for (int i = 0; i < _notifications.length; i++) {
+        final old = _notifications[i];
+         if (!old.isRead) {
+            _notifications[i] = NotificationItem(
+              id: old.id,
+              title: old.title,
+              message: old.message,
+              type: old.type,
+              isRead: true,
+              createdAt: old.createdAt,
+            );
+         }
       }
       _calculateUnreadCount();
       notifyListeners();
 
-      await _supabase
-          .from('in_app_notifications')
-          .update({'is_read': true})
-          .eq('user_id', user.id)
-          .eq('is_read', false);
+      await _repository.markAllAsRead();
     } catch (e) {
       log('Error marking all as read: $e');
     }
   }
 
+  /*
   void _subscribeToNotifications() {
-    final user = _supabase.auth.currentUser;
-    if (user == null) return;
-
-    _supabase
-        .channel('public:in_app_notifications')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.insert,
-          schema: 'public',
-          table: 'in_app_notifications',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'user_id',
-            value: user.id,
-          ),
-          callback: (payload) {
-            log('Realtime notification received: ${payload.newRecord}');
-            _handleNewNotification(payload.newRecord);
-          },
-        )
-        .subscribe();
+     // TODO: Implement Serverpod Streaming or Polling
   }
-
-  void _handleNewNotification(Map<String, dynamic> newRecord) {
-    _notifications.insert(0, newRecord);
-    _calculateUnreadCount();
-    notifyListeners();
-
-    if (_isSoundEnabled) {
-      _playSound();
-    }
-  }
+  */
 
   Future<void> _playSound() async {
     try {
-      // Ensure you have a sound file in assets/sounds/notification.mp3
-      // Or use a default system sound if possible (audioplayers usually needs asset or url)
-      // For now, let's assume we will add 'assets/sounds/notification.mp3'
-      // Or user requested "Short Beep".
-      
-      // Source: URL or Asset. 
-      // Let's use a public sound URL for simplicity if asset not present
-      // or try to load from asset.
-      
-      // Beep sound
        await _audioPlayer.play(AssetSource('sounds/notification.mp3'));
     } catch (e) {
       log('Error playing sound: $e');
     }
   }
+  
+  // Helper to manually trigger refresh (e.g. from FCM foreground handler)
+  Future<void> refresh() => _fetchNotifications();
 }

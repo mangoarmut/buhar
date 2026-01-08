@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'dart:ui';
+import 'dart:convert'; // Added for JSON decode
 import '../theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:url_launcher/url_launcher.dart'; // Added
+import 'package:url_launcher/url_launcher.dart'; 
 import '../models/models.dart';
 import '../repositories/repositories.dart';
 import '../services/notification_service.dart';
@@ -11,10 +12,11 @@ import '../services/invoice_service.dart';
 import '../widgets/admin_layout.dart';
 import '../theme/theme_provider.dart';
 import 'dashboard_screen.dart';
+import 'package:buhar_server_client/buhar_server_client.dart'; // generated client
 
 class OrderDetailScreen extends StatefulWidget {
-  final String orderId;
-  final Function(String orderId, String newStatus)? onStatusUpdate;
+  final int orderId;
+  final Function(int orderId, String newStatus)? onStatusUpdate;
 
   const OrderDetailScreen({
     super.key,
@@ -35,7 +37,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   final _shippingRepo = ShippingRepository();
   final _notificationService = NotificationService();
   
-  Order? _order;
+  ShopOrder? _order;
   Customer? _customer;
   List<ShippingCompany> _shippingCompanies = [];
   bool _isLoading = true;
@@ -47,15 +49,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     _loadShippingCompanies();
   }
 
-  List<Order> _customerHistory = [];
+  List<ShopOrder> _customerHistory = [];
 
   Future<void> _loadOrder() async {
     setState(() => _isLoading = true);
     final order = await _orderRepo.getById(widget.orderId);
     
     Customer? customer;
-    List<Order> history = [];
+    List<ShopOrder> history = [];
 
+    /*
     if (order != null && order.userId != null) {
       try {
         customer = await _customerRepo.getById(order.userId!);
@@ -65,6 +68,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         // Silent fail
       }
     }
+    */
 
     if (mounted) {
       setState(() {
@@ -89,12 +93,15 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     widget.onStatusUpdate?.call(widget.orderId, newStatus);
     await _loadOrder(); // Wait for reload
     
-    print('Status updated to $newStatus');
-    // Notification handled by Repository
+    // Status enum check for label
+    OrderStatus? statusEnum;
+    try {
+       statusEnum = OrderStatus.values.byName(newStatus);
+    } catch (_) {}
 
-    if (mounted) {
+    if (mounted && statusEnum != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Durum güncellendi: ${_getStatusLabel(newStatus)}'), backgroundColor: Colors.green),
+        SnackBar(content: Text('Durum güncellendi: ${_getStatusLabel(statusEnum)}'), backgroundColor: Colors.green),
       );
     }
   }
@@ -149,7 +156,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               if (trackingController.text.isNotEmpty) {
                 Navigator.pop(context);
                 try {
-                  await _orderRepo.updateShipping(widget.orderId, selectedCompany, trackingController.text);
+                  await _orderRepo.updateShipping(widget.orderId.toString(), selectedCompany, trackingController.text);
                   _loadOrder();
                   widget.onStatusUpdate?.call(widget.orderId, 'shipped');
                   
@@ -168,30 +175,28 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     );
   }
 
-  String _getStatusLabel(String status) {
+  String _getStatusLabel(OrderStatus status) {
     switch (status) {
-      case 'pending': return 'Beklemede';
-      case 'confirmed': return 'Onaylandı';
-      case 'processing': return 'Hazırlanıyor';
-      case 'shipped': return 'Kargoda';
-      case 'delivered': return 'Teslim Edildi';
-      case 'completed': return 'Tamamlandı';
-      case 'cancelled': return 'İptal';
-      case 'refunded': return 'İade';
-      default: return status;
+      case OrderStatus.pending: return 'Beklemede';
+      case OrderStatus.confirmed: return 'Onaylandı';
+      case OrderStatus.processing: return 'Hazırlanıyor';
+      case OrderStatus.shipped: return 'Kargoda';
+      case OrderStatus.delivered: return 'Teslim Edildi';
+      case OrderStatus.completed: return 'Tamamlandı';
+      case OrderStatus.cancelled: return 'İptal';
+      default: return status.name;
     }
   }
 
-  Color _getStatusColor(String status) {
+  Color _getStatusColor(OrderStatus status) {
     switch (status) {
-      case 'pending': return Colors.amber;
-      case 'confirmed': return Colors.blue;
-      case 'processing': return Colors.orange;
-      case 'shipped': return Colors.indigo;
-      case 'delivered': return Colors.teal;
-      case 'completed': return Colors.green;
-      case 'cancelled': return Colors.red;
-      case 'refunded': return Colors.blueGrey;
+      case OrderStatus.pending: return Colors.amber;
+      case OrderStatus.confirmed: return Colors.blue;
+      case OrderStatus.processing: return Colors.orange;
+      case OrderStatus.shipped: return Colors.indigo;
+      case OrderStatus.delivered: return Colors.teal;
+      case OrderStatus.completed: return Colors.green;
+      case OrderStatus.cancelled: return Colors.red;
       default: return Colors.grey;
     }
   }
@@ -265,7 +270,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   Widget _buildStatusTimeline() {
-    if (_order!.status == 'cancelled' || _order!.status == 'refunded') {
+    if (_order!.status == OrderStatus.cancelled) {
        return Card(
          color: Colors.red.shade50,
          elevation: 0,
@@ -287,12 +292,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     }
 
     final steps = [
-      {'id': 'pending', 'label': 'Beklemede', 'icon': LucideIcons.clock},
-      {'id': 'confirmed', 'label': 'Onaylandı', 'icon': LucideIcons.checkCircle},
-      {'id': 'processing', 'label': 'Hazırlanıyor', 'icon': LucideIcons.package},
-      {'id': 'shipped', 'label': 'Kargoda', 'icon': LucideIcons.truck},
-      {'id': 'delivered', 'label': 'Teslim Edildi', 'icon': LucideIcons.home},
-      {'id': 'completed', 'label': 'Tamamlandı', 'icon': LucideIcons.checkCheck},
+      {'id': OrderStatus.pending, 'label': 'Beklemede', 'icon': LucideIcons.clock},
+      {'id': OrderStatus.confirmed, 'label': 'Onaylandı', 'icon': LucideIcons.checkCircle},
+      {'id': OrderStatus.processing, 'label': 'Hazırlanıyor', 'icon': LucideIcons.package},
+      {'id': OrderStatus.shipped, 'label': 'Kargoda', 'icon': LucideIcons.truck},
+      {'id': OrderStatus.delivered, 'label': 'Teslim Edildi', 'icon': LucideIcons.home},
+      {'id': OrderStatus.completed, 'label': 'Tamamlandı', 'icon': LucideIcons.checkCheck},
     ];
 
     int currentIndex = steps.indexWhere((s) => s['id'] == _order!.status);
@@ -546,6 +551,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   Widget _buildCombinedInfoPanel() {
     final theme = Theme.of(context);
     
+    // Parse Address JSON
+    Map<String, dynamic> addressMap = {};
+    try {
+      addressMap = jsonDecode(_order!.shippingAddress);
+    } catch (_) {}
+
     return Card(
       elevation: 0,
       color: theme.cardTheme.color,
@@ -573,7 +584,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               leading: CircleAvatar(
                 radius: 18,
                 backgroundColor: theme.primaryColor.withOpacity(0.1),
-                child: Text(_order!.customerName[0].toUpperCase(), style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.bold)),
+                child: Text(_order!.customerName.isNotEmpty ? _order!.customerName[0].toUpperCase() : '?', style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.bold)),
               ),
               title: Text(_order!.customerName, style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text(_order!.customerEmail, style: theme.textTheme.bodySmall),
@@ -611,8 +622,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                   onPressed: () {
-                    final addr = _order!.shippingAddress;
-                    final text = "${_order!.customerName}\n${addr['address_line'] ?? addr['address'] ?? ''}\n${addr['district']} / ${addr['city']}\nTel: ${_order!.customerPhone}";
+                    final text = "${_order!.customerName}\n${addressMap['address_line'] ?? addressMap['address'] ?? ''}\n${addressMap['district']} / ${addressMap['city']}\nTel: ${_order!.customerPhone}";
                     Clipboard.setData(ClipboardData(text: text));
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Adres kopyalandı')));
                   },
@@ -621,8 +631,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             ),
             const SizedBox(height: 12),
             Text(_order!.customerName, style: const TextStyle(fontWeight: FontWeight.w500)),
-            Text('${_order!.shippingAddress['address_line'] ?? _order!.shippingAddress['address'] ?? ''}', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
-            Text('${_order!.shippingAddress['district']} / ${_order!.shippingAddress['city']}', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+            Text('${addressMap['address_line'] ?? addressMap['address'] ?? ''}', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+            Text('${addressMap['district']} / ${addressMap['city']}', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
             
             const Divider(height: 32),
             
@@ -669,8 +679,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 const Spacer(),
                 IconButton(
                   icon: const Icon(LucideIcons.edit2, size: 14),
-                  onPressed: _editNotes,
-                  tooltip: 'Düzenle',
+                  onPressed: () {}, // _editNotes not implemented in ShopOrder yet or removed
+                  tooltip: 'Düzenle', // Keeping placeholder
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                 ),
@@ -693,6 +703,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   Widget _buildShippingSection() {
+    // Parse Address JSON
+    Map<String, dynamic> addressMap = {};
+    try {
+      addressMap = jsonDecode(_order!.shippingAddress);
+    } catch (_) {}
+
     return Card(
       elevation: 0,
       color: Theme.of(context).cardTheme.color,
@@ -706,7 +722,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text('Teslimat & Kargo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                if (_order!.status != 'cancelled')
+                if (_order!.status != OrderStatus.cancelled)
                   TextButton.icon(
                     onPressed: _showShippingDialog,
                     icon: const Icon(LucideIcons.pencil, size: 14),
@@ -753,11 +769,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                    icon: const Icon(LucideIcons.copy, size: 14, color: Colors.grey),
                    tooltip: 'Adresi Kopyala',
                    onPressed: () {
-                     final addr = _order!.shippingAddress;
                      final text = """
 ${_order!.customerName}
-${addr['address_line'] ?? addr['address'] ?? ''}
-${addr['district']} / ${addr['city']}
+${addressMap['address_line'] ?? addressMap['address'] ?? ''}
+${addressMap['district']} / ${addressMap['city']}
 Tel: ${_order!.customerPhone}
 """;
                      Clipboard.setData(ClipboardData(text: text));
@@ -768,9 +783,9 @@ Tel: ${_order!.customerPhone}
             ),
             const SizedBox(height: 8),
             Text(_order!.customerName, style: const TextStyle(fontWeight: FontWeight.w500)),
-            Text('${_order!.shippingAddress['address_line'] ?? _order!.shippingAddress['address'] ?? ''}', style: TextStyle(color: Colors.grey.shade600)),
-            Text('${_order!.shippingAddress['district']} / ${_order!.shippingAddress['city']}', style: TextStyle(color: Colors.grey.shade600)),
-            if (_order!.shippingAddress['postal_code'] != null) Text(_order!.shippingAddress['postal_code']!, style: TextStyle(color: Colors.grey.shade600)),
+            Text('${addressMap['address_line'] ?? addressMap['address'] ?? ''}', style: TextStyle(color: Colors.grey.shade600)),
+            Text('${addressMap['district']} / ${addressMap['city']}', style: TextStyle(color: Colors.grey.shade600)),
+            if (addressMap['postal_code'] != null) Text(addressMap['postal_code']!, style: TextStyle(color: Colors.grey.shade600)),
           ],
         ),
       ),
@@ -1033,7 +1048,6 @@ Tel: ${_order!.customerPhone}
             PopupMenuItem(value: 'completed', child: Row(children: [Icon(LucideIcons.checkCheck, size: 16, color: Colors.blueGrey), const SizedBox(width: 12), const Text('Tamamla')])),
             const PopupMenuDivider(),
             PopupMenuItem(value: 'cancelled', child: Row(children: [Icon(LucideIcons.xCircle, size: 16, color: Colors.red.shade300), const SizedBox(width: 12), Text('İptal Et', style: TextStyle(color: Colors.red.shade400))])),
-            PopupMenuItem(value: 'refunded', child: Row(children: [Icon(LucideIcons.undo2, size: 16, color: Colors.orange.shade300), const SizedBox(width: 12), Text('İade Et', style: TextStyle(color: Colors.orange.shade400))])),
           ],
         ),
      ];

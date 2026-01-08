@@ -1,0 +1,38 @@
+class: Product
+table: products
+fields:
+  name: String
+  slug: String
+  sku: String
+  description: String?
+  shortDescription: String?
+  price: double
+  comparePrice: double?
+  costPrice: double?
+  stockQuantity: int, default=0
+  stockStatus: StockStatus, default=inStock
+  lowStockThreshold: int, default=5
+  category: Category?, relation
+  brand: Brand?, relation
+  imageUrl: String?
+  galleryUrls: List<String>?
+  weight: double?
+  dimensions: String? # JSON
+  isActive: bool, default=true
+  isFeatured: bool, default=false
+  metaTitle: String?
+  metaDescription: String?
+  seoTitle: String?
+  seoDescription: String?
+  store: Store?, relation
+  variants: List<ProductVariant>?, relation
+  createdAt: DateTime, default=now
+  updatedAt: DateTime, default=now
+  deletedAt: DateTime?
+indexes:
+  product_slug_idx:
+    fields: slug
+    unique: true
+  product_sku_idx:
+    fields: sku
+    unique: true

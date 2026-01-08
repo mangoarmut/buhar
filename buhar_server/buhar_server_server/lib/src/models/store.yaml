@@ -1,0 +1,13 @@
+class: Store
+table: stores
+fields:
+  name: String
+  domain: String
+  logoUrl: String?
+  themeConfig: String? # JSON stored as string for now
+  isActive: bool, default=true
+  createdAt: DateTime, default=now
+indexes:
+  domain_unq_idx:
+    fields: domain
+    unique: true

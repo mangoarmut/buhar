@@ -1,7 +1,8 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import '../models/product.dart';
-import '../models/product_variant.dart';
+import 'package:buhar_server_client/buhar_server_client.dart'; // Serverpod
+import '../models/product_extensions.dart'; // Extensions
 import '../theme/theme_provider.dart';
 
 class StockTableView extends StatelessWidget {
@@ -95,7 +96,7 @@ class _DesktopStockTable extends StatelessWidget {
             itemBuilder: (context, index) {
               return StockTableRow(
                 product: products[index],
-                categoryName: categoryMap[products[index].categoryId] ?? '-',
+                categoryName: categoryMap[products[index].categoryId?.toString()] ?? '-',
                 onEdit: () => onEdit(products[index]),
                 onUpdateStock: (qty) => onUpdateStock(products[index], qty),
                 onUpdateVariantStock: (variant, qty) => onUpdateVariantStock(variant, qty),
@@ -132,7 +133,7 @@ class _MobileStockList extends StatelessWidget {
       itemBuilder: (context, index) {
         return _StockProductCard(
           product: products[index],
-          categoryName: categoryMap[products[index].categoryId] ?? '-',
+          categoryName: categoryMap[products[index].categoryId?.toString()] ?? '-',
           onEdit: () => onEdit(products[index]),
         );
       },
@@ -154,6 +155,7 @@ class _StockProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final String? imageUrl = product.imageUrl;
     
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -177,8 +179,8 @@ class _StockProductCard extends StatelessWidget {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: product.imageUrl != null 
-                      ? Image.network(product.imageUrl!, width: 48, height: 48, fit: BoxFit.cover)
+                  child: imageUrl != null && imageUrl.isNotEmpty
+                      ? Image.network(imageUrl, width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (c,o,s) => Icon(LucideIcons.image, size: 24))
                       : Container(width: 48, height: 48, color: theme.colorScheme.surfaceContainerHighest, child: Icon(LucideIcons.image, size: 24, color: theme.iconTheme.color)),
                 ),
                 const SizedBox(width: 12),
@@ -188,7 +190,7 @@ class _StockProductCard extends StatelessWidget {
                     children: [
                       Text(product.name, style: theme.textTheme.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
                       const SizedBox(height: 2),
-                      Text(product.sku, style: theme.textTheme.bodySmall),
+                      Text(product.sku ?? '-', style: theme.textTheme.bodySmall),
                     ],
                   ),
                 ),
@@ -293,6 +295,7 @@ class _StockTableRowState extends State<StockTableRow> {
     final p = widget.product;
     final hasVariants = p.variants != null && p.variants!.isNotEmpty;
     final theme = Theme.of(context);
+    final String? imageUrl = p.imageUrl;
     
     return Column(
       children: [
@@ -319,8 +322,8 @@ class _StockTableRowState extends State<StockTableRow> {
                       const SizedBox(width: 8),
                       ClipRRect(
                         borderRadius: BorderRadius.circular(4),
-                        child: p.imageUrl != null 
-                            ? Image.network(p.imageUrl!, width: 40, height: 40, fit: BoxFit.cover)
+                        child: imageUrl != null && imageUrl.isNotEmpty
+                            ? Image.network(imageUrl, width: 40, height: 40, fit: BoxFit.cover, errorBuilder: (c,o,s) => Icon(LucideIcons.image, size: 20))
                             : Container(width: 40, height: 40, color: theme.colorScheme.surfaceContainerHighest, child: Icon(LucideIcons.image, size: 20, color: theme.iconTheme.color)),
                       ),
                       const SizedBox(width: 12),
@@ -329,7 +332,7 @@ class _StockTableRowState extends State<StockTableRow> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(p.name, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
-                            Text(p.sku, style: theme.textTheme.bodySmall),
+                            Text(p.sku ?? '-', style: theme.textTheme.bodySmall),
                           ],
                         ),
                       ),
@@ -371,7 +374,7 @@ class _StockTableRowState extends State<StockTableRow> {
         // Variants Expansion
         if (_isExpanded && hasVariants)
           Container(
-            color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.1),
+            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.1),
             child: Column(
               children: p.variants!.map((v) => _VariantRow(
                 variant: v, 
@@ -396,7 +399,7 @@ class _VariantRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: theme.dividerColor.withOpacity(0.5))),
+        border: Border(bottom: BorderSide(color: theme.dividerColor.withValues(alpha: 0.5))),
       ),
       child: Row(
         children: [
@@ -409,7 +412,7 @@ class _VariantRow extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(variant.name, style: theme.textTheme.bodyMedium),
                 const SizedBox(width: 8),
-                Text(variant.sku, style: theme.textTheme.bodySmall),
+                Text(variant.sku ?? '-', style: theme.textTheme.bodySmall),
               ],
             ),
           ),
@@ -463,7 +466,7 @@ class _StockIndicator extends StatelessWidget {
               borderRadius: BorderRadius.circular(2),
               child: LinearProgressIndicator(
                 value: percent,
-                backgroundColor: color.withOpacity(0.1),
+                backgroundColor: color.withValues(alpha: 0.1),
                 valueColor: AlwaysStoppedAnimation<Color>(color),
               ),
             ),
@@ -485,9 +488,9 @@ class _StatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: isActive ? Colors.green.withOpacity(0.1) : Colors.red.withOpacity(0.1),
+        color: isActive ? Colors.green.withValues(alpha: 0.1) : Colors.red.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: isActive ? Colors.green.withOpacity(0.2) : Colors.red.withOpacity(0.2)),
+        border: Border.all(color: isActive ? Colors.green.withValues(alpha: 0.2) : Colors.red.withValues(alpha: 0.2)),
       ),
       child: Text(
         isActive ? 'Aktif' : 'Pasif',
@@ -500,5 +503,3 @@ class _StatusChip extends StatelessWidget {
     );
   }
 }
-
-// End of file

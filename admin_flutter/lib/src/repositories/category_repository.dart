@@ -1,50 +1,40 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
-import '../models/category.dart';
+import 'package:buhar_server_client/buhar_server_client.dart';
+import '../../main.dart'; // For AppServerpod.client
 
 class CategoryRepository {
-  final SupabaseClient _client = Supabase.instance.client;
-  SupabaseClient get client => _client;
+  final Client _client = AppServerpod.client;
 
   Future<List<Category>> getCategories({
     String? searchQuery,
     int page = 1,
-    int pageSize = 50,
+    int pageSize = 50, // Pagination not fully implemented in endpoint yet, returns all
   }) async {
-    final start = (page - 1) * pageSize;
-    final end = start + pageSize - 1;
-
-    var query = _client.from('categories').select().eq('is_active', true);
-
-    if (searchQuery != null && searchQuery.isNotEmpty) {
-      query = query.ilike('name', '%$searchQuery%');
-    }
-
-    final response = await query
-        .order('sort_order', ascending: true)
-        .order('name', ascending: true)
-        .range(start, end);
-
-    return (response as List).map((e) => Category.fromJson(e)).toList();
-  }
-  Future<Category> create(Map<String, dynamic> data) async {
-    final res = await _client.from('categories').insert(data).select().single();
-    return Category.fromJson(res);
+    // Endpoint currently returns all filtered by keyword
+    return await _client.category.getCategories(keyword: searchQuery);
   }
 
-  Future<void> update(String id, Map<String, dynamic> data) async {
-    data['updated_at'] = DateTime.now().toIso8601String();
-    await _client.from('categories').update(data).eq('id', id);
+  Future<Category> create(Category category) async {
+    await _client.category.createCategory(category);
+    return category; // ID might be set after insert if we returned it, but for now void
   }
 
-  Future<void> delete(String id) async {
-    await _client.from('categories').update({'is_active': false}).eq('id', id);
+  Future<void> update(Category category) async {
+    await _client.category.updateCategory(category);
   }
+
+  Future<void> delete(int id) async {
+    await _client.category.deleteCategory(id);
+  }
+  
+  /// Returns a map of Lowercase Name -> ID (as String for compatibility or Int?)
+  /// Changing to Map<String, int> is better but might break legacy code.
+  /// Let's keep it as Map<String, String> for now by converting int ID to String to minimize breakage.
   Future<Map<String, String>> getAllCategoriesMap() async {
-    final response = await _client.from('categories').select('id, name').eq('is_active', true);
-    // Return Map: Name (lowercase) -> ID
+    final categories = await _client.category.getCategories();
     return { 
-      for (var item in response as List) 
-        (item['name'] as String).trim().toLowerCase() : item['id'] as String 
+      for (var item in categories) 
+        if (item.id != null)
+          item.name.trim().toLowerCase() : item.id.toString() 
     };
   }
 }

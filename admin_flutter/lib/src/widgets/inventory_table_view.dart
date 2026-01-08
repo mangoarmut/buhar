@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:ui';
 import 'package:lucide_icons/lucide_icons.dart';
-import '../models/product.dart';
-import '../models/product_variant.dart';
+import 'package:buhar_server_client/buhar_server_client.dart'; // Serverpod
 import '../theme/app_colors.dart';
 
 /// Angular Material style inventory table with expandable rows
@@ -16,8 +15,8 @@ class InventoryTableView extends StatefulWidget {
   final bool isLoading;
   
   // Selection support
-  final Set<String> selectedIds;
-  final Function(String, bool)? onSelectionChanged;
+  final Set<int> selectedIds; // Updated to int
+  final Function(int, bool)? onSelectionChanged; // Updated to int
 
   const InventoryTableView({
     super.key,
@@ -37,7 +36,7 @@ class InventoryTableView extends StatefulWidget {
 }
 
 class _InventoryTableViewState extends State<InventoryTableView> {
-  String? _expandedProductId;
+  int? _expandedProductId; // Updated to int
   final Map<String, TextEditingController> _stockControllers = {};
   final Map<String, TextEditingController> _priceControllers = {};
 
@@ -48,7 +47,7 @@ class _InventoryTableViewState extends State<InventoryTableView> {
     super.dispose();
   }
 
-  void _toggleExpand(String productId) {
+  void _toggleExpand(int productId) { // Updated to int
     setState(() {
       if (_expandedProductId == productId) {
         _expandedProductId = null;
@@ -133,7 +132,7 @@ class _InventoryTableViewState extends State<InventoryTableView> {
               itemBuilder: (context, index) {
                 final product = widget.products[index];
                 final isExpanded = _expandedProductId == product.id;
-                final isSelected = widget.selectedIds.contains(product.id);
+                final isSelected = widget.selectedIds.contains(product.id!);
                 
                 return Column(
                   children: [
@@ -141,7 +140,7 @@ class _InventoryTableViewState extends State<InventoryTableView> {
                     MouseRegion(
                       cursor: SystemMouseCursors.click,
                       child: GestureDetector(
-                        onTap: () => _toggleExpand(product.id),
+                        onTap: () => _toggleExpand(product.id!),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 150),
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -157,7 +156,7 @@ class _InventoryTableViewState extends State<InventoryTableView> {
                             if (widget.onSelectionChanged != null)
                               Checkbox(
                                 value: isSelected,
-                                onChanged: (v) => widget.onSelectionChanged!(product.id, v ?? false),
+                                onChanged: (v) => widget.onSelectionChanged!(product.id!, v ?? false),
                               ),
                             // Expand Icon
                             AnimatedRotation(
@@ -234,7 +233,7 @@ class _InventoryTableViewState extends State<InventoryTableView> {
                                 children: [
                                   IconButton(
                                     icon: Icon(isExpanded ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 18),
-                                    onPressed: () => _toggleExpand(product.id),
+                                    onPressed: () => _toggleExpand(product.id!),
                                     tooltip: isExpanded ? 'Kapat' : 'Düzenle',
                                     padding: EdgeInsets.zero,
                                     constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -251,7 +250,7 @@ class _InventoryTableViewState extends State<InventoryTableView> {
                     // Expanded Edit Panel
                     AnimatedCrossFade(
                       firstChild: const SizedBox.shrink(),
-                      secondChild: _buildExpandedPanel(product),
+                      secondChild: isExpanded ? _buildExpandedPanel(product) : const SizedBox(), // Only build if expanded to check nulls
                       crossFadeState: isExpanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
                       duration: const Duration(milliseconds: 200),
                     ),
@@ -268,8 +267,9 @@ class _InventoryTableViewState extends State<InventoryTableView> {
   Widget _buildExpandedPanel(Product product) {
     final theme = Theme.of(context);
     final hasVariants = product.variants != null && product.variants!.isNotEmpty;
-    final stockController = _getStockController(product.id, product.stockQuantity);
-    final priceController = _getPriceController(product.id, product.price);
+    // Use String key for controller map (id.toString())
+    final stockController = _getStockController(product.id.toString(), product.stockQuantity);
+    final priceController = _getPriceController(product.id.toString(), product.price);
     
     return Container(
       padding: const EdgeInsets.all(20),
@@ -306,12 +306,12 @@ class _InventoryTableViewState extends State<InventoryTableView> {
                   children: [
                     Expanded(flex: 3, child: _FormField(label: 'Ürün Adı', value: product.name, readOnly: true)),
                     const SizedBox(width: 16),
-                    Expanded(flex: 1, child: _FormField(label: 'SKU', value: product.sku, readOnly: true)),
+                    Expanded(flex: 1, child: _FormField(label: 'SKU', value: product.sku ?? '-', readOnly: true)),
                     const SizedBox(width: 16),
                     Expanded(
                       child: _FormField(
                         label: 'Kategori',
-                        value: widget.categoryMap[product.categoryId] ?? '-',
+                        value: widget.categoryMap[product.categoryId?.toString()] ?? '-',
                         readOnly: true,
                       ),
                     ),
@@ -445,13 +445,13 @@ class _InventoryTableViewState extends State<InventoryTableView> {
                   // No variants - show single stock field
                   Row(
                     children: [
-                      Expanded(
+                      /* Expanded(
                         child: _FormField(
                           label: 'Marka',
                           value: widget.brandMap[product.brandId] ?? '-',
                           readOnly: true,
                         ),
-                      ),
+                      ), // Removed Brand */
                       const SizedBox(width: 16),
                       Expanded(
                         child: _EditableField(
@@ -484,7 +484,7 @@ class _InventoryTableViewState extends State<InventoryTableView> {
                     ),
                     const Spacer(),
                     TextButton(
-                      onPressed: () => _toggleExpand(product.id),
+                      onPressed: () => _toggleExpand(product.id!),
                       child: const Text('İptal'),
                     ),
                     if (!hasVariants) ...[
@@ -493,7 +493,7 @@ class _InventoryTableViewState extends State<InventoryTableView> {
                         onPressed: () {
                           final newStock = int.tryParse(stockController.text) ?? product.stockQuantity;
                           widget.onUpdateStock(product, newStock);
-                          _toggleExpand(product.id);
+                          _toggleExpand(product.id!);
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: theme.primaryColor,

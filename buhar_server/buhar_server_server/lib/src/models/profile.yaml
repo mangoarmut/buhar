@@ -1,0 +1,16 @@
+class: Profile
+table: profiles
+fields:
+  userInfoId: int
+  firstName: String?
+  lastName: String?
+  phone: String?
+  address: String?
+  city: String?
+  postalCode: String?
+  country: String?
+  storeId: int? # For multi-tenant customer association
+indexes:
+  userInfoId_unq_idx:
+    fields: userInfoId
+    unique: true
