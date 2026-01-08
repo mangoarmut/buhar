@@ -5,6 +5,7 @@ import { signInWithGoogle, signInWithFacebook } from '@/lib/auth'
 import { Button } from '@/components/ui/button'
 import { useTheme } from 'next-themes'
 import { Loader2 } from 'lucide-react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 
@@ -145,6 +146,29 @@ export default function GirisPage() {
                                 E-posta adresiniz ile otomatik hesap oluşturulur.
                             </p>
                         </div>
+
+                        {/* Footer Info */}
+                        <div className={`mt-8 pt-6 border-t ${isDark ? 'border-white/10' : 'border-gray-200'}`}>
+                            <div className={`flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs mb-4 ${isDark ? 'text-white/60' : 'text-gray-500'}`}>
+                                <Link href="/gizlilik-politikasi" className="hover:underline">Gizlilik Politikası</Link>
+                                <span className="text-white/20">&bull;</span>
+                                <Link href="/kullanim-kosullari" className="hover:underline">Kullanım Koşulları</Link>
+                                <span className="text-white/20">&bull;</span>
+                                <Link href="/iptal-iade" className="hover:underline">İptal & İade</Link>
+                            </div>
+                            <div className={`flex items-center justify-center gap-2 font-light ${isDark ? 'text-white/40' : 'text-gray-400'}`}>
+                                <span className="text-xs">Güvenli Giriş &bull; SSL Korumalı</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="text-center mt-6">
+                        <Link
+                            href="/"
+                            className={`text-sm transition-colors ${isDark ? 'text-white/40 hover:text-white/60' : 'text-gray-500 hover:text-gray-700'}`}
+                        >
+                            ← Ana sayfaya dön
+                        </Link>
                     </div>
                 </div>
             </div>
