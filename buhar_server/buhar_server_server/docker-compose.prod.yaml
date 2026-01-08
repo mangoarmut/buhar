@@ -14,6 +14,13 @@ services:
       - "traefik.http.routers.buhar-server.tls.certresolver=letsencrypt"
       - "traefik.http.services.buhar-server.loadbalancer.server.port=8080"
 
+      # CORS Middleware
+      - "traefik.http.middlewares.buhar-cors.headers.accesscontrolallowmethods=GET,HEAD,OPTIONS,PUT,POST,DELETE,PATCH"
+      - "traefik.http.middlewares.buhar-cors.headers.accesscontrolalloworiginlist=*"
+      - "traefik.http.middlewares.buhar-cors.headers.accesscontrolmaxage=100"
+      - "traefik.http.middlewares.buhar-cors.headers.addvaryheader=true"
+      - "traefik.http.routers.buhar-server.middlewares=buhar-cors"
+
       # Insights Router (Port 8081)
       - "traefik.http.routers.buhar-insights.rule=Host(`insights.buhar.co`)"
       - "traefik.http.routers.buhar-insights.entrypoints=http,https"
