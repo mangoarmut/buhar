@@ -2,10 +2,17 @@ services:
   buhar_server:
     build: .
     restart: always
-    ports:
-      - "8080:8080"
-      - "8081:8081"
-      - "8082:8082"
+    # ports:
+    #   - "8080:8080"
+    #   - "8081:8081"
+    #   - "8082:8082"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.buhar-server.rule=Host(`api.buhar.co`)"
+      - "traefik.http.routers.buhar-server.entrypoints=http,https"
+      - "traefik.http.routers.buhar-server.tls=true"
+      - "traefik.http.routers.buhar-server.tls.certresolver=letsencrypt"
+      - "traefik.http.services.buhar-server.loadbalancer.server.port=8080"
     environment:
       - DB_HOST=postgres
       - DB_PORT=5432
