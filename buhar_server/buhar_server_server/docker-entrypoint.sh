@@ -102,6 +102,13 @@ sessionLogs:
   consoleEnabled: true
   persistentEnabled: true
   consoleLogFormat: json
+
+auth:
+  jwt:
+    issuer: buhar.co
+    audience: buhar.co
+    tokenExpiration: 60m
+    validationTime: 60m
 EOF
 
 # 3. Apply Migrations (Optional but recommended for auto-deploy)
