@@ -77,18 +77,21 @@ apiServer:
   publicHost: ${API_HOST}
   publicPort: 443
   publicScheme: https
+  address: 0.0.0.0
 
 insightsServer:
   port: 8081
   publicHost: ${INSIGHTS_HOST}
   publicPort: 443
   publicScheme: https
+  address: 0.0.0.0
 
 webServer:
   port: 8082
   publicHost: ${WEB_HOST}
   publicPort: 443
   publicScheme: https
+  address: 0.0.0.0
 
 database:
   host: ${DB_HOST}
