@@ -103,9 +103,9 @@ EOF
 # 3. Apply Migrations (Optional but recommended for auto-deploy)
 if [ "$APPLY_MIGRATIONS" = "true" ]; then
     echo "📦 Applying database migrations..."
-    ./server --mode=production --role=monolith --apply-migrations
+    dart bin/main.dart --mode=production --role=monolith --apply-migrations
 fi
 
 # 4. Start Server
-echo "✅ Starting Server..."
-exec ./server --mode=$runmode --server-id=$serverid --logging=$logging --role=$role
+echo "✅ Starting Server (JIT Mode)..."
+exec dart bin/main.dart --mode=$runmode --server-id=$serverid --logging=$logging --role=$role

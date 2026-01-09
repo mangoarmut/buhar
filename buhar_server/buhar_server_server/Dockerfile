@@ -1,40 +1,17 @@
-# Build stage
-FROM dart:3.8.0 AS build
+# Build stage - now runtime stage for JIT
+FROM dart:3.8.0
+
 # Set working directory
 WORKDIR /app
 
 # Copy the server package
 COPY . .
 
-# Install dependencies and compile the server executable
+# Install dependencies
 RUN dart pub get
-RUN export DART_VM_OPTIONS="--old_gen_heap_size=2048" && dart compile exe bin/main.dart -o bin/server
 
-# Final stage
-FROM alpine:latest
-
-# Environment variables
-ENV runmode=production
-ENV serverid=default
-ENV logging=normal
-ENV role=monolith
-
-# Copy runtime dependencies
-COPY --from=build /runtime/ /
-
-# Copy compiled server executable
-COPY --from=build /app/bin/server server
-
-# Copy configuration files and resources
-COPY --from=build /app/config/ config/
-COPY --from=build /app/web/ web/
-COPY --from=build /app/migrations/ migrations/
-
-# This file is required to enable the endpoint log filter in Insights.
-COPY --from=build /app/lib/src/generated/protocol.yaml lib/src/generated/protocol.yaml
-
-# Copy entrypoint script
-COPY --from=build /app/docker-entrypoint.sh .
+# Remove AOT compilation
+# RUN export DART_VM_OPTIONS="--old_gen_heap_size=2048" && dart compile exe bin/main.dart -o bin/server
 
 # Expose ports
 EXPOSE 8080
