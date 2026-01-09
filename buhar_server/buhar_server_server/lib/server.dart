@@ -16,19 +16,6 @@ void run(List<String> args) async {
   // Initialize Serverpod and connect it with your generated code.
   final pod = Serverpod(args, Protocol(), Endpoints());
 
-  // DEBUG: Check passwords.yaml visibility
-  try {
-    final configFile = File('config/passwords.yaml');
-    if (await configFile.exists()) {
-      print('DEBUG: config/passwords.yaml EXISTS at ${configFile.absolute.path}');
-      final content = await configFile.readAsString();
-      print('DEBUG: config/passwords.yaml CONTENT:\n$content');
-    } else {
-      print('DEBUG: config/passwords.yaml DOES NOT EXIST at ${configFile.absolute.path}');
-    }
-  } catch (e) {
-    print('DEBUG: Error reading config/passwords.yaml: $e');
-  }
 
   // Configure Auth Config (Validation Emails etc.)
   auth.AuthConfig.set(auth.AuthConfig(

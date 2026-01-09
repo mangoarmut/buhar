@@ -43,9 +43,11 @@ production:
   authKey: '${AUTH_KEY}'
 EOF
 
-# Ensure data is physically written to disk
-sync && sleep 1
-echo "✅ passwords.yaml is ready and synced."
+# Ensure data is physically written to disk (CRITICAL for slow I/O systems)
+sync
+sleep 3
+sync
+echo "✅ passwords.yaml is ready and synced (waited 3s)."
 
 echo "--- DEBUG: Generated config/passwords.yaml (visually prefixed with '|') ---"
 sed 's/^/| /' config/passwords.yaml
