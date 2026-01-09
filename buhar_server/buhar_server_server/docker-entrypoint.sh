@@ -33,18 +33,25 @@ development:
   serviceSecret: '${SERVICE_SECRET}'
   authKey: '${AUTH_KEY}'
   emailSecretHashPepper: '${EMAIL_SECRET_HASH_PEPPER}'
+  # Required by JwtConfigFromPasswords (Serverpod 3.1.1+)
+  jwtHmacSha512PrivateKey: '${AUTH_KEY}' # Reusing AUTH_KEY for convenience
+  jwtRefreshTokenHashPepper: '${EMAIL_SECRET_HASH_PEPPER}' # Reusing Pepper for convenience
 staging:
   database: '${DB_PASSWORD}'
   redis: '${REDIS_PASSWORD}'
   serviceSecret: '${SERVICE_SECRET}'
   authKey: '${AUTH_KEY}'
   emailSecretHashPepper: '${EMAIL_SECRET_HASH_PEPPER}'
+  jwtHmacSha512PrivateKey: '${AUTH_KEY}'
+  jwtRefreshTokenHashPepper: '${EMAIL_SECRET_HASH_PEPPER}'
 production:
   database: '${DB_PASSWORD}'
   redis: '${REDIS_PASSWORD}'
   serviceSecret: '${SERVICE_SECRET}'
   authKey: '${AUTH_KEY}'
   emailSecretHashPepper: '${EMAIL_SECRET_HASH_PEPPER}'
+  jwtHmacSha512PrivateKey: '${AUTH_KEY}'
+  jwtRefreshTokenHashPepper: '${EMAIL_SECRET_HASH_PEPPER}'
 EOF
 
 # Ensure data is physically written to disk (CRITICAL for slow I/O systems)
