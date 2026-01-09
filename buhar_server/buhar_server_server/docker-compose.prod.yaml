@@ -27,6 +27,16 @@ services:
       - "traefik.http.routers.buhar-insights.tls=true"
       - "traefik.http.routers.buhar-insights.tls.certresolver=letsencrypt"
       - "traefik.http.services.buhar-insights.loadbalancer.server.port=8081"
+
+      # Web Router (App - Port 8082)
+      - "traefik.http.routers.buhar-web.rule=Host(`app.buhar.co`)"
+      - "traefik.http.routers.buhar-web.entrypoints=http,https"
+      - "traefik.http.routers.buhar-web.tls=true"
+      - "traefik.http.routers.buhar-web.tls.certresolver=letsencrypt"
+      - "traefik.http.services.buhar-web.loadbalancer.server.port=8082"
+    networks:
+      - coolify
+      - default
     environment:
       - DB_HOST=postgres
       - DB_PORT=5432
@@ -73,3 +83,8 @@ services:
 volumes:
   db_data:
   redis_data:
+
+
+networks:
+  coolify:
+    external: true
