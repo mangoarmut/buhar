@@ -4,7 +4,6 @@ import 'package:serverpod/serverpod.dart';
 import 'package:serverpod_auth_server/serverpod_auth_server.dart' as auth;
 import 'package:serverpod_auth_idp_server/core.dart';
 import 'package:serverpod_auth_idp_server/providers/email.dart';
-import 'package:serverpod_auth_idp_server/providers/google.dart';
 
 import 'src/generated/endpoints.dart';
 import 'src/generated/protocol.dart';
@@ -31,30 +30,20 @@ void run(List<String> args) async {
   // Initialize authentication services for the server.
   pod.initializeAuthServices(
     tokenManagerBuilders: [
-      // Use JWT for authentication keys towards the server.
-      auth.JwtConfigFromPasswords(),
+      // Use JWT config (reads from passwords.yaml)
+      auth.JwtConfig(),
     ],
     identityProviderBuilders: [
       // Configure the email identity provider for email/password authentication.
       EmailIdpConfigFromPasswords(
-        sendRegistrationVerificationCode: (session, email, verificationCode) async {
+        // Correct signature: Named parameters, void return
+        sendRegistrationVerificationCode: (session, {required email, required verificationCode, accountRequestId, transaction}) async {
            print('Registration code ($email): $verificationCode');
-           return true;
         },
-        sendPasswordResetVerificationCode: (session, email, verificationCode) async {
+        // Correct signature: Named parameters, void return
+        sendPasswordResetVerificationCode: (session, {required email, required verificationCode, passwordResetRequestId, transaction}) async {
            print('Reset code ($email): $verificationCode');
-           return true;
         },
-      ),
-      // Configure Google identity provider.
-      GoogleIdpConfig(
-         clientSecret: auth.GoogleClientSecret.fromJson({
-          'web': {
-            'client_id': 'PLACEHOLDER_CLIENT_ID',
-            'client_secret': 'PLACEHOLDER_CLIENT_SECRET',
-            'redirect_uris': ['http://localhost:8082/googlesignin'],
-          }
-        }),
       ),
     ],
   );
