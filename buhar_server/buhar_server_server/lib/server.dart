@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:serverpod/serverpod.dart';
 import 'package:serverpod_auth_server/serverpod_auth_server.dart' as auth;
+import 'package:serverpod_auth_server/module.dart' as auth_module;
 import 'package:serverpod_auth_idp_server/core.dart';
 import 'package:serverpod_auth_idp_server/providers/email.dart';
 
@@ -29,19 +30,16 @@ void run(List<String> args) async {
 
   // Initialize authentication services for the server.
   pod.initializeAuthServices(
-    tokenManagerBuilders: [
-      // Use JWT config (reads from passwords.yaml)
-      auth.JwtConfig(),
-    ],
+    tokenManagerBuilders: auth_module.tokenManagerBuilders,
     identityProviderBuilders: [
       // Configure the email identity provider for email/password authentication.
       EmailIdpConfigFromPasswords(
-        // Correct signature: Named parameters, void return
-        sendRegistrationVerificationCode: (session, {required email, required verificationCode, accountRequestId, transaction}) async {
+        // Correct signature: Named parameters, REQUIRED values for non-nullables
+        sendRegistrationVerificationCode: (session, {required email, required verificationCode, required accountRequestId, transaction}) async {
            print('Registration code ($email): $verificationCode');
         },
-        // Correct signature: Named parameters, void return
-        sendPasswordResetVerificationCode: (session, {required email, required verificationCode, passwordResetRequestId, transaction}) async {
+        // Correct signature: Named parameters, REQUIRED values for non-nullables
+        sendPasswordResetVerificationCode: (session, {required email, required verificationCode, required passwordResetRequestId, transaction}) async {
            print('Reset code ($email): $verificationCode');
         },
       ),
