@@ -21,7 +21,14 @@ echo "🔐 Generating passwords.yaml..."
 
 if [ -n "$SERVERPOD_PASSWORDS" ]; then
     echo "Using SERVERPOD_PASSWORDS environment variable."
-    echo "$SERVERPOD_PASSWORDS" > config/passwords.yaml
+    
+    # Check if input looks like JSON (starts with {). If not, assume Base64.
+    if echo "$SERVERPOD_PASSWORDS" | grep -q "^[[:space:]]*{"; then
+        echo "$SERVERPOD_PASSWORDS" > config/passwords.yaml
+    else
+        echo "Decoding Base64 password config..."
+        echo "$SERVERPOD_PASSWORDS" | base64 -d > config/passwords.yaml
+    fi
 else
     echo "Using DB_PASSWORD and REDIS_PASSWORD environment variables."
     
