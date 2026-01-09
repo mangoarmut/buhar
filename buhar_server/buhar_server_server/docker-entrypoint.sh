@@ -21,6 +21,7 @@ echo "Using standard environment variables for configuration."
 
 SERVICE_SECRET=${SERVICE_SECRET:-"H7x8_SecureServiceSecret_!997_MustBeLongAndRandom"}
 AUTH_KEY=${AUTH_KEY:-"SecureAuthKey_!883_ForJwtSigning_MustBeLongAndRandom"}
+EMAIL_SECRET_HASH_PEPPER=${EMAIL_SECRET_HASH_PEPPER:-"DefaultPepper_ChangeMeInProd_!99382"}
 
 echo "🔐 Generating passwords.yaml (Atomic Write)..."
 
@@ -31,16 +32,19 @@ development:
   redis: '${REDIS_PASSWORD}'
   serviceSecret: '${SERVICE_SECRET}'
   authKey: '${AUTH_KEY}'
+  emailSecretHashPepper: '${EMAIL_SECRET_HASH_PEPPER}'
 staging:
   database: '${DB_PASSWORD}'
   redis: '${REDIS_PASSWORD}'
   serviceSecret: '${SERVICE_SECRET}'
   authKey: '${AUTH_KEY}'
+  emailSecretHashPepper: '${EMAIL_SECRET_HASH_PEPPER}'
 production:
   database: '${DB_PASSWORD}'
   redis: '${REDIS_PASSWORD}'
   serviceSecret: '${SERVICE_SECRET}'
   authKey: '${AUTH_KEY}'
+  emailSecretHashPepper: '${EMAIL_SECRET_HASH_PEPPER}'
 EOF
 
 # Ensure data is physically written to disk (CRITICAL for slow I/O systems)
