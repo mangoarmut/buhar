@@ -1,34 +1,100 @@
+import 'dart:io';
+
 import 'package:serverpod/serverpod.dart';
-import 'package:serverpod_auth_server/module.dart' as auth;
-import 'src/generated/protocol.dart';
+import 'package:serverpod_auth_server/serverpod_auth_server.dart' as auth;
+import 'package:serverpod_auth_idp_server/core.dart';
+import 'package:serverpod_auth_idp_server/providers/email.dart';
+import 'package:serverpod_auth_idp_server/providers/google.dart';
+
 import 'src/generated/endpoints.dart';
+import 'src/generated/protocol.dart';
+import 'src/web/routes/app_config_route.dart';
+import 'src/web/routes/root.dart';
 
+/// The starting point of the Serverpod server.
 void run(List<String> args) async {
-  // 1. Serverpod'u başlat. 
-  // passwords.yaml içindeki authKey'i kendisi otomatik bulacak.
-  final pod = Serverpod(
-    args,
-    Protocol(),
-    Endpoints(),
-  );
+  // Initialize Serverpod and connect it with your generated code.
+  final pod = Serverpod(args, Protocol(), Endpoints());
 
-  // 2. Auth Modülü Yapılandırması
-  // Parametreler 'named' (isimlendirilmiş) olmalı!
+  // Configure Auth Config (Validation Emails etc.)
   auth.AuthConfig.set(auth.AuthConfig(
-    sendRegistrationVerificationCode: (session, {required email, required verificationCode, accountRequestId, transaction}) async {
-      print('Doğrulama Kodu ($email): $verificationCode');
-      // İleride buraya Brevo kodunu ekleyeceğiz
+    sendValidationEmail: (session, email, validationCode) async {
+      print('Validation code for $email: $validationCode');
+      return true;
     },
-    sendPasswordResetVerificationCode: (session, {required email, required verificationCode, passwordResetRequestId, transaction}) async {
-      print('Şifre Sıfırlama Kodu ($email): $verificationCode');
+    sendPasswordResetEmail: (session, userInfo, validationCode) async {
+       print('Password reset code for ${userInfo.email}: $validationCode');
+       return true;
     },
   ));
 
-  // 3. Auth servislerini başlat (Bu parametre 3.x'te zorunludur)
+  // Initialize authentication services for the server.
   pod.initializeAuthServices(
-    auth.tokenManagerBuilders,
+    tokenManagerBuilders: [
+      // Use JWT for authentication keys towards the server.
+      auth.JwtConfigFromPasswords(),
+    ],
+    identityProviderBuilders: [
+      // Configure the email identity provider for email/password authentication.
+      EmailIdpConfigFromPasswords(
+        sendRegistrationVerificationCode: (session, email, verificationCode) async {
+           print('Registration code ($email): $verificationCode');
+           return true;
+        },
+        sendPasswordResetVerificationCode: (session, email, verificationCode) async {
+           print('Reset code ($email): $verificationCode');
+           return true;
+        },
+      ),
+      // Configure Google identity provider.
+      GoogleIdpConfig(
+         clientSecret: auth.GoogleClientSecret.fromJson({
+          'web': {
+            'client_id': 'PLACEHOLDER_CLIENT_ID',
+            'client_secret': 'PLACEHOLDER_CLIENT_SECRET',
+            'redirect_uris': ['http://localhost:8082/googlesignin'],
+          }
+        }),
+      ),
+    ],
   );
 
-  // 4. Server'ı çalıştır
+  // Setup a default page at the web root.
+  pod.webServer.addRoute(RootRoute(), '/');
+  pod.webServer.addRoute(RootRoute(), '/index.html');
+
+  // Serve all files in the web/static relative directory under /.
+  final root = Directory(Uri(path: 'web/static').toFilePath());
+  pod.webServer.addRoute(StaticRoute.directory(root));
+
+  // Setup the app config route.
+  pod.webServer.addRoute(
+    AppConfigRoute(apiConfig: pod.config.apiServer),
+    '/app/assets/assets/config.json',
+  );
+
+  // Checks if the flutter web app has been built and serves it if it has.
+  final appDir = Directory(Uri(path: 'web/app').toFilePath());
+  if (appDir.existsSync()) {
+    pod.webServer.addRoute(
+      FlutterRoute(
+        Directory(
+          Uri(path: 'web/app').toFilePath(),
+        ),
+      ),
+      '/app',
+    );
+  } else {
+    pod.webServer.addRoute(
+      StaticRoute.file(
+        File(
+          Uri(path: 'web/pages/build_flutter_app.html').toFilePath(),
+        ),
+      ),
+      '/app/**',
+    );
+  }
+
+  // Start the server.
   await pod.start();
 }
