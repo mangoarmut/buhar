@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:serverpod/serverpod.dart';
-import 'package:serverpod_auth_server/module.dart' as auth;
+import 'package:serverpod_auth_server/serverpod_auth_server.dart' as auth;
 import 'package:serverpod_auth_idp_server/core.dart';
 import 'package:serverpod_auth_idp_server/providers/email.dart';
 import 'package:serverpod_auth_idp_server/providers/google.dart';
@@ -16,61 +16,34 @@ void run(List<String> args) async {
   // Initialize Serverpod and connect it with your generated code.
   final pod = Serverpod(args, Protocol(), Endpoints());
 
-
-  // Configure Auth Config (Validation Emails etc.)
-  auth.AuthConfig.set(auth.AuthConfig(
-    sendValidationEmail: (session, email, validationCode) async {
-      // TODO: Integrate Brevo or other email service here
-      print('Validation code for $email: $validationCode');
-      return true;
-    },
-    sendPasswordResetEmail: (session, userInfo, validationCode) async {
-       print('Password reset code for ${userInfo.email}: $validationCode');
-       return true;
-    },
-  ));
-
   // Initialize authentication services for the server.
-  // Note: JwtConfig is omitted here to rely on auto-configuration from passwords.yaml (authKey)
   pod.initializeAuthServices(
+    tokenManagerBuilders: [
+      // JWT config from passwords.yaml (authKey)
+      auth.JwtConfigFromPasswords(),
+    ],
     identityProviderBuilders: [
       // Configure the email identity provider for email/password authentication.
       EmailIdpConfigFromPasswords(
-        sendRegistrationVerificationCode: (session, email, verificationCode) async {
-           print('Registration code ($email): $verificationCode');
-           return true;
-        },
-        sendPasswordResetVerificationCode: (session, email, verificationCode) async {
-           print('Reset code ($email): $verificationCode');
-           return true;
-        },
+        sendRegistrationVerificationCode: _sendRegistrationCode,
+        sendPasswordResetVerificationCode: _sendPasswordResetCode,
       ),
-      // Configure Google identity provider.
-      GoogleIdpConfig(
-        clientSecret: auth.GoogleClientSecret.fromJson({
-          'web': {
-            'client_id': 'PLACEHOLDER_CLIENT_ID',
-            'client_secret': 'PLACEHOLDER_CLIENT_SECRET',
-            'redirect_uris': ['http://localhost:8082/googlesignin'],
-          }
-        }),
-      ),
+      // Google identity provider - disabled for now (placeholder)
+      // GoogleIdpConfig(
+      //   clientSecret: auth.GoogleClientSecret.fromJson({...}),
+      // ),
     ],
   );
 
   // Setup a default page at the web root.
-  // These are used by the default page.
   pod.webServer.addRoute(RootRoute(), '/');
   pod.webServer.addRoute(RootRoute(), '/index.html');
 
   // Serve all files in the web/static relative directory under /.
-  // These are used by the default web page.
   final root = Directory(Uri(path: 'web/static').toFilePath());
   pod.webServer.addRoute(StaticRoute.directory(root));
 
   // Setup the app config route.
-  // We build this configuration based on the servers api url and serve it to
-  // the flutter app.
   pod.webServer.addRoute(
     AppConfigRoute(apiConfig: pod.config.apiServer),
     '/app/assets/assets/config.json',
@@ -79,7 +52,6 @@ void run(List<String> args) async {
   // Checks if the flutter web app has been built and serves it if it has.
   final appDir = Directory(Uri(path: 'web/app').toFilePath());
   if (appDir.existsSync()) {
-    // Serve the flutter web app under the /app path.
     pod.webServer.addRoute(
       FlutterRoute(
         Directory(
@@ -89,7 +61,6 @@ void run(List<String> args) async {
       '/app',
     );
   } else {
-    // If the flutter web app has not been built, serve the build app page.
     pod.webServer.addRoute(
       StaticRoute.file(
         File(
@@ -111,8 +82,6 @@ void _sendRegistrationCode(
   required String verificationCode,
   required Transaction? transaction,
 }) {
-  // NOTE: Here you call your mail service to send the verification code to
-  // the user. For testing, we will just log the verification code.
   session.log('[EmailIdp] Registration code ($email): $verificationCode');
 }
 
@@ -123,7 +92,5 @@ void _sendPasswordResetCode(
   required String verificationCode,
   required Transaction? transaction,
 }) {
-  // NOTE: Here you call your mail service to send the verification code to
-  // the user. For testing, we will just log the verification code.
   session.log('[EmailIdp] Password reset code ($email): $verificationCode');
 }
