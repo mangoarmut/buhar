@@ -2,8 +2,11 @@ import 'dart:io';
 
 import 'package:serverpod/serverpod.dart';
 import 'package:serverpod_auth_server/serverpod_auth_server.dart' as auth;
+import 'package:serverpod_auth_server/module.dart' as auth_module;
 import 'package:serverpod_auth_idp_server/core.dart';
 import 'package:serverpod_auth_idp_server/providers/email.dart';
+// Direct import of JwtConfig logic which is now in core_server and not re-exported
+import 'package:serverpod_auth_core_server/src/jwt/business/jwt_config.dart';
 
 import 'src/generated/endpoints.dart';
 import 'src/generated/protocol.dart';
@@ -29,10 +32,10 @@ void run(List<String> args) async {
 
   // Initialize authentication services for the server.
   pod.initializeAuthServices(
-    // We pass an empty list initially to bypass the compiler error.
-    // If runtime auth fails, we will know we need a specific manager here.
-    // Serverpod 3.1.1 might use internal defaults or configured IDPs for token management.
-    tokenManagerBuilders: [], 
+    // We explicitly use JwtConfigFromPasswords which reads from passwords.yaml
+    tokenManagerBuilders: [
+      JwtConfigFromPasswords(),
+    ],
     identityProviderBuilders: [
       // Configure the email identity provider for email/password authentication.
       EmailIdpConfigFromPasswords(
