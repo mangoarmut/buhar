@@ -22,7 +22,7 @@ void run(List<String> args) async {
   pod.initializeAuthServices(
     tokenManagerBuilders: [
       // Use JWT for authentication keys towards the server.
-      auth.JwtConfig(secret: Platform.environment['AUTH_KEY'] ?? 'X9z2K8_SecureAuth_Key_For_Buhar_App_!92837'),
+      auth.JwtConfigFromPasswords(),
     ],
     identityProviderBuilders: [
       // Configure the email identity provider for email/password authentication.
@@ -32,7 +32,7 @@ void run(List<String> args) async {
       ),
       // Configure Google identity provider.
       GoogleIdpConfig(
-        clientSecret: GoogleClientSecret.fromJson({
+        clientSecret: auth.GoogleClientSecret.fromJson({
           'web': {
             'client_id': 'PLACEHOLDER_CLIENT_ID',
             'client_secret': 'PLACEHOLDER_CLIENT_SECRET',
