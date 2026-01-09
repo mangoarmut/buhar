@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:serverpod/serverpod.dart';
-import 'package:serverpod_auth_server/serverpod_auth_server.dart';
+import 'package:serverpod_auth_server/serverpod_auth_server.dart' as auth;
 import 'package:serverpod_auth_idp_server/core.dart';
 import 'package:serverpod_auth_idp_server/providers/email.dart';
 import 'package:serverpod_auth_idp_server/providers/google.dart';
@@ -22,7 +22,7 @@ void run(List<String> args) async {
   pod.initializeAuthServices(
     tokenManagerBuilders: [
       // Use JWT for authentication keys towards the server.
-      JwtConfig(secret: Platform.environment['AUTH_KEY'] ?? 'X9z2K8_SecureAuth_Key_For_Buhar_App_!92837'),
+      auth.JwtConfig(secret: Platform.environment['AUTH_KEY'] ?? 'X9z2K8_SecureAuth_Key_For_Buhar_App_!92837'),
     ],
     identityProviderBuilders: [
       // Configure the email identity provider for email/password authentication.
