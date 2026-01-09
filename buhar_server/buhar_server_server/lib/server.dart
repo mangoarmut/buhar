@@ -21,7 +21,8 @@ void run(List<String> args) async {
   pod.initializeAuthServices(
     tokenManagerBuilders: [
       // Use JWT for authentication keys towards the server.
-      JwtConfigFromPasswords(),
+      // Use JWT for authentication keys towards the server.
+      JwtConfig(secret: Platform.environment['AUTH_KEY'] ?? 'SecureAuthKey_!883_ForJwtSigning_MustBeLongAndRandom'),
     ],
     identityProviderBuilders: [
       // Configure the email identity provider for email/password authentication.
