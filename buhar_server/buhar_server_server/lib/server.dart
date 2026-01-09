@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:serverpod/serverpod.dart';
-import 'package:serverpod_auth_server/serverpod_auth_server.dart' as auth;
+import 'package:serverpod_auth_server/module.dart' as auth;
 import 'package:serverpod_auth_idp_server/core.dart';
 import 'package:serverpod_auth_idp_server/providers/email.dart';
 import 'package:serverpod_auth_idp_server/providers/google.dart';
@@ -16,19 +16,33 @@ void run(List<String> args) async {
   // Initialize Serverpod and connect it with your generated code.
   final pod = Serverpod(args, Protocol(), Endpoints());
 
+  // Configure Auth Config (Validation Emails etc.)
+  auth.AuthConfig.set(auth.AuthConfig(
+    sendValidationEmail: (session, email, validationCode) async {
+      // TODO: Integrate Brevo or other email service here
+      print('Validation code for $email: $validationCode');
+      return true;
+    },
+    sendPasswordResetEmail: (session, userInfo, validationCode) async {
+       print('Password reset code for ${userInfo.email}: $validationCode');
+       return true;
+    },
+  ));
+
   // Initialize authentication services for the server.
-  // Token managers will be used to validate and issue authentication keys,
-  // and the identity providers will be the authentication options available for users.
+  // Note: JwtConfig is omitted here to rely on auto-configuration from passwords.yaml (authKey)
   pod.initializeAuthServices(
-    tokenManagerBuilders: [
-      // Use JWT for authentication keys towards the server.
-      auth.JwtConfigFromPasswords(),
-    ],
     identityProviderBuilders: [
       // Configure the email identity provider for email/password authentication.
       EmailIdpConfigFromPasswords(
-        sendRegistrationVerificationCode: _sendRegistrationCode,
-        sendPasswordResetVerificationCode: _sendPasswordResetCode,
+        sendRegistrationVerificationCode: (session, email, verificationCode) async {
+           print('Registration code ($email): $verificationCode');
+           return true;
+        },
+        sendPasswordResetVerificationCode: (session, email, verificationCode) async {
+           print('Reset code ($email): $verificationCode');
+           return true;
+        },
       ),
       // Configure Google identity provider.
       GoogleIdpConfig(

@@ -8,7 +8,7 @@ COPY . .
 
 # Install dependencies and compile the server executable
 RUN dart pub get
-RUN dart compile exe bin/main.dart -o bin/server
+RUN export DART_VM_OPTIONS="--old_gen_heap_size=2048" && dart compile exe bin/main.dart -o bin/server
 
 # Final stage
 FROM alpine:latest
