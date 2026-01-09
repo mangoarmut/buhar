@@ -7,7 +7,7 @@ import '../theme/theme_provider.dart';
 import '../providers/user_provider.dart';
 import '../repositories/repositories.dart';
 import '../models/models.dart';
-import 'package:buhar_server_client/buhar_server_client.dart';
+import '../../models/models.dart';
 import '../widgets/markdown_editor.dart';
 import '../widgets/common_image_picker.dart'; // NEW
 import '../services/image_upload_service.dart'; // NEW

@@ -103,3 +103,5 @@ Yeni bir domain (örneğin: `yeni-magaza.com`) eklemek için sırasıyla şu ad�
 ---
 
 **⚠️ Önemli Not:** Her zaman `full_backup.sql` gibi bir veritabanı yedeğini bilgisayarında veya güvenli bir bulutta (S3/R2) sakla. Sunucu yansa bile SQL dosyası varsa her şey 15 dakikada geri gelir.
+
+coolify frontend projelerine domainleri ekle örnek https://buhar.co,https://www.buhar.co,https://hlwlikit.com,https://www.hlwlikit.com

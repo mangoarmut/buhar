@@ -12,7 +12,7 @@ import '../services/invoice_service.dart';
 import '../widgets/admin_layout.dart';
 import '../theme/theme_provider.dart';
 import 'dashboard_screen.dart';
-import 'package:buhar_server_client/buhar_server_client.dart'; // generated client
+import '../../models/models.dart';
 
 class OrderDetailScreen extends StatefulWidget {
   final int orderId;

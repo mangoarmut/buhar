@@ -1,4 +1,4 @@
-import 'package:buhar_server_client/buhar_server_client.dart';
+import 'product.dart';
 
 extension ProductX on Product {
   int get lowStockThreshold => 10; // Default threshold

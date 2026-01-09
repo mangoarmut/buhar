@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:ui';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:buhar_server_client/buhar_server_client.dart';
+import '../../models/models.dart';
 import '../theme/theme_provider.dart';
 
 class OrderTableView extends StatelessWidget {

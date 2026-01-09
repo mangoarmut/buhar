@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:serverpod_auth_client/serverpod_auth_client.dart' as auth;
-import 'package:serverpod_auth_google_flutter/serverpod_auth_google_flutter.dart';
-import 'package:buhar_admin/src/serverpod_client.dart'; 
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -27,29 +25,23 @@ class _LoginScreenState extends State<LoginScreen> {
       final email = _emailController.text.trim();
       final password = _passwordController.text;
 
-      // Serverpod Email Auth
-      final dynamic result = await AppServerpod.client.emailIdp.login(email: email, password: password);
+      // Supabase Email Auth
+      await Supabase.instance.client.auth.signInWithPassword(
+        email: email,
+        password: password,
+      );
 
-      if (result.success && result.key != null && result.userInfo != null) {
-        // Register session
-        await AppServerpod.sessionManager.registerSignedInUser(
-          result.userInfo!,
-          result.keyId!,
-          result.key!,
-        );
-
-        if (!mounted) return;
-
-        // TODO: Implement Role Check using a ProfileEndpoint
-        // For now, allow access if logged in.
-        
-        Navigator.of(context).pushReplacementNamed('/dashboard');
-      } else {
-        if (mounted) {
-          setState(() {
-            _errorMessage = 'Giriş başarısız. E-posta veya şifre hatalı.';
-          });
-        }
+      if (!mounted) return;
+      
+      // Navigator should be handled by AuthGate automatically on auth state change
+      // But we can help it by pushing if needed, though replace matches better.
+      // Usually AuthGate listens to stream and rebuilds MaterialApp home.
+      
+    } on AuthException catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = e.message;
+        });
       }
     } catch (e) {
       if (mounted) {
@@ -211,27 +203,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   
-                  const SizedBox(height: 16),
-                  
-                  // Google Sign In
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: SignInWithGoogleButton(
-                      caller: auth.Caller(AppServerpod.client),
-                      redirectUri: Uri.parse('http://localhost:8082/googlesignin'),
-                      onSignedIn: () {
-                         Navigator.of(context).pushReplacementNamed('/dashboard');
-                      },
-                      label: 'Google ile Giriş Yap',
-                      style: ElevatedButton.styleFrom(
-                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                    ),
-                  ),
+                  // Removed Google Sign In for now as it requires specific Supabase config setup and UI widget
+                  // Can be added back later with Supabase Auth UI or specific logic
                 ],
               ),
             ),

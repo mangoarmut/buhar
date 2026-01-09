@@ -1,6 +1,6 @@
 import 'order_item.dart';
 
-class Order {
+class ShopOrder {
   final String id;
   final String orderNumber;
   final String customerName;
@@ -23,7 +23,7 @@ class Order {
   final DateTime? updatedAt;
   final List<OrderItem>? items;
 
-  Order({
+  ShopOrder({
     required this.id,
     required this.orderNumber,
     required this.customerName,
@@ -47,8 +47,8 @@ class Order {
     this.items,
   });
 
-  factory Order.fromJson(Map<String, dynamic> json) {
-    return Order(
+  factory ShopOrder.fromJson(Map<String, dynamic> json) {
+    return ShopOrder(
       id: json['id'] as String,
       orderNumber: json['order_number'] as String,
       customerName: json['customer_name'] as String,

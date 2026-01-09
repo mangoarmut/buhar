@@ -1,7 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:buhar_server_client/buhar_server_client.dart'; // Serverpod
+import '../../models/models.dart';
 import '../models/product_extensions.dart'; // Extensions
 import '../theme/theme_provider.dart';
 

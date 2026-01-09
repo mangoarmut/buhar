@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:buhar_server_client/buhar_server_client.dart';
+import '../../models/models.dart';
 import '../theme/theme_provider.dart';
 import '../theme/app_colors.dart';
 

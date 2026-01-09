@@ -1,36 +1,45 @@
-import 'package:buhar_server_client/buhar_server_client.dart';
-import '../serverpod_client.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../models/category.dart';
 
 class CategoryRepository {
-  final Client _client = AppServerpod.client;
+  final SupabaseClient _client = Supabase.instance.client;
 
   Future<List<Category>> getCategories({
     String? searchQuery,
     int page = 1,
-    int pageSize = 50, // Pagination not fully implemented in endpoint yet, returns all
+    int pageSize = 50,
   }) async {
-    // Endpoint currently returns all filtered by keyword
-    return await _client.category.getCategories(keyword: searchQuery);
+    var query = _client.from('categories').select();
+    
+    if (searchQuery != null && searchQuery.isNotEmpty) {
+      query = query.ilike('name', '%$searchQuery%');
+    }
+    
+    // Pagination
+    final from = (page - 1) * pageSize;
+    final to = from + pageSize - 1;
+    
+    final List<dynamic> data = await query.range(from, to).order('name', ascending: true);
+    return data.map((json) => Category.fromJson(json)).toList();
   }
 
   Future<Category> create(Category category) async {
-    await _client.category.createCategory(category);
-    return category; // ID might be set after insert if we returned it, but for now void
+    final data = await _client.from('categories').insert(category.toJson()).select().single();
+    return Category.fromJson(data);
   }
 
   Future<void> update(Category category) async {
-    await _client.category.updateCategory(category);
+    await _client.from('categories').update(category.toJson()).eq('id', category.id!);
   }
 
   Future<void> delete(int id) async {
-    await _client.category.deleteCategory(id);
+    await _client.from('categories').delete().eq('id', id);
   }
   
-  /// Returns a map of Lowercase Name -> ID (as String for compatibility or Int?)
-  /// Changing to Map<String, int> is better but might break legacy code.
-  /// Let's keep it as Map<String, String> for now by converting int ID to String to minimize breakage.
   Future<Map<String, String>> getAllCategoriesMap() async {
-    final categories = await _client.category.getCategories();
+    final List<dynamic> data = await _client.from('categories').select('id, name');
+    final categories = data.map((json) => Category.fromJson(json)).toList();
+    
     return { 
       for (var item in categories) 
         if (item.id != null)

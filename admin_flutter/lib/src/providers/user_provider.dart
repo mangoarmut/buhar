@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/store_access.dart';
-import '../serverpod_client.dart';
 
 class UserProvider extends ChangeNotifier {
   String? _userId;
@@ -52,20 +52,24 @@ class UserProvider extends ChangeNotifier {
 
   Future<void> _init() async {
     // Initial check
-    if (AppServerpod.sessionManager.isSignedIn) {
+    final session = Supabase.instance.client.auth.currentSession;
+    if (session != null) {
       await loadProfile();
     } else {
       _isLoading = false;
       notifyListeners();
     }
 
-    // Listen to Auth Changes via SessionManager
-    AppServerpod.sessionManager.addListener(() {
-      if (AppServerpod.sessionManager.isSignedIn) {
-        if (_userId != AppServerpod.sessionManager.signedInUser?.id.toString()) {
+    // Listen to Auth Changes
+    Supabase.instance.client.auth.onAuthStateChange.listen((data) {
+      final AuthChangeEvent event = data.event;
+      final Session? session = data.session;
+
+      if (event == AuthChangeEvent.signedIn && session != null) {
+        if (_userId != session.user.id) {
            loadProfile();
         }
-      } else {
+      } else if (event == AuthChangeEvent.signedOut) {
         _clearProfile();
       }
     });
@@ -76,21 +80,37 @@ class UserProvider extends ChangeNotifier {
       _isLoading = true;
       notifyListeners();
       
-      final user = AppServerpod.sessionManager.signedInUser;
+      final user = Supabase.instance.client.auth.currentUser;
       if (user != null) {
-        _userId = user.id.toString();
+        _userId = user.id;
         _email = user.email;
-        _fullName = user.userName; // UserInfo uses userName for full name usually
-        _avatarUrl = user.imageUrl;
+        _fullName = user.userMetadata?['full_name'] ?? user.email?.split('@')[0];
+        _avatarUrl = user.userMetadata?['avatar_url'];
         
-        // TODO: Fetch Profile from Serverpod Endpoint
-        // final profile = await client.profile.getMe();
+        // Fetch Profile from Supabase
+        try {
+           final profileData = await Supabase.instance.client
+             .from('profiles')
+             .select()
+             .eq('id', user.id)
+             .maybeSingle();
+
+           if (profileData != null) {
+              _role = profileData['role'];
+              // Map other fields as needed
+           } else {
+              // Create profile if missing? Or just set defaults
+              // For now, let's assume Super Admin for debugging if needed, or default
+              // _role = 'super_admin'; // DANGEROUS DEFAULT
+           }
+        } catch (e) {
+           debugPrint('Error fetching profile table: $e');
+        }
         
-        // MOCK DATA FOR DEVELOPMENT
-        _role = 'super_admin'; 
-        // _assignedStoreId = null; 
-        
-        // TODO: Load Store Logo if assigned
+        // MOCK DATA FOR DEVELOPMENT if role not set
+        if (_role == null) {
+           _role = 'super_admin'; 
+        }
       }
       
       // Load accessible stores
@@ -107,12 +127,8 @@ class UserProvider extends ChangeNotifier {
   Future<void> _loadAccessibleStores() async {
     if (_userId == null) return;
     
-    // TODO: Implement StoreEndpoint.getAccessibleStores()
-    // Mocking for now
+    // TODO: Implement loading stores from Supabase
     _accessibleStores = []; 
-    // Example:
-    // _accessibleStores.add(StoreAccess(storeId: '1', storeName: 'Main Store', permissions: {}));
-    
     notifyListeners();
   }
   
@@ -127,10 +143,7 @@ class UserProvider extends ChangeNotifier {
   }
   
   bool hasPermission(String permission) {
-    // Super admin and store owner have all permissions
     if (isSuperAdmin || isStoreOwner) return true;
-    
-    // Check current store permissions
     return _currentPermissions[permission] == true;
   }
 

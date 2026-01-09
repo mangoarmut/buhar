@@ -1,5 +1,0 @@
-enum: StockStatus
-values:
-  - inStock
-  - outOfStock
-  - lowStock

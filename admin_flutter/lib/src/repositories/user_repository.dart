@@ -1,5 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:buhar_server_client/buhar_server_client.dart';
+import '../models/models.dart';
 import '../models/user_invite.dart';
 
 class UserRepository {

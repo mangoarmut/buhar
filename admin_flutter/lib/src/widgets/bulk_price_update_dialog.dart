@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:buhar_server_client/buhar_server_client.dart';
+import '../../models/models.dart';
 import '../theme/app_colors.dart';
 
 /// Bulk price update dialog with scope selection, percentage/fixed modes, and rounding

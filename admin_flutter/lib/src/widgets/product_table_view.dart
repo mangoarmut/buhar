@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:buhar_server_client/buhar_server_client.dart'; // Serverpod Product
+import '../../models/models.dart';
 import '../theme/theme_provider.dart';
 
 class ProductTableView extends StatelessWidget {

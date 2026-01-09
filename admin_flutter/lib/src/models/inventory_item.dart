@@ -1,4 +1,4 @@
-import 'package:buhar_server_client/buhar_server_client.dart';
+import 'models.dart';
 
 
 class InventoryItem {

@@ -1,0 +1,6 @@
+supabase_data/
+.git/
+.github/
+admin_flutter/
+frontend/
+node_modules/

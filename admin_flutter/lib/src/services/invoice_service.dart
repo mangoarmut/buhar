@@ -3,7 +3,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:intl/intl.dart';
-import 'package:buhar_server_client/buhar_server_client.dart';
+import '../models/models.dart';
 import 'dart:convert';
 
 class InvoiceService {

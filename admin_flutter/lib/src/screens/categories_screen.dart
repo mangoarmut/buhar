@@ -4,7 +4,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../services/image_upload_service.dart';
-import 'package:buhar_server_client/buhar_server_client.dart';
+import '../../models/models.dart';
 import '../repositories/category_repository.dart';
 import '../widgets/admin_layout.dart';
 import '../theme/theme_provider.dart';

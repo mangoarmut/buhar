@@ -14,7 +14,7 @@ import '../widgets/widgets.dart'; // Ensure AdminListTile is handled or removed
 import '../widgets/order_table_view.dart';
 import 'order_detail_screen.dart';
 import 'create_order_screen.dart';
-import 'package:buhar_server_client/buhar_server_client.dart'; // generated client
+import '../../models/models.dart';
 
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key});

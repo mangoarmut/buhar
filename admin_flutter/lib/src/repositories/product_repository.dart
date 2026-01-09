@@ -1,9 +1,8 @@
-import 'package:buhar_server_client/buhar_server_client.dart';
-import '../serverpod_client.dart';
-// import '../models/product_extensions.dart'; // Not needed here, only in UI
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../models/product.dart';
 
 class ProductRepository {
-  Client get _client => AppServerpod.client;
+  final SupabaseClient _client = Supabase.instance.client;
 
   /// Get paginated products
   Future<List<Product>> getProducts({
@@ -17,87 +16,126 @@ class ProductRepository {
     String orderBy = 'created_at',
     bool ascending = false,
   }) async {
-    // Note: storeId is handled by Session/Auth usually, or passed if Super Admin.
-    // Endpoint currently relies on Session.
+    var query = _client.from('products').select('*, variants:product_variants(*)');
     
-    return await _client.product.getProducts(
-      page: page,
-      limit: limit,
-      search: search,
-      categoryId: categoryId,
-      brandId: brandId,
-      stockStatus: stockStatus,
-      includeVariants: true,
-    );
+    if (search != null && search.isNotEmpty) {
+      query = query.ilike('name', '%$search%');
+    }
+    
+    if (categoryId != null) {
+      query = query.eq('category_id', categoryId);
+    }
+    
+    if (brandId != null) {
+      query = query.eq('brand_id', brandId);
+    }
+    
+    // stockStatus filtering might need careful handling if it's string vs integer enum
+    if (stockStatus != null) {
+      query = query.eq('stock_status', stockStatus);
+    }
+    
+    // Pagination
+    final from = (page - 1) * limit;
+    final to = from + limit - 1;
+    
+    final List<dynamic> data = await query.range(from, to).order(orderBy, ascending: ascending);
+    
+    return data.map((json) {
+       // Handle nested variants if Supabase returns them
+       // If not returned by default (foreign key issue), we might need explicit join or separate fetch
+       // Assuming RLS/FKs are set up to allow join
+       return Product.fromJson(json);
+    }).toList();
   }
 
   /// Get single product by ID
   Future<Product?> getById(int id) async {
-    return await _client.product.getProduct(id);
+    final data = await _client.from('products').select('*, variants:product_variants(*)').eq('id', id).maybeSingle();
+    if (data == null) return null;
+    return Product.fromJson(data);
   }
 
   /// Create new product
   Future<Product> create(Product product) async {
-    return await _client.product.createProduct(product);
+    // Omit ID for insert
+    final json = product.toJson();
+    json.remove('id');
+    json.remove('variants'); // Handle variants separately if needed
+    
+    final data = await _client.from('products').insert(json).select().single();
+    final newProduct = Product.fromJson(data);
+    
+    // If variants were passed, create them
+    /*
+    if (product.variants != null) {
+       for (var v in product.variants!) {
+          // ensure product_id is set
+          // ... 
+       }
+    }
+    */
+    
+    return newProduct;
   }
 
   /// Update product
   Future<void> update(Product product) async {
-    await _client.product.updateProduct(product);
+    final json = product.toJson();
+    json.remove('variants'); // Don't update nested variants via product update
+    await _client.from('products').update(json).eq('id', product.id!);
   }
 
-  /// Delete product (Soft/Hard handled by endpoint)
+  /// Delete product
   Future<void> delete(int id) async {
-    await _client.product.deleteProduct(id);
+    await _client.from('products').delete().eq('id', id);
   }
 
-  /// Update stock (Legacy wrapper)
+  /// Update stock
   Future<void> updateStock(int id, int quantity) async {
-    final product = await getById(id);
-    if (product != null) {
-      product.stockQuantity = quantity;
-      product.stockStatus = quantity <= 0 
+    final stockStatus = quantity <= 0 
           ? StockStatus.outOfStock 
           : quantity <= 10 
               ? StockStatus.lowStock 
               : StockStatus.inStock;
-      await update(product);
-    }
+              
+    await _client.from('products').update({
+       'stock_quantity': quantity,
+       'stock_status': stockStatus,
+       'updated_at': DateTime.now().toIso8601String(),
+    }).eq('id', id);
   }
 
   /// Get Low Stock Products (For Dashboard)
   Future<List<Product>> getLowStock({String? storeId}) async {
-    // Assuming 'low_stock' matches what endpoint logic expects or we filter manually
-    // Endpoint doesn't support 'low_stock' string specifically unless we mapped it.
-    // Let's assume we filter by retrieving all? No, inefficient.
-    // Endpoint has `stockStatus` param. 
-    // The StockStatus enum values are usually 0,1,2 serialized? Or Strings?
-    // Serverpod Enums serialize to Int by default unless configured.
-    // However, I passed `stockStatus` as String in getProducts. Endpoint likely expects serialized enum or string.
-    // Re-checking Endpoint: `String? stockStatus`. 
-    // If logic in endpoint handles "low_stock", good. If not, this might fail or return empty.
-    // Let's rely on getProducts.
-    return await getProducts(limit: 5, stockStatus: 'low_stock');
+    final List<dynamic> data = await _client.from('products')
+            .select('*, variants:product_variants(*)')
+            .or('stock_status.eq.low_stock,stock_status.eq.out_of_stock')
+            .limit(5);
+            
+    return data.map((json) => Product.fromJson(json)).toList();
   }
   
   // --- Variant Methods ---
   
   Future<void> createVariant(ProductVariant variant) async {
-    await _client.product.createVariant(variant);
+     final json = variant.toJson();
+     json.remove('id');
+     await _client.from('product_variants').insert(json);
   }
 
   Future<void> updateVariant(ProductVariant variant) async {
-    await _client.product.updateVariant(variant);
+    await _client.from('product_variants').update(variant.toJson()).eq('id', variant.id!);
   }
 
   Future<void> deleteVariant(int id) async {
-    await _client.product.deleteVariant(id);
+    await _client.from('product_variants').delete().eq('id', id);
   }
 
   // --- Methods added to fix build errors ---
 
   Future<Product> createProduct(Product product) async {
-    return await _client.product.createProduct(product);
+    return create(product);
   }
   
   Future<void> deleteProduct(int id) async {
@@ -110,12 +148,8 @@ class ProductRepository {
   }
   
   Future<List<ProductVariant>> getVariants(int productId) async {
-    // Assuming backend has method or we use client.productVariant
-    // Since I don't see endpoint, I will return empty list strictly to pass build or try commonly generated method
-    // return await _client.productVariant.find(where: (t) => t.productId.equals(productId));
-    // If client.productVariant exists.
-    // For now returning empty list to fix build. Implementation can come later.
-    return [];
+    final List<dynamic> data = await _client.from('product_variants').select().eq('product_id', productId);
+    return data.map((json) => ProductVariant.fromJson(json)).toList();
   }
 
   Future<void> applyApprovedStock(int requestId) async {
@@ -137,8 +171,14 @@ class ProductRepository {
     // Placeholder
   }
 
-  /*
-  Future<Product?> findBySku(String sku, String storeId) async { ... }
-  // ... (rest of commented out methods)
-  */
+  Future<Product?> findBySku(String sku, String storeId) async {
+     // Check variants first
+     final variantData = await _client.from('product_variants').select('product_id').eq('sku', sku).maybeSingle();
+     if (variantData != null) {
+        return getById(variantData['product_id']);
+     }
+     
+     // Check main product (if it has SKU, not in current model but assuming)
+     return null;
+  }
 }

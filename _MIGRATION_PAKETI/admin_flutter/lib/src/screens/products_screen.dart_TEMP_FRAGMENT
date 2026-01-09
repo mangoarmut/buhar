@@ -1,9 +1,0 @@
-  Future<void> _performBulkForceDeleteLogic() async {
-      await _productRepo.bulkForceDelete(_selectedIds.toList(), onProgress: (p) {
-        // Update progress if using ValueNotifier
-      });
-      if (mounted) {
-          Navigator.of(context).pop(); // Close Dialog
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ürünler KALICI olarak silindi 💥'), backgroundColor: Colors.red));
-      }
-  }
