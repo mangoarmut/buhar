@@ -1,96 +1,34 @@
-import 'dart:io';
-
 import 'package:serverpod/serverpod.dart';
-import 'package:serverpod_auth_server/serverpod_auth_server.dart' as auth;
-import 'package:serverpod_auth_idp_server/core.dart';
-import 'package:serverpod_auth_idp_server/providers/email.dart';
-import 'package:serverpod_auth_idp_server/providers/google.dart';
-
-import 'src/generated/endpoints.dart';
+import 'package:serverpod_auth_server/module.dart' as auth;
 import 'src/generated/protocol.dart';
-import 'src/web/routes/app_config_route.dart';
-import 'src/web/routes/root.dart';
+import 'src/generated/endpoints.dart';
 
-/// The starting point of the Serverpod server.
 void run(List<String> args) async {
-  // Initialize Serverpod and connect it with your generated code.
-  final pod = Serverpod(args, Protocol(), Endpoints());
+  // 1. Serverpod'u başlat. 
+  // passwords.yaml içindeki authKey'i kendisi otomatik bulacak.
+  final pod = Serverpod(
+    args,
+    Protocol(),
+    Endpoints(),
+  );
 
-  // Initialize authentication services for the server.
+  // 2. Auth Modülü Yapılandırması
+  // Parametreler 'named' (isimlendirilmiş) olmalı!
+  auth.AuthConfig.set(auth.AuthConfig(
+    sendRegistrationVerificationCode: (session, {required email, required verificationCode, accountRequestId, transaction}) async {
+      print('Doğrulama Kodu ($email): $verificationCode');
+      // İleride buraya Brevo kodunu ekleyeceğiz
+    },
+    sendPasswordResetVerificationCode: (session, {required email, required verificationCode, passwordResetRequestId, transaction}) async {
+      print('Şifre Sıfırlama Kodu ($email): $verificationCode');
+    },
+  ));
+
+  // 3. Auth servislerini başlat (Bu parametre 3.x'te zorunludur)
   pod.initializeAuthServices(
-    tokenManagerBuilders: [
-      // JWT config from passwords.yaml (authKey)
-      auth.JwtConfigFromPasswords(),
-    ],
-    identityProviderBuilders: [
-      // Configure the email identity provider for email/password authentication.
-      EmailIdpConfigFromPasswords(
-        sendRegistrationVerificationCode: _sendRegistrationCode,
-        sendPasswordResetVerificationCode: _sendPasswordResetCode,
-      ),
-      // Google identity provider - disabled for now (placeholder)
-      // GoogleIdpConfig(
-      //   clientSecret: auth.GoogleClientSecret.fromJson({...}),
-      // ),
-    ],
+    auth.tokenManagerBuilders,
   );
 
-  // Setup a default page at the web root.
-  pod.webServer.addRoute(RootRoute(), '/');
-  pod.webServer.addRoute(RootRoute(), '/index.html');
-
-  // Serve all files in the web/static relative directory under /.
-  final root = Directory(Uri(path: 'web/static').toFilePath());
-  pod.webServer.addRoute(StaticRoute.directory(root));
-
-  // Setup the app config route.
-  pod.webServer.addRoute(
-    AppConfigRoute(apiConfig: pod.config.apiServer),
-    '/app/assets/assets/config.json',
-  );
-
-  // Checks if the flutter web app has been built and serves it if it has.
-  final appDir = Directory(Uri(path: 'web/app').toFilePath());
-  if (appDir.existsSync()) {
-    pod.webServer.addRoute(
-      FlutterRoute(
-        Directory(
-          Uri(path: 'web/app').toFilePath(),
-        ),
-      ),
-      '/app',
-    );
-  } else {
-    pod.webServer.addRoute(
-      StaticRoute.file(
-        File(
-          Uri(path: 'web/pages/build_flutter_app.html').toFilePath(),
-        ),
-      ),
-      '/app/**',
-    );
-  }
-
-  // Start the server.
+  // 4. Server'ı çalıştır
   await pod.start();
-}
-
-void _sendRegistrationCode(
-  Session session, {
-  required String email,
-  required UuidValue accountRequestId,
-  required String verificationCode,
-  required Transaction? transaction,
-}) {
-  session.log('[EmailIdp] Registration code ($email): $verificationCode');
-}
-
-void _sendPasswordResetCode(
-  Session session, {
-  required String email,
-  required UuidValue passwordResetRequestId,
-  required String verificationCode,
-  required Transaction? transaction,
-}) {
-  session.log('[EmailIdp] Password reset code ($email): $verificationCode');
 }
