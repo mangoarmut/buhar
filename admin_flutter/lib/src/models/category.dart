@@ -4,6 +4,9 @@ class Category {
   final String? image;
   final String? description;
   final int? parentId;
+  final String slug;
+
+  String? get imageUrl => image;
 
   Category({
     this.id,
@@ -11,6 +14,7 @@ class Category {
     this.image,
     this.description,
     this.parentId,
+    this.slug = '',
   });
 
   factory Category.fromJson(Map<String, dynamic> json) {
@@ -20,6 +24,7 @@ class Category {
       image: json['image'] as String?,
       description: json['description'] as String?,
       parentId: json['parent_id'] as int?,
+      slug: json['slug'] as String? ?? '',
     );
   }
 

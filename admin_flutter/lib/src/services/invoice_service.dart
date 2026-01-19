@@ -64,7 +64,7 @@ class InvoiceService {
     Map<String, dynamic> shippingAddress = {};
     try {
       if (order.shippingAddress != null && order.shippingAddress.isNotEmpty) {
-         shippingAddress = jsonDecode(order.shippingAddress);
+         shippingAddress = order.shippingAddress;
       }
     } catch (_) {}
 

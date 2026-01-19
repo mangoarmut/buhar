@@ -11,13 +11,13 @@ class OrderRepository {
   static final Map<String, DateTime> _lastNotification = {};
 
   /// Update order status and send notification
-  Future<void> updateStatus(int id, String status) async {
+  Future<void> updateStatus(String id, String status) async {
     // 1. Update via Supabase
     await _client.from('shop_orders').update({'status': status}).eq('id', id);
 
     // 2. Trigger Notification (Fire & Forget)
     // Note: ID is now int, converting to string for notification key
-    _sendOrderNotification(id.toString(), status).catchError((e) {
+    _sendOrderNotification(id, status).catchError((e) {
       debugPrint('Notification Error: $e');
     });
   }
@@ -62,7 +62,7 @@ class OrderRepository {
   }
 
   /// Get single order by ID
-  Future<ShopOrder?> getById(int id) async {
+  Future<ShopOrder?> getById(String id) async {
      final data = await _client.from('shop_orders').select('*, order_items(*)').eq('id', id).maybeSingle();
      if (data == null) return null;
      return ShopOrder.fromJson(data);
@@ -90,25 +90,25 @@ class OrderRepository {
 
   /// Get active orders count
   Future<int> getActiveCount({int? storeId}) async {
-      var query = _client.from('shop_orders').select('id', const FetchOptions(count: CountOption.exact, head: true));
+      var query = _client.from('shop_orders').count(CountOption.exact);
       query = query.neq('status', 'cancelled').neq('status', 'refunded').neq('status', 'completed');
       
       if (storeId != null) {
         query = query.eq('store_id', storeId);
       }
-      final result = await query.count();
+      final result = await query;
       return result;
   }
 
   Future<int> getCount({String? status, int? storeId}) async {
-      var query = _client.from('shop_orders').select('id', const FetchOptions(count: CountOption.exact, head: true));
+      var query = _client.from('shop_orders').count(CountOption.exact);
       if (status != null && status != 'all') {
          query = query.eq('status', status);
       }
       if (storeId != null) {
         query = query.eq('store_id', storeId);
       }
-      final result = await query.count();
+      final result = await query;
       return result;
   }
 
@@ -170,7 +170,7 @@ class OrderRepository {
   }
 
   /// Update order notes
-  Future<void> updateNotes(int id, String? notes) async {
+  Future<void> updateNotes(String id, String? notes) async {
     await _client.from('shop_orders').update({
       'notes': notes,
       'updated_at': DateTime.now().toIso8601String(),
@@ -178,7 +178,7 @@ class OrderRepository {
   }
 
   /// Update shipping details
-  Future<void> updateShipping(int id, String? company, String? trackingNumber) async {
+  Future<void> updateShipping(String id, String? company, String? trackingNumber) async {
     await _client.from('shop_orders').update({
       'shipping_company': company,
       'tracking_number': trackingNumber,
@@ -187,7 +187,7 @@ class OrderRepository {
     }).eq('id', id);
   }
 
-  Future<void> deleteOrder(int id) async {
+  Future<void> deleteOrder(String id) async {
     // Related items constraint handled by DB usually (cascade) or triggers.
     await _client.from('shop_orders').delete().eq('id', id);
   }

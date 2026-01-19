@@ -1,6 +1,32 @@
+
 import 'order_item.dart';
 
+enum OrderStatus {
+  pending,
+  confirmed,
+  processing,
+  shipped,
+  delivered,
+  completed,
+  cancelled,
+  refunded;
+
+  String get label {
+    switch (this) {
+      case OrderStatus.pending: return 'Beklemede';
+      case OrderStatus.confirmed: return 'Onaylandı';
+      case OrderStatus.processing: return 'Hazırlanıyor';
+      case OrderStatus.shipped: return 'Kargoda';
+      case OrderStatus.delivered: return 'Teslim Edildi';
+      case OrderStatus.completed: return 'Tamamlandı';
+      case OrderStatus.cancelled: return 'İptal';
+      case OrderStatus.refunded: return 'İade';
+    }
+  }
+}
+
 class ShopOrder {
+
   final String id;
   final String orderNumber;
   final String customerName;
@@ -99,19 +125,20 @@ class ShopOrder {
   }
 
   // Status helpers
-  String get statusLabel {
-    switch (status) {
-      case 'pending': return 'Beklemede';
-      case 'confirmed': return 'Onaylandı';
-      case 'processing': return 'Hazırlanıyor';
-      case 'shipped': return 'Kargoda';
-      case 'delivered': return 'Teslim Edildi';
-      case 'completed': return 'Tamamlandı';
-      case 'cancelled': return 'İptal';
-      case 'refunded': return 'İade';
-      default: return status;
-    }
+  OrderStatus get statusEnum {
+     try {
+       return OrderStatus.values.byName(status);
+     } catch (_) {
+       return OrderStatus.pending;
+     }
   }
+
+  set statusEnum(OrderStatus s) {
+    status = s.name;
+  }
+
+  String get statusLabel => statusEnum.label;
 
   bool get isActive => !['cancelled', 'refunded', 'completed', 'delivered'].contains(status);
 }
+

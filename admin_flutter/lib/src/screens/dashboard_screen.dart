@@ -372,12 +372,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                        Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: _getStatusColor(order.status).withOpacity(0.1),
+                          color: _getStatusColor(order.statusEnum).withOpacity(0.1),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          _getStatusLabel(order.status),
-                          style: TextStyle(color: _getStatusColor(order.status), fontSize: 10, fontWeight: FontWeight.bold),
+                          _getStatusLabel(order.statusEnum),
+                          style: TextStyle(color: _getStatusColor(order.statusEnum), fontSize: 10, fontWeight: FontWeight.bold),
                         ),
                       ),
                     ],
@@ -429,29 +429,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
   
   Color _getStatusColor(OrderStatus status) {
-    switch (status.name) {
-      case 'pending': return Colors.amber;
-      case 'confirmed': return Colors.blue;
-      case 'processing': return Colors.indigo;
-      case 'shipped': return Colors.blueGrey;
-      case 'delivered': return Colors.teal;
-      case 'completed': return Colors.green;
-      case 'cancelled': return Colors.red;
-      case 'refunded': return Colors.blueGrey;
+    switch (status) {
+      case OrderStatus.pending: return Colors.amber;
+      case OrderStatus.confirmed: return Colors.blue;
+      case OrderStatus.processing: return Colors.indigo;
+      case OrderStatus.shipped: return Colors.purple;
+      case OrderStatus.delivered: return Colors.green;
+      case OrderStatus.completed: return Colors.teal;
+      case OrderStatus.cancelled: return Colors.red;
+      case OrderStatus.refunded: return Colors.grey;
       default: return Colors.grey;
     }
   }
 
   String _getStatusLabel(OrderStatus status) {
-    switch (status.name) {
-      case 'pending': return 'Beklemede';
-      case 'confirmed': return 'Onaylandı';
-      case 'processing': return 'İşleniyor';
-      case 'shipped': return 'Kargoda';
-      case 'delivered': return 'Teslim Edildi';
-      case 'completed': return 'Tamamlandı';
-      case 'cancelled': return 'İptal';
-      case 'refunded': return 'İade';
+    switch (status) {
+      case OrderStatus.pending: return 'Beklemede';
+      case OrderStatus.confirmed: return 'Onaylandı';
+      case OrderStatus.processing: return 'Hazırlanıyor';
+      case OrderStatus.shipped: return 'Kargoda';
+      case OrderStatus.delivered: return 'Teslim Edildi';
+      case OrderStatus.completed: return 'Tamamlandı';
+      case OrderStatus.cancelled: return 'İptal';
+      case OrderStatus.refunded: return 'İade';
       default: return status.name;
     }
   }

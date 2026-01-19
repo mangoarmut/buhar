@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'dart:ui';
 import 'package:lucide_icons/lucide_icons.dart';
-import '../../models/models.dart';
+import '../models/models.dart';
 import '../theme/theme_provider.dart';
 
 class OrderTableView extends StatelessWidget {
   final List<ShopOrder> orders;
-  final Set<int> selectedIds;
-  final Function(int) onToggleSelection;
+  final Set<String> selectedIds;
+  final Function(String) onToggleSelection;
   final Function() onSelectAll;
   final Function(ShopOrder) onSelectOrder;
   final Function(ShopOrder) onPrint; // Add print callback
@@ -54,8 +54,8 @@ class OrderTableView extends StatelessWidget {
 // ==========================================
 class _DesktopOrderTable extends StatelessWidget {
   final List<ShopOrder> orders;
-  final Set<int> selectedIds;
-  final Function(int) onToggleSelection;
+  final Set<String> selectedIds;
+  final Function(String) onToggleSelection;
   final Function() onSelectAll;
   final Function(ShopOrder) onSelectOrder;
   final Function(ShopOrder) onPrint;
@@ -113,8 +113,8 @@ class _DesktopOrderTable extends StatelessWidget {
               final order = orders[index];
               return _OrderTableRow(
                 order: order,
-                isSelected: order.id != null && selectedIds.contains(order.id!),
-                onToggle: () { if (order.id != null) onToggleSelection(order.id!); },
+                isSelected: selectedIds.contains(order.id),
+                onToggle: () { onToggleSelection(order.id); },
                 onSelect: () => onSelectOrder(order),
                 onPrint: () => onPrint(order),
               );
@@ -203,7 +203,7 @@ class _OrderTableRow extends StatelessWidget {
             ),
             
             // Status
-            Expanded(flex: 2, child: _OrderStatusBadge(status: order.status)),
+            Expanded(flex: 2, child: _OrderStatusBadge(status: order.statusEnum)),
             
             // Actions
             SizedBox(
@@ -336,7 +336,7 @@ class _OrderCard extends StatelessWidget {
                         ),
                       ],
                     ),
-                    _OrderStatusBadge(status: order.status),
+                    _OrderStatusBadge(status: order.statusEnum),
                   ],
                 ),
               ],

@@ -3,8 +3,25 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+class NotificationService {
+  static final NotificationService _instance = NotificationService._internal();
+  factory NotificationService() => _instance;
+  NotificationService._internal();
+
+  final FlutterLocalNotificationsPlugin _localNotificationsPlugin = FlutterLocalNotificationsPlugin();
+
+  Future<void> initialize() async {
+    const AndroidInitializationSettings initializationSettingsAndroid =
+        AndroidInitializationSettings('@mipmap/ic_launcher');
+
+    final InitializationSettings initializationSettings = InitializationSettings(
+      android: initializationSettingsAndroid,
+    );
+
+    await _localNotificationsPlugin.initialize(initializationSettings);
+  }
 
   Future<void> _saveTokenToDatabase(String token) async {
     try {
@@ -16,18 +33,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
       
       final userId = session.user.id;
       final platform = kIsWeb ? 'web' : 'mobile';
-      
-      // Save to Supabase 'push_subscriptions' or similar table if that's what we use
-      // Based on frontend code, it uses 'push_subscriptions' table with 'endpoint', 'p256dh', 'auth'
-      // But Flutter FCM returns a simple token (for APNS/FCM), not WebPush keys.
-      // Usually mobile FCM tokens go to a different table or field.
-      // However, assuming we want to save it somewhere:
-      
-      // For now, let's just log it or save to a 'fcm_tokens' table if it exists
-      // Or emulate the 'push_subscriptions' if possible (but keys are missing for FCM)
-      
-      // We'll trust that we just need to save the token for now.
-      // Let's check schema if we can later. Use a generic 'profiles' update or specific table.
       
       await Supabase.instance.client.from('profiles').upsert({
          'id': userId,

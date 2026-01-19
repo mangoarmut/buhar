@@ -4,7 +4,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../services/image_upload_service.dart';
-import '../../models/models.dart';
+import '../models/models.dart';
 import '../repositories/category_repository.dart';
 import '../widgets/admin_layout.dart';
 import '../theme/theme_provider.dart';
@@ -395,12 +395,12 @@ class _CategorySidePanelState extends State<_CategorySidePanel> {
         name: _nameCtrl.text,
         slug: _slugCtrl.text,
         description: _descCtrl.text,
-        imageUrl: _imageUrl,
+        image: _imageUrl,
         parentId: _parentId ?? 0, // Assuming parentId is int in model (non-nullable)
         // seoTitle: _seoTitleCtrl.text.isEmpty ? null : _seoTitleCtrl.text, // Removed
         // seoDescription: _seoDescCtrl.text.isEmpty ? null : _seoDescCtrl.text, // Removed
-        updatedAt: DateTime.now(),
-        createdAt: widget.category?.createdAt ?? DateTime.now(),
+
+
       );
 
       if (catId == null) {

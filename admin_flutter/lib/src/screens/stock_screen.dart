@@ -157,24 +157,22 @@ class _StockScreenState extends State<StockScreen> {
         slug: originalProduct.slug,
         sku: originalProduct.sku,
         description: originalProduct.description,
-        shortDescription: originalProduct.shortDescription,
+
         price: originalProduct.price,
         comparePrice: originalProduct.comparePrice,
         costPrice: originalProduct.costPrice,
         stockQuantity: item.quantity, 
         stockStatus: item.quantity <= 0 ? StockStatus.outOfStock : (item.quantity <= 10 ? StockStatus.lowStock : StockStatus.inStock),
-        lowStockThreshold: originalProduct.lowStockThreshold,
+
         categoryId: originalProduct.categoryId,
         brandId: originalProduct.brandId,
         imageUrl: originalProduct.imageUrl,
         galleryUrls: originalProduct.galleryUrls,
         variants: tailoredVariants,
-        weight: originalProduct.weight,
-        dimensions: originalProduct.dimensions,
+
         isActive: originalProduct.isActive,
-        isFeatured: originalProduct.isFeatured,
-        createdAt: originalProduct.createdAt,
-        updatedAt: originalProduct.updatedAt,
+
+
       );
     }).whereType<Product>().toList();
   }
@@ -817,7 +815,7 @@ class _StockScreenState extends State<StockScreen> {
     // Approval Workflow for Editors
     if (userProvider.isEditor) {
       _showRequestDialog(
-        productId: variant.productId, 
+        productId: variant.productId ?? 0, 
         variantId: variant.id,
         currentQty: variant.stockQuantity, 
         newQty: newStock
@@ -838,7 +836,7 @@ class _StockScreenState extends State<StockScreen> {
         // Warehouse update via InventoryRepo
         await _inventoryRepo.updateStock(
           warehouseId: _selectedWarehouse!.id, 
-          productId: variant.productId, 
+          productId: variant.productId ?? 0, 
           variantId: variant.id,
           quantity: newStock,
         );

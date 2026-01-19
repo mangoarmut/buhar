@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/payment_method.dart';
-import '../../models/models.dart';
+import '../models/models.dart';
 import '../repositories/payment_repository.dart';
 import '../repositories/store_settings_repository.dart';
 import '../theme/theme_provider.dart';

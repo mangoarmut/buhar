@@ -1,17 +1,25 @@
 class Product {
-  final int? id;
-  final String name;
-  final String? description;
-  final double price;
-  final double? costPrice;
-  final double? comparePrice;
-  final int stockQuantity;
+  int? id; // Mutable
+  String name;
+  String? description;
+  double price;
+  double? costPrice;
+  double? comparePrice;
+  int stockQuantity;
   String stockStatus;
-  final int? brandId;
-  final int? categoryId;
-  final String? imageUrl;
-  final List<String>? images;
-  final List<ProductVariant>? variants;
+  int? brandId;
+  int? categoryId;
+  String? imageUrl;
+  List<String>? images;
+  String? sku;
+  String? slug;
+  bool isActive; 
+  String? seoTitle;
+  String? seoDescription;
+  List<String>? galleryUrls; 
+  int? storeId;
+
+  List<ProductVariant>? variants;
 
   Product({
     this.id,
@@ -26,6 +34,13 @@ class Product {
     this.categoryId,
     this.imageUrl,
     this.images,
+    this.sku,
+    this.slug,
+    this.isActive = true,
+    this.seoTitle,
+    this.seoDescription,
+    this.galleryUrls,
+    this.storeId,
     this.variants,
   });
 
@@ -41,6 +56,13 @@ class Product {
       stockStatus: json['stock_status'] as String? ?? 'out_of_stock',
       brandId: json['brand_id'] as int?,
       categoryId: json['category_id'] as int?,
+      sku: json['sku'] as String?,
+      slug: json['slug'] as String?,
+      isActive: json['is_active'] as bool? ?? true,
+      seoTitle: json['seo_title'] as String?,
+      seoDescription: json['seo_description'] as String?,
+      galleryUrls: (json['gallery_urls'] as List?)?.map((e) => e as String).toList() ?? (json['images'] as List?)?.map((e) => e as String).toList(),
+      storeId: json['store_id'] as int?,
       imageUrl: json['image_url'] as String?,
       images: (json['images'] as List?)?.map((e) => e as String).toList(),
       variants: json['variants'] != null
@@ -62,6 +84,13 @@ class Product {
       'stock_status': stockStatus,
       'brand_id': brandId,
       'category_id': categoryId,
+      'sku': sku,
+      'slug': slug,
+      'is_active': isActive,
+      'seo_title': seoTitle,
+      'seo_description': seoDescription,
+      'gallery_urls': galleryUrls,
+      'store_id': storeId,
       'image_url': imageUrl,
       'images': images,
       // variants are usually separate table, but for API create/update sometimes nested
@@ -70,12 +99,13 @@ class Product {
 }
 
 class ProductVariant {
-  final int? id;
-  final int? productId;
-  final String name;
-  final double price;
-  final int stockQuantity;
-  final String? sku;
+  int? id;
+  int? productId;
+  String name;
+  double price;
+  int stockQuantity;
+  String? sku;
+  bool isActive;
 
   ProductVariant({
     this.id,
@@ -84,6 +114,7 @@ class ProductVariant {
     required this.price,
     this.stockQuantity = 0,
     this.sku,
+    this.isActive = true,
   });
 
   factory ProductVariant.fromJson(Map<String, dynamic> json) {
@@ -94,6 +125,7 @@ class ProductVariant {
       price: (json['price'] as num).toDouble(),
       stockQuantity: json['stock_quantity'] as int? ?? 0,
       sku: json['sku'] as String?,
+      isActive: json['is_active'] as bool? ?? true,
     );
   }
   
@@ -105,6 +137,7 @@ class ProductVariant {
        'price': price,
        'stock_quantity': stockQuantity,
        'sku': sku,
+       'is_active': isActive,
      };
   }
 }

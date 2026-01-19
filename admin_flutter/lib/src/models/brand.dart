@@ -3,12 +3,16 @@ class Brand {
   final String name;
   final String? logo;
   final String? description;
+  final String slug;
+  
+  String? get logoUrl => logo;
 
   Brand({
     this.id,
     required this.name,
     this.logo,
     this.description,
+    this.slug = '',
   });
 
   factory Brand.fromJson(Map<String, dynamic> json) {
@@ -17,6 +21,7 @@ class Brand {
       name: json['name'] as String,
       logo: json['logo'] as String?,
       description: json['description'] as String?,
+      slug: json['slug'] as String? ?? '',
     );
   }
 

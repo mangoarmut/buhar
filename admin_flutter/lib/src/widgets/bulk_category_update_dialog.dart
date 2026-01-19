@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../models/models.dart';
+import '../models/models.dart';
 import '../theme/theme_provider.dart';
 
 class BulkCategoryUpdateDialog extends StatefulWidget {

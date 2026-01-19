@@ -1,32 +1,3 @@
-# HLW Likit - Proje Bağlam Dosyası
-
-> **Bu dosyayı yeni sohbette göster:** "Bu projeye devam edeceğiz, önce CONTEXT.md dosyasını oku"
-
----
-
-## 📦 Proje Yapısı
-
-```
-hlwlikit/
-├── frontend/          # Next.js 16 - Müşteri sitesi (port 3000)
-├── backend/           # Next.js 16 - Admin paneli (port 3001)
-└── schema.sql         # Supabase veritabanı şeması
-```
-
----
-
-## 🛠 Teknoloji Stack
-
-| Katman | Teknoloji |
-|--------|-----------|
-| **Frontend** | Next.js 16, React 19, Tailwind CSS, Shadcn/UI |
-| **Backend** | Next.js 16 (Admin Panel), Tailwind CSS |
-| **Veritabanı** | Supabase (PostgreSQL) |
-| **Auth** | Supabase Auth (Google OAuth) |
-| **Storage** | Cloudflare R2 (S3 uyumlu) |
-| **Deployment** | Vercel |
-
----
 
 ## 🎨 Tema
 
@@ -83,7 +54,7 @@ hlwlikit/
 ```
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
-NEXT_PUBLIC_SITE_URL=https://hlwlikit.com
+NEXT_PUBLIC_SITE_URL=https://buhar.co
 ```
 
 ### Backend (.env.local)
@@ -111,11 +82,7 @@ R2_PUBLIC_URL=
 
 ---
 
-## 🔗 Linkler
 
-- **GitHub:** https://github.com/mangoarmut/hlwlikit
-- **Vercel Frontend:** hlwlikit.com (yapılandırılacak)
-- **Vercel Backend:** admin.hlwlikit.com (yapılandırılacak)
 
 ---
 

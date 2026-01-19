@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 import 'src/auth_gate.dart';
 import 'src/screens/dashboard_screen.dart';
@@ -17,17 +18,20 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Initialize Supabase
+  const supabaseUrl = String.fromEnvironment('SUPABASE_URL', defaultValue: 'https://qciozyhteeccjxanvhcf.supabase.co');
+  const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: '');
+
   await Supabase.initialize(
-    url: 'https://api.buhar.co',
-    anonKey: 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJzdXBhYmFzZSIsImlhdCI6MTc2NzY2MjQ2MCwiZXhwIjo0OTIzMzM2MDYwLCJyb2xlIjoiYW5vbiJ9.oRV5KrO-8-UwckB1ciPj0CHlIImX05RDUwafleR-CRk',
+    url: supabaseUrl,
+    anonKey: supabaseAnonKey,
   );
   
   // Initialize Notification Service (FCM)
   try {
-     if (!Platform.isLinux) { 
-        NotificationService().initialize(
-          webOptions: DefaultFirebaseOptions.currentPlatform,
-        );
+     if (!Platform.isLinux) {         await Firebase.initializeApp(
+           options: DefaultFirebaseOptions.currentPlatform,
+         );
+         await NotificationService().initialize();
      } else {
         debugPrint('Skipping Firebase Init of NotificationService on Linux');
      }

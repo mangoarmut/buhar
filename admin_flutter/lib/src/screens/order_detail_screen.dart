@@ -12,11 +12,12 @@ import '../services/invoice_service.dart';
 import '../widgets/admin_layout.dart';
 import '../theme/theme_provider.dart';
 import 'dashboard_screen.dart';
-import '../../models/models.dart';
+import '../models/order.dart'; // Explicit import if models.dart fails? But models.dart export order.dart
+import '../models/order_item.dart'; // Explicit import to be safe
 
 class OrderDetailScreen extends StatefulWidget {
-  final int orderId;
-  final Function(int orderId, String newStatus)? onStatusUpdate;
+  final String orderId;
+  final Function(String orderId, String newStatus)? onStatusUpdate;
 
   const OrderDetailScreen({
     super.key,
@@ -270,7 +271,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   Widget _buildStatusTimeline() {
-    if (_order!.status == OrderStatus.cancelled) {
+    if (_order!.statusEnum == OrderStatus.cancelled) {
        return Card(
          color: Colors.red.shade50,
          elevation: 0,
@@ -282,7 +283,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                const Icon(LucideIcons.xCircle, color: Colors.red),
                const SizedBox(width: 12),
                Text(
-                 'Bu sipariş ${_getStatusLabel(_order!.status).toLowerCase()} durumundadır.', 
+                 'Bu sipariş ${_getStatusLabel(_order!.statusEnum).toLowerCase()} durumundadır.', 
                  style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)
                ),
              ],
@@ -383,15 +384,15 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                Container(
                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                  decoration: BoxDecoration(
-                   color: _getStatusColor(_order!.status).withOpacity(0.1),
+                   color: _getStatusColor(_order!.statusEnum).withOpacity(0.1),
                    borderRadius: BorderRadius.circular(20),
-                   border: Border.all(color: _getStatusColor(_order!.status).withOpacity(0.2)),
+                   border: Border.all(color: _getStatusColor(_order!.statusEnum).withOpacity(0.2)),
                  ),
                  child: Row(
                    children: [
-                     Icon(LucideIcons.activity, size: 16, color: _getStatusColor(_order!.status)),
+                     Icon(LucideIcons.activity, size: 16, color: _getStatusColor(_order!.statusEnum)),
                      const SizedBox(width: 8),
-                     Text(_getStatusLabel(_order!.status), style: TextStyle(color: _getStatusColor(_order!.status), fontWeight: FontWeight.bold)),
+                     Text(_getStatusLabel(_order!.statusEnum), style: TextStyle(color: _getStatusColor(_order!.statusEnum), fontWeight: FontWeight.bold)),
                    ],
                  ),
                ),
@@ -415,13 +416,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     Container(
                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                      decoration: BoxDecoration(
-                       color: _getStatusColor(_order!.status).withOpacity(0.1),
+                       color: _getStatusColor(_order!.statusEnum).withOpacity(0.1),
                        borderRadius: BorderRadius.circular(20),
-                       border: Border.all(color: _getStatusColor(_order!.status).withOpacity(0.2)),
+                       border: Border.all(color: _getStatusColor(_order!.statusEnum).withOpacity(0.2)),
                      ),
                      child: Text(
-                       _getStatusLabel(_order!.status), 
-                       style: TextStyle(color: _getStatusColor(_order!.status), fontWeight: FontWeight.bold, fontSize: 12)
+                       _getStatusLabel(_order!.statusEnum), 
+                       style: TextStyle(color: _getStatusColor(_order!.statusEnum), fontWeight: FontWeight.bold, fontSize: 12)
                     ),
                    ),
                 ],
@@ -554,7 +555,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     // Parse Address JSON
     Map<String, dynamic> addressMap = {};
     try {
-      addressMap = jsonDecode(_order!.shippingAddress);
+      addressMap = _order!.shippingAddress;
     } catch (_) {}
 
     return Card(
@@ -706,7 +707,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     // Parse Address JSON
     Map<String, dynamic> addressMap = {};
     try {
-      addressMap = jsonDecode(_order!.shippingAddress);
+      addressMap = _order!.shippingAddress;
     } catch (_) {}
 
     return Card(
@@ -722,7 +723,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text('Teslimat & Kargo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                if (_order!.status != OrderStatus.cancelled)
+                if (_order!.statusEnum != OrderStatus.cancelled)
                   TextButton.icon(
                     onPressed: _showShippingDialog,
                     icon: const Icon(LucideIcons.pencil, size: 14),
@@ -872,10 +873,10 @@ Tel: ${_order!.customerPhone}
                        Container(
                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                          decoration: BoxDecoration(
-                           color: _getStatusColor(o.status).withOpacity(0.1),
+                           color: _getStatusColor(o.statusEnum).withOpacity(0.1),
                            borderRadius: BorderRadius.circular(4),
                          ),
-                         child: Text('#${o.orderNumber}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _getStatusColor(o.status))),
+                         child: Text('#${o.orderNumber}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _getStatusColor(o.statusEnum))),
                        ),
                        const SizedBox(width: 12),
                        Text(_formatDate(o.createdAt).split(' ')[0], style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),

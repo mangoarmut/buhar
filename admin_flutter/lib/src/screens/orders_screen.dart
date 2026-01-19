@@ -14,7 +14,7 @@ import '../widgets/widgets.dart'; // Ensure AdminListTile is handled or removed
 import '../widgets/order_table_view.dart';
 import 'order_detail_screen.dart';
 import 'create_order_screen.dart';
-import '../../models/models.dart';
+import '../models/models.dart';
 
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key});
@@ -41,10 +41,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
   Timer? _pollingTimer;
   
   // SPA State
-  int? _selectedOrderId;
+  String? _selectedOrderId;
   
   // Bulk Selection State
-  final Set<int> _selectedIds = {};
+  final Set<String> _selectedIds = {};
 
   @override
   void initState() {
@@ -55,7 +55,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     _subscribeToOrders();
   }
 
-  void _toggleSelection(int id) {
+  void _toggleSelection(String id) {
     setState(() {
       if (_selectedIds.contains(id)) {
         _selectedIds.remove(id);
@@ -96,7 +96,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       if (_selectedIds.length == _orders.length) {
         _selectedIds.clear();
       } else {
-        _selectedIds.addAll(_orders.map((o) => o.id!)); // Force unwrap valid IDs
+        _selectedIds.addAll(_orders.map((o) => o.id)); // Force unwrap valid IDs
       }
     });
   }
@@ -287,18 +287,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
     setState(() => _statusCounts = counts);
   }
 
-  Future<void> _updateOrderStatus(int orderId, String newStatus) async {
+  Future<void> _updateOrderStatus(String orderId, String newStatus) async {
     final orderIndex = _orders.indexWhere((o) => o.id == orderId);
     if (orderIndex == -1) return;
     
     final order = _orders[orderIndex];
-    final oldStatus = order.status.name;
+    final oldStatus = order.status;
 
     if (oldStatus == newStatus) return;
 
     setState(() {
       try {
-        order.status = OrderStatus.values.byName(newStatus);
+        order.status = OrderStatus.values.byName(newStatus).name;
       } catch (_) {}
       
       if (_statusCounts.containsKey(oldStatus)) {

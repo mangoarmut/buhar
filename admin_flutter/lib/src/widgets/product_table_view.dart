@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import '../../models/models.dart';
+import '../models/models.dart';
 import '../theme/theme_provider.dart';
 
 class ProductTableView extends StatelessWidget {

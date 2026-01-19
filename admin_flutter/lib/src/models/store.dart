@@ -7,6 +7,11 @@ class Store {
   final String? address;
   final String? phone;
   final String? email;
+  final double commissionRate;
+  final String commissionType; // 'percentage' or 'fixed'
+  final String? themeConfig;
+  final double minOrderAmount;
+  final bool isSuspended;
 
   Store({
     required this.id,
@@ -17,6 +22,11 @@ class Store {
     this.address,
     this.phone,
     this.email,
+    this.commissionRate = 0,
+    this.commissionType = 'percentage',
+    this.themeConfig,
+    this.minOrderAmount = 0,
+    this.isSuspended = false,
   });
 
   factory Store.fromJson(Map<String, dynamic> json) {
@@ -29,6 +39,11 @@ class Store {
       address: json['address'] as String?,
       phone: json['phone'] as String?,
       email: json['email'] as String?,
+      commissionRate: (json['commission_rate'] as num?)?.toDouble() ?? 0,
+      commissionType: json['commission_type'] as String? ?? 'percentage',
+      themeConfig: json['theme_config'] as String?, // Assuming stored as JSON string
+      minOrderAmount: (json['min_order_amount'] as num?)?.toDouble() ?? 0,
+      isSuspended: json['is_suspended'] as bool? ?? false,
     );
   }
 
@@ -42,6 +57,31 @@ class Store {
       'address': address,
       'phone': phone,
       'email': email,
+      'commission_rate': commissionRate,
+      'commission_type': commissionType,
+      'theme_config': themeConfig,
+      'min_order_amount': minOrderAmount,
+      'is_suspended': isSuspended,
     };
+  }
+  Store copyWith({
+    String? themeConfig,
+    bool? isSuspended,
+  }) {
+    return Store(
+      id: id,
+      name: name,
+      domain: domain,
+      logoUrl: logoUrl,
+      currency: currency,
+      address: address,
+      phone: phone,
+      email: email,
+      commissionRate: commissionRate,
+      commissionType: commissionType,
+      themeConfig: themeConfig ?? this.themeConfig,
+      minOrderAmount: minOrderAmount,
+      isSuspended: isSuspended ?? this.isSuspended,
+    );
   }
 }

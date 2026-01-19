@@ -1,69 +1,33 @@
-# HLWLikit E-Ticaret Platformu
+Amaç
 
-## 🏗️ Proje Yapısı
+Bu klasör, platformun operasyonel ve mimari kurallarını tanımlar. Koddan bağımsız olarak; mimari kararlar, yetki sınırları ve çalışma prensipleri burada sabitlenir.
 
-```
-hlwlikit/
-├── backend/          # Admin Panel (Next.js)
-│   ├── app/
-│   │   ├── api/      # REST API endpoints
-│   │   ├── dashboard/# Admin panel sayfaları
-│   │   └── auth/     # Giriş/Kayıt sayfaları
-│   ├── components/
-│   └── lib/
-│
-├── frontend/         # Müşteri Sitesi (Next.js)
-│   ├── app/
-│   │   ├── urunler/  # Ürün listesi
-│   │   ├── urun/     # Ürün detay
-│   │   ├── sepet/    # Sepet
-│   │   └── odeme/    # Ödeme
-│   ├── components/
-│   └── lib/
-```
+Nihai Mimari Karar
 
-## 🚀 Deployment
+Her mağaza: ayrı Vercel Project + ayrı Supabase Project
 
-| Servis | Platform | Domain |
-|--------|----------|--------|
-| Backend | Vercel | `admin.hlwlikit.com` |
-| Frontend | Vercel | `hlwlikit.com` |
-| Database | Supabase | - |
-| Storage | Cloudflare R2 | `cdn.hlwlikit.com` |
+Admin: tek Flutter Admin UI
 
-## 🛠️ Lokalde Çalıştırma
+Bağlantı: Flutter → SuperAdmin Backend → Mağaza Backend → Supabase
 
-### Backend (Admin Panel)
-```bash
-cd backend
-pnpm install
-pnpm dev
-# http://localhost:3000
-```
+DB izolasyonu: RLS değil, proje seviyesi ayrım
 
-### Frontend (Müşteri Sitesi)
-```bash
-cd frontend
-pnpm install
-pnpm dev --port 3001
-# http://localhost:3001
-```
+Neden?
 
-## 🔐 Environment Variables
+Limitlerin bölünmesi
 
-### Backend (.env.local)
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://xxx.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
-SUPABASE_SERVICE_ROLE_KEY=eyJ...
-```
+İzolasyon ve güvenlik
 
-### Frontend (.env.local)
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://xxx.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
-NEXT_PUBLIC_SITE_URL=https://hlwlikit.com
-```
+Operasyonel sadelik
 
-## 📝 Lisans
-MIT
+Ölçeklenebilirlik
+
+Anti-Pattern’ler
+
+Tek Supabase + multi-store
+
+Flutter’ın Supabase key bilmesi
+
+RLS ile mağaza ayırma
+
+Tek Vercel + env hack
