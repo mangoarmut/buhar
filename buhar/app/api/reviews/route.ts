@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 
-const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-)
-
 // GET: Fetch approved reviews for a product
 export async function GET(request: NextRequest) {
+    const supabase = createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    )
     try {
         const searchParams = request.nextUrl.searchParams
         const productId = searchParams.get('product_id')
@@ -53,6 +52,10 @@ export async function GET(request: NextRequest) {
 
 // POST: Create a new review
 export async function POST(request: NextRequest) {
+    const supabase = createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    )
     try {
         const body = await request.json()
         const { product_id, customer_name, customer_email, rating, title, comment, user_id, store_id } = body

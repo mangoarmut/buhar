@@ -47,15 +47,15 @@ async function optimizeImage(buffer: Buffer, contentType: string): Promise<Buffe
 import { createClient } from "@supabase/supabase-js"
 
 // Supabase Admin Client for generic operations or verifying tokens
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-)
-
 /**
  * Helper to verify Supabase Token
  */
 async function verifyUser(request: NextRequest) {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  )
+
   const authHeader = request.headers.get("Authorization")
   if (!authHeader) return null
 

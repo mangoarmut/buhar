@@ -25,12 +25,12 @@ if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
   webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY)
 }
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-)
-
 export async function POST(req: NextRequest) {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  )
+
   try {
     const body = await req.json()
     const { user_email, message_preview, store_id, subject } = body
@@ -83,8 +83,8 @@ export async function POST(req: NextRequest) {
       .eq('user_id', user?.id)
 
     if (!subscriptions || subscriptions.length === 0) {
-      return NextResponse.json({ 
-        success: true, 
+      return NextResponse.json({
+        success: true,
         notification_created: !!user,
         push_sent: false,
         reason: 'No push subscriptions found'
@@ -117,7 +117,7 @@ export async function POST(req: NextRequest) {
           payload
         )
         sent++
-        
+
         await supabase
           .from('push_subscriptions')
           .update({ last_used_at: new Date().toISOString() })
@@ -145,8 +145,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET() {
-  return NextResponse.json({ 
-    status: 'ok', 
+  return NextResponse.json({
+    status: 'ok',
     endpoint: 'admin-message webhook (Native Web Push)'
   })
 }

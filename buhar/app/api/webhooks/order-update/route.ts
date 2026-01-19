@@ -27,11 +27,6 @@ if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
   webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY)
 }
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-)
-
 // Status labels in Turkish
 const STATUS_LABELS: Record<string, string> = {
   'pending': '⏳ Beklemede',
@@ -44,6 +39,11 @@ const STATUS_LABELS: Record<string, string> = {
 }
 
 export async function POST(req: NextRequest) {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  )
+
   try {
     const body = await req.json()
     const { order_id, order_number, customer_email, new_status, store_id, tracking_number } = body
@@ -77,8 +77,8 @@ export async function POST(req: NextRequest) {
         store_id,
         type: 'order_update',
         title: `Sipariş Durumu: ${STATUS_LABELS[new_status] || new_status}`,
-        message: tracking_number 
-          ? `#${order_number} numaralı siparişiniz ${STATUS_LABELS[new_status] || new_status}. Takip No: ${tracking_number}` 
+        message: tracking_number
+          ? `#${order_number} numaralı siparişiniz ${STATUS_LABELS[new_status] || new_status}. Takip No: ${tracking_number}`
           : `#${order_number} numaralı siparişiniz ${STATUS_LABELS[new_status] || new_status}.`,
         data: { order_id, order_number, new_status, tracking_number },
         is_read: false,
@@ -98,8 +98,8 @@ export async function POST(req: NextRequest) {
       .eq('user_id', user?.id)
 
     if (!subscriptions || subscriptions.length === 0) {
-      return NextResponse.json({ 
-        success: true, 
+      return NextResponse.json({
+        success: true,
         notification_created: !!user,
         push_sent: false,
         reason: 'No push subscriptions found'
@@ -134,7 +134,7 @@ export async function POST(req: NextRequest) {
           payload
         )
         sent++
-        
+
         // Update last_used_at
         await supabase
           .from('push_subscriptions')
@@ -165,8 +165,8 @@ export async function POST(req: NextRequest) {
 
 // Health check
 export async function GET() {
-  return NextResponse.json({ 
-    status: 'ok', 
+  return NextResponse.json({
+    status: 'ok',
     endpoint: 'order-update webhook (Native Web Push)',
     usage: 'POST with order_id, order_number, customer_email, new_status, store_id'
   })
