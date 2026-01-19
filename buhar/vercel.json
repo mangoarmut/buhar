@@ -1,0 +1,10 @@
+{
+    "framework": "nextjs",
+    "cleanUrls": true,
+    "rewrites": [
+        {
+            "source": "/icon.svg",
+            "destination": "/icon.svg"
+        }
+    ]
+}
