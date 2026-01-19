@@ -11,11 +11,7 @@ if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
     webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY)
 }
 
-// Service role client for reading all subscriptions
-const supabaseAdmin = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+// Service role client definition moved inside handler to prevent build-time error
 
 interface PushPayload {
     title: string
@@ -54,6 +50,12 @@ export async function OPTIONS() {
 }
 
 export async function POST(request: NextRequest) {
+    // Service role client for reading all subscriptions
+    const supabaseAdmin = createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_ROLE_KEY!
+    )
+
     // CORS headers for the response
     const corsHeaders = {
         'Access-Control-Allow-Origin': '*',
@@ -65,7 +67,7 @@ export async function POST(request: NextRequest) {
         // Verify authorization (admin only)
         const authHeader = request.headers.get('authorization')
         const apiKey = process.env.PUSH_API_SECRET || 'hlwlikit-push-secret'
-        
+
         if (authHeader !== `Bearer ${apiKey}`) {
             return NextResponse.json(
                 { error: 'Unauthorized' },
@@ -85,7 +87,7 @@ export async function POST(request: NextRequest) {
 
         // Build query for subscriptions
         let query = supabaseAdmin.from('push_subscriptions').select('*')
-        
+
         if (endpoint) {
             query = query.eq('endpoint', endpoint)
         } else if (userId) {
@@ -110,10 +112,10 @@ export async function POST(request: NextRequest) {
         }
 
         if (!subscriptions || subscriptions.length === 0) {
-            return NextResponse.json({ 
-                success: true, 
-                sent: 0, 
-                message: 'No subscriptions found' 
+            return NextResponse.json({
+                success: true,
+                sent: 0,
+                message: 'No subscriptions found'
             }, { headers: corsHeaders })
         }
 
@@ -161,13 +163,13 @@ export async function POST(request: NextRequest) {
                         pushSubscription,
                         JSON.stringify(payload)
                     )
-                    
+
                     // Update last_used_at
                     await supabaseAdmin
                         .from('push_subscriptions')
                         .update({ last_used_at: new Date().toISOString() })
                         .eq('id', sub.id)
-                    
+
                     return { success: true, endpoint: sub.endpoint }
                 } catch (err: any) {
                     // Handle expired/invalid subscriptions
@@ -177,7 +179,7 @@ export async function POST(request: NextRequest) {
                             .from('push_subscriptions')
                             .delete()
                             .eq('id', sub.id)
-                        
+
                         return { success: false, expired: true, endpoint: sub.endpoint }
                     }
                     throw err
@@ -187,7 +189,7 @@ export async function POST(request: NextRequest) {
 
         const sent = results.filter(r => r.status === 'fulfilled' && (r.value as any).success).length
         const failed = results.filter(r => r.status === 'rejected' || !(r.value as any).success).length
-        const expired = results.filter(r => 
+        const expired = results.filter(r =>
             r.status === 'fulfilled' && (r.value as any).expired
         ).length
 
@@ -203,11 +205,13 @@ export async function POST(request: NextRequest) {
         console.error('Push send error:', error)
         return NextResponse.json(
             { error: 'Internal server error' },
-            { status: 500, headers: {
-                'Access-Control-Allow-Origin': '*',
-                'Access-Control-Allow-Methods': 'POST, OPTIONS',
-                'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-            } }
+            {
+                status: 500, headers: {
+                    'Access-Control-Allow-Origin': '*',
+                    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+                    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+                }
+            }
         )
     }
 }

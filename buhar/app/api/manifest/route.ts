@@ -1,11 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-)
-
 // Default branding for fallback
 const DEFAULT_BRANDING = {
   name: 'E-Commerce Store',
@@ -17,6 +12,11 @@ const DEFAULT_BRANDING = {
 }
 
 export async function GET(request: NextRequest) {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  )
+
   try {
     // Get domain from request
     const host = request.headers.get('host') || ''
@@ -84,7 +84,7 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     console.error('Manifest generation error:', error)
-    
+
     // Return default manifest on error
     return NextResponse.json({
       name: DEFAULT_BRANDING.name,
