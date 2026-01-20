@@ -12,14 +12,28 @@ import 'src/providers/notification_provider.dart';
 import 'dart:io';
 import 'src/services/notification_service.dart';
 import 'firebase_options.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'src/services/store_service.dart';
 import 'dart:ui';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Initialize Supabase
-  const supabaseUrl = String.fromEnvironment('SUPABASE_URL', defaultValue: 'https://qciozyhteeccjxanvhcf.supabase.co');
-  const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: '');
+  // Load Env
+  try {
+    await dotenv.load(fileName: ".env");
+  } catch (e) {
+    debugPrint('Error loading .env file: $e');
+  }
+
+  // Initialize Supabase
+  final supabaseUrl = dotenv.env['SUPABASE_URL'] ?? 'https://placeholder.supabase.co';
+  final supabaseAnonKey = dotenv.env['SUPABASE_ANON_KEY'] ?? '';
+
+  if (supabaseUrl.contains('placeholder') || supabaseAnonKey.isEmpty) {
+    debugPrint('⚠️ Warning: Supabase credentials missing in .env');
+  }
 
   await Supabase.initialize(
     url: supabaseUrl,
@@ -59,6 +73,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => BadgeProvider()..loadCounts()),
         ChangeNotifierProvider(create: (_) => UserProvider()),
         ChangeNotifierProvider(create: (_) => NotificationProvider()), 
+        ChangeNotifierProvider(create: (_) => StoreService()..initialize()), 
       ],
       child: const MyApp(),
     ),

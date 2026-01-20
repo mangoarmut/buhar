@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:provider/provider.dart';
+import '../services/store_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -32,10 +34,9 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
       if (!mounted) return;
-      
-      // Navigator should be handled by AuthGate automatically on auth state change
-      // But we can help it by pushing if needed, though replace matches better.
-      // Usually AuthGate listens to stream and rebuilds MaterialApp home.
+
+      // Initialize Store Service (Context Awareness)
+      await context.read<StoreService>().initialize();
       
     } on AuthException catch (e) {
       if (mounted) {

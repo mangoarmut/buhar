@@ -39,6 +39,7 @@ dependencies:
   # Networking
   
   # Environment Variables
+  flutter_dotenv: ^5.1.0
   
   # Storage
   audioplayers: ^6.0.0
